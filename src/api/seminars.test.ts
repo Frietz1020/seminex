@@ -7,6 +7,7 @@ vi.mock('./serverTime', () => ({ getServerTime: mocked.getServerTime }));
 
 import {
   createOrgEditDraft,
+  decodeCursor,
   deleteOrgDraft,
   archiveOrgSeminar,
   getTicket,
@@ -15,6 +16,7 @@ import {
   listMySeminars,
   listOrgSeminars,
   registerForSeminar,
+  sanitizePostgrestSearch,
   uploadOrgSeminarCover,
   removeOrgSeminarCover,
 } from './seminars';
@@ -469,5 +471,83 @@ describe('Supabase seminar API', () => {
 
     expect(client.rpc).toHaveBeenCalledWith('create_org_edit_draft', { p_seminar_id: 'seminar-1' });
     expect(result).toMatchObject({ ok: true, data: { editingSeminarId: 'seminar-1', details: { joinUrl: 'https://meet.example.test/private' }, certificate: { backgroundUrl: 'private/template.png' } } });
+  });
+
+  it.each([
+    'Jan 1, 2026',
+    '2026-01-01 (x)',
+    '2026-01-01',
+    '2026-01-01T00:00:00Z,id.eq.1',
+    '2026-13-01T00:00:00Z',
+  ])('rejects non-ISO-8601 cursor key %s', (key) => {
+    const cursor = encodeURIComponent(JSON.stringify({
+      key,
+      id: '00000000-0000-4000-8000-000000000001',
+    }));
+    expect(decodeCursor(cursor)).toBe(false);
+  });
+
+  it.each([
+    'seminar-1',
+    '00000000-0000-4000-8000-000000000001,starts_at.gt.2000-01-01T00:00:00Z',
+    '00000000-0000-4000-8000-00000000000',
+    'not-a-uuid',
+  ])('rejects non-UUID cursor id %s', (id) => {
+    const cursor = encodeURIComponent(JSON.stringify({
+      key: '2027-01-02T02:00:00.000Z',
+      id,
+    }));
+    expect(decodeCursor(cursor)).toBe(false);
+  });
+
+  it.each([
+    '2027-01-02T02:00:00.000Z',
+    '2026-11-06T07:00:00Z',
+    '2026-11-06T07:00:00.123456+00:00',
+    '2026-11-06T07:00:00-08:00',
+  ])('accepts valid ISO-8601 cursor key %s with UUID id', (key) => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    const cursor = encodeURIComponent(JSON.stringify({ key, id }));
+    expect(decodeCursor(cursor)).toEqual({ key, id });
+  });
+
+  it('rejects crafted cursor in listAvailableSeminars before querying Supabase', async () => {
+    const client = makeClient({});
+    mocked.getSupabaseClient.mockReturnValue(client);
+    const badCursor = encodeURIComponent(JSON.stringify({
+      key: 'Jan 1, 2026',
+      id: '00000000-0000-4000-8000-000000000001',
+    }));
+
+    await expect(listAvailableSeminars({ cursor: badCursor })).resolves.toEqual({
+      ok: false,
+      error: { code: 'validation_failed' },
+    });
+    expect(client.from).not.toHaveBeenCalled();
+  });
+
+  it('strips PostgREST .or(...) delimiters and backslashes in sanitizePostgrestSearch', () => {
+    expect(sanitizePostgrestSearch('  "Speaker", (CCS)\\test  ')).toBe('Speaker CCStest');
+    expect(sanitizePostgrestSearch('a",id.eq.1),title.ilike."b')).toBe('aid.eq.1title.ilike.b');
+    expect(sanitizePostgrestSearch(',()\\"')).toBe('');
+  });
+
+  it('prevents PostgREST .or(...) filter injection in listOrgSeminars search', async () => {
+    const seminars = query({ data: [], error: null });
+    const drafts = query({ data: [], error: null });
+    mocked.getSupabaseClient.mockReturnValue(makeClient({ seminars, seminar_drafts: drafts }));
+
+    await listOrgSeminars({
+      seminars: { search: 'foo",id.eq.00000000-0000-4000-8000-000000000001),title.ilike."bar\\', pageSize: 10 },
+      drafts: { search: ',,,()\\"', pageSize: 10 },
+    });
+
+    const orClause = seminars.calls.or?.[0]?.[0] as string;
+    expect(orClause).toBeDefined();
+    expect(orClause).toContain('"%fooid.eq.00000000-0000-4000-8000-000000000001title.ilike.bar%"');
+    expect(orClause).not.toContain('\\"');
+    expect(orClause).not.toContain('(');
+    expect(orClause).not.toContain(')');
+    expect(drafts.calls.or).toHaveLength(0);
   });
 });

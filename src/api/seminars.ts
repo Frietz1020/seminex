@@ -153,20 +153,30 @@ async function settle<T>(request: PromiseLike<DbResult>, map: (data: unknown) =>
   }
 }
 
-interface Cursor {
+export interface Cursor {
   key: string;
   id: string;
 }
+
+const ISO_TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}(?::?\d{2})?)$/;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function encodeCursor(key: string, id: string): string {
   return encodeURIComponent(JSON.stringify({ key, id } satisfies Cursor));
 }
 
-function decodeCursor(cursor: string | undefined): Cursor | null | false {
-  if (!cursor) return null;
+export function decodeCursor(raw: string | undefined): Cursor | null | false {
+  if (!raw) return null;
   try {
-    const value: unknown = JSON.parse(decodeURIComponent(cursor));
-    if (!isRow(value) || typeof value.key !== 'string' || !Number.isFinite(Date.parse(value.key)) || typeof value.id !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(value.id)) return false;
+    const value: unknown = JSON.parse(decodeURIComponent(raw));
+    if (
+      !isRow(value)
+      || typeof value.key !== 'string'
+      || !ISO_TIMESTAMP_PATTERN.test(value.key)
+      || !Number.isFinite(Date.parse(value.key))
+      || typeof value.id !== 'string'
+      || !UUID_PATTERN.test(value.id)
+    ) return false;
     return { key: value.key, id: value.id };
   } catch {
     return false;
@@ -197,8 +207,13 @@ function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, '\\$&');
 }
 
+export function sanitizePostgrestSearch(input: string): string {
+  return input.replace(/[,()"\\]/g, '').replace(/\s+/g, ' ').trim();
+}
+
 function searchFilter(fields: string[], value: string): string {
-  const pattern = `%${escapeLike(value).replaceAll('"', '\\"')}%`;
+  const sanitized = sanitizePostgrestSearch(value);
+  const pattern = `%${escapeLike(sanitized)}%`;
   return fields.map((field) => `${field}.ilike."${pattern}"`).join(',');
 }
 
@@ -456,7 +471,7 @@ export async function listOrgSeminars(request?: OrgSeminarListingRequest): Promi
   if (seminarRequest === false || draftRequest === false) return failure('validation_failed');
   try {
     let seminarQuery = supabase.from('seminars').select(SEMINAR_COLUMNS).neq('publication_status', 'draft');
-    const seminarSearch = request?.seminars?.search?.trim();
+    const seminarSearch = sanitizePostgrestSearch(request?.seminars?.search ?? '');
     if (seminarSearch) seminarQuery = seminarQuery.or(searchFilter(['title', 'speaker_name', 'venue', 'reference', 'department'], seminarSearch));
     if (seminarRequest.cursor) {
       const { key, id } = seminarRequest.cursor;
@@ -465,7 +480,7 @@ export async function listOrgSeminars(request?: OrgSeminarListingRequest): Promi
     seminarQuery = seminarQuery.order('starts_at', { ascending: false }).order('id', { ascending: false }).limit(seminarRequest.size + 1);
 
     let draftQuery = supabase.from('seminar_drafts').select('*').is('published_seminar_id', null);
-    const draftSearch = request?.drafts?.search?.trim();
+    const draftSearch = sanitizePostgrestSearch(request?.drafts?.search ?? '');
     if (draftSearch) draftQuery = draftQuery.or(searchFilter(['details->>title', 'details->>speakerName', 'details->>venue', 'details->>department'], draftSearch));
     if (draftRequest.cursor) {
       const { key, id } = draftRequest.cursor;
