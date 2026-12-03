@@ -56,6 +56,51 @@ const ALL_FIELDS: readonly FieldName[] = [...STEP_ONE_FIELDS, ...STEP_TWO_FIELDS
 
 const REASON_ID = 'create-account-reason';
 
+function signUpErrorCopy(code: ApiErrorCode): { title: string; message: string } {
+  switch (code) {
+    case 'configuration_error':
+      return {
+        title: 'Sign-up is not configured',
+        message: 'Set the Supabase project URL and publishable key in the app environment, then reload.',
+      };
+    case 'validation_failed':
+      return {
+        title: 'Check your details',
+        message: 'Some account details could not be validated. Review your entries and try again.',
+      };
+    case 'conflict':
+      return {
+        title: 'Account already exists',
+        message: 'An account with these details already exists. Try signing in instead.',
+      };
+    case 'forbidden':
+      return {
+        title: 'Sign-up not permitted',
+        message: 'This Student ID is not eligible to register right now. Contact your administrator if this is unexpected.',
+      };
+    case 'rate_limited':
+      return {
+        title: 'Too many attempts',
+        message: 'Wait a moment before submitting your registration again.',
+      };
+    case 'session_expired':
+      return {
+        title: 'Verification expired',
+        message: 'Your verification session ended. Verify your email again and retry.',
+      };
+    case 'server_error':
+      return {
+        title: 'Service unavailable',
+        message: 'Seminex could not create your account right now. Wait a moment and try again.',
+      };
+    default:
+      return {
+        title: 'Account could not be created',
+        message: 'Seminex could not complete your registration. Review your details and try again.',
+      };
+  }
+}
+
 function validateField(field: FieldName, values: FormValues): string | undefined {
   switch (field) {
     case 'studentId':
@@ -240,7 +285,9 @@ export default function SignUpPage() {
     setFailure(result.error.code);
   }
 
-  const showAlerts = !online || failure === 'network';
+  const otpGateFailure = !otpVerified && failure === 'not_available';
+  const otherFailure = failure !== null && failure !== 'network' && !otpGateFailure;
+  const showAlerts = !online || (failure === 'network' && online) || otherFailure;
 
   const createAccount = (
     <div>
@@ -307,6 +354,11 @@ export default function SignUpPage() {
           {failure === 'network' && online && (
             <Alert variant="error" icon="warning" title="Connection problem">
               Seminex could not be reached. Check your connection and try again.
+            </Alert>
+          )}
+          {otherFailure && (
+            <Alert variant="error" icon="warning" title={signUpErrorCopy(failure).title}>
+              {signUpErrorCopy(failure).message}
             </Alert>
           )}
         </div>

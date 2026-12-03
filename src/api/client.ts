@@ -545,7 +545,11 @@ function resendVerification(email: string) {
 
 async function orgSignIn(input: OrgSignInInput) {
   const result = await authImpl.orgSignIn(input);
-  if (result.ok) signalSessionChanged();
+  if (result.ok) {
+    const identity = await authImpl.getCurrentIdentity();
+    if (identity.ok && identity.data) saveCachedIdentity(identity.data);
+    signalSessionChanged();
+  }
   return result;
 }
 

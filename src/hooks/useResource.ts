@@ -31,20 +31,25 @@ export function useResource<T>(
 
   useEffect(() => {
     let cancelled = false;
-    void loadRef.current().then((result) => {
-      if (cancelled) return;
-      if (!result.ok) {
-        if (result.error.code === 'session_expired') expireSession();
-        setSettled({ token: requestToken, state: { status: 'error', code: result.error.code } });
-        return;
-      }
-      setSettled({
-        token: requestToken,
-        state: isEmptyRef.current?.(result.data)
-          ? { status: 'empty' }
-          : { status: 'success', data: result.data, fromCache: result.fromCache === true },
+    void loadRef.current()
+      .then((result) => {
+        if (cancelled) return;
+        if (!result.ok) {
+          if (result.error.code === 'session_expired') expireSession();
+          setSettled({ token: requestToken, state: { status: 'error', code: result.error.code } });
+          return;
+        }
+        setSettled({
+          token: requestToken,
+          state: isEmptyRef.current?.(result.data)
+            ? { status: 'empty' }
+            : { status: 'success', data: result.data, fromCache: result.fromCache === true },
+        });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setSettled({ token: requestToken, state: { status: 'error', code: 'network' } });
       });
-    });
     return () => {
       cancelled = true;
     };
