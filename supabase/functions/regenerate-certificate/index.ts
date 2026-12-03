@@ -1,5 +1,8 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { renderCertificatePdf } from '../issue-certificate/render_certificate.ts';
+import { isValidCertificateObjectPath, normalizeRegistrationId } from './pathValidation.ts';
+
+export { isValidCertificateObjectPath, normalizeRegistrationId };
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -89,7 +92,8 @@ function isRegenerationInput(value: unknown, registrationId: string): value is J
   studentName: string;
 } {
   return isObject(value)
-    && value.registrationId === registrationId
+    && typeof value.registrationId === 'string'
+    && normalizeRegistrationId(value.registrationId) === normalizeRegistrationId(registrationId)
     && validUuid(value.seminarId)
     && typeof value.serial === 'string'
     && value.status === 'issued'
@@ -126,7 +130,7 @@ export function createRegenerationHandler(dependencies: RegenerationDependencies
       || Object.keys(body).some((key) => key !== 'registrationId')) {
       return jsonResponse({ code: 'validation_failed' }, 400);
     }
-    const registrationId = body.registrationId;
+    const registrationId = normalizeRegistrationId(body.registrationId);
 
     const config = dependencies.getConfig();
     if (!config.projectUrl || !config.publishableKey || !config.serviceRoleKey) {
@@ -164,7 +168,7 @@ export function createRegenerationHandler(dependencies: RegenerationDependencies
       return jsonResponse({ code }, statusFor(code));
     }
     if (!isRegenerationInput(generationInput, registrationId)
-      || generationInput.objectPath !== `${generationInput.seminarId}/${registrationId}.pdf`) {
+      || !isValidCertificateObjectPath(generationInput.objectPath, generationInput.seminarId, registrationId)) {
       return jsonResponse({ code: 'not_available' }, 409);
     }
 
@@ -181,9 +185,9 @@ export function createRegenerationHandler(dependencies: RegenerationDependencies
       return jsonResponse({ code }, statusFor(code));
     }
 
-    const requestId = dependencies.createRequestId();
+    const requestId = dependencies.createRequestId().toLowerCase();
     if (!validUuid(requestId)) return jsonResponse({ code: 'network' }, 502);
-    const newObjectPath = `${generationInput.seminarId}/${registrationId}/${requestId}.pdf`;
+    const newObjectPath = `${generationInput.seminarId.toLowerCase()}/${registrationId}/${requestId}.pdf`;
     let serviceClient: ServiceClient;
     try {
       serviceClient = dependencies.createServiceClient(config.projectUrl, config.serviceRoleKey);
