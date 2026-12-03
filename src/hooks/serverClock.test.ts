@@ -8,6 +8,7 @@ import {
   checkServerClock,
   DRIFT_RESYNC_MS,
   getEstimatedServerNow,
+  getProvisionalNow,
   resetServerClockForTests,
   subscribeServerClock,
   syncServerClock,
@@ -262,5 +263,56 @@ describe('serverClock', () => {
     expect(getEstimatedServerNow()).toBe(Date.parse('2026-11-27T10:00:12.000Z'));
     await syncServerClock();
     expect(mocks.getServerTime).toHaveBeenCalledTimes(1);
+  });
+
+  it('persists server offset on anchor and uses it for getProvisionalNow() on offline cold start while keeping getEstimatedServerNow() null', async () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => { store.set(key, value); },
+      removeItem: (key: string) => { store.delete(key); },
+    });
+    vi.stubGlobal('navigator', { onLine: true });
+
+    // Server clock is +60s ahead of device wall clock (10:00:00Z -> 10:01:00Z)
+    mocks.getServerTime.mockResolvedValueOnce({ ok: true, data: { now: '2026-11-27T10:01:00.000Z' } });
+    await syncServerClock();
+    expect(getProvisionalNow()).toEqual({
+      now: Date.parse('2026-11-27T10:01:00.000Z'),
+      authoritative: true,
+    });
+
+    // Simulate cold start in airplane mode 30 minutes later
+    resetServerClockForTests();
+    vi.stubGlobal('navigator', { onLine: false });
+    vi.setSystemTime(new Date('2026-11-27T10:30:00.000Z'));
+
+    expect(getEstimatedServerNow()).toBeNull();
+    expect(getProvisionalNow()).toEqual({
+      now: Date.parse('2026-11-27T10:31:00.000Z'),
+      authoritative: false,
+    });
+  });
+
+  it('falls back to Date.now() for getProvisionalNow() on offline cold start with no persisted offset while keeping getEstimatedServerNow() null', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => null,
+      setItem: () => {},
+      removeItem: () => {},
+    });
+    vi.stubGlobal('navigator', { onLine: false });
+
+    expect(getEstimatedServerNow()).toBeNull();
+    expect(getProvisionalNow()).toEqual({
+      now: Date.parse('2026-11-27T10:00:00.000Z'),
+      authoritative: false,
+    });
+  });
+
+  it('returns null for getProvisionalNow() when online and unanchored', () => {
+    vi.stubGlobal('navigator', { onLine: true });
+
+    expect(getEstimatedServerNow()).toBeNull();
+    expect(getProvisionalNow()).toBeNull();
   });
 });

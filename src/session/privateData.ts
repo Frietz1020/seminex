@@ -13,7 +13,8 @@ export async function clearPrivateUserData(accountId: string): Promise<void> {
   try {
     if (typeof caches === 'undefined') return;
     const names = await caches.keys();
-    await Promise.allSettled(names.map((name) => caches.delete(name)));
+    const privateCaches = names.filter((name) => !name.startsWith('workbox-precache'));
+    await Promise.allSettled(privateCaches.map((name) => caches.delete(name)));
   } catch {
     // CacheStorage can be unavailable in restricted browser contexts; account storage is still cleared.
   }

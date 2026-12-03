@@ -167,7 +167,7 @@ export default function EvaluationPage() {
         </StateMessage>
       )}
 
-      {now === null && <StateMessage icon="schedule" title="Current seminar time is unavailable">Reconnect to load authoritative seminar time before checking evaluation eligibility.</StateMessage>}
+      {seminar.state.status !== 'loading' && now === null && <StateMessage icon="schedule" title="Current seminar time is unavailable">Reconnect to load authoritative seminar time before checking evaluation eligibility.</StateMessage>}
 
       {item && !item.registration && (
         <StateMessage

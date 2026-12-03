@@ -53,4 +53,29 @@ describe('useNow', () => {
     expect(h1.result.current).toBeGreaterThanOrEqual(Date.parse(startIso) + 9_000);
     expect(h2.result.current).toBeGreaterThanOrEqual(Date.parse(startIso) + 9_000);
   });
+
+  it('returns provisional time on offline cold start and upgrades when online sync succeeds', async () => {
+    const onLineSpy = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    localStorage.setItem('seminex.serverClock.offsetMs', '45000');
+    mocks.getServerTime
+      .mockResolvedValueOnce({ ok: false, error: { code: 'network' } })
+      .mockResolvedValueOnce({ ok: true, data: { now: '2026-11-09T10:01:00.000Z' } });
+
+    const { result } = renderHook(() => useNow(1000));
+    expect(result.current).toBe(Date.parse('2026-11-09T10:00:45.000Z'));
+
+    await act(async () => { await Promise.resolve(); });
+    expect(result.current).toBe(Date.parse('2026-11-09T10:00:45.000Z'));
+
+    // Reconnect and verify automatic upgrade to authoritative server time
+    onLineSpy.mockReturnValue(true);
+    await act(async () => {
+      window.dispatchEvent(new Event('online'));
+      await Promise.resolve();
+    });
+    expect(result.current).toBe(Date.parse('2026-11-09T10:01:00.000Z'));
+
+    onLineSpy.mockRestore();
+    localStorage.removeItem('seminex.serverClock.offsetMs');
+  });
 });
