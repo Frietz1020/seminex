@@ -16,7 +16,7 @@ function PortalCard({
   to?: string;
   onUnavailable?: () => void;
 }) {
-  const className = 'group flex min-h-[112px] w-full items-center justify-between gap-4 rounded-xl border border-border-subtle bg-surface-card p-5 text-left transition-all duration-200 hover:border-outline-variant hover:bg-surface-bright hover:shadow-card focus-visible:outline-primary sm:min-h-[116px] sm:p-6';
+  const className = 'group flex min-h-[112px] w-full items-center justify-between gap-4 rounded-xl border border-border-subtle bg-surface-card p-5 text-left transition-[border-color,background-color,box-shadow,transform] duration-150 ease-out hover:border-outline-variant hover:bg-surface-bright hover:shadow-card motion-safe:active:scale-[0.97] focus-visible:outline-primary sm:min-h-[116px] sm:p-6';
   const content = (
     <>
       <div className="flex min-w-0 items-start gap-4 sm:items-center sm:gap-5">
@@ -28,7 +28,7 @@ function PortalCard({
           <span className="mt-1 line-clamp-2 font-body-sm text-body-sm leading-snug text-on-surface-variant sm:font-body-base sm:text-body-base">{description}</span>
         </span>
       </div>
-      <span className="ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-container-low text-outline transition-all group-hover:translate-x-1 group-hover:bg-primary-container group-hover:text-on-primary">
+      <span className="ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-container-low text-outline transition-[transform,background-color,color] duration-150 ease-out group-hover:translate-x-1 group-hover:bg-primary-container group-hover:text-on-primary">
         <Icon name="arrow_forward" size={20} />
       </span>
     </>

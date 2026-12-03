@@ -121,7 +121,9 @@ export default function SignUpPage() {
   const [pending, setPending] = useState<Pending>(null);
   const [failure, setFailure] = useState<ApiErrorCode | null>(null);
   const [otpVerified, setOtpVerified] = useState(resumeSignup);
-  const [focusTarget, setFocusTarget] = useState<FieldName | 'step' | null>(null);
+  const [focusRequest, setFocusRequest] = useState<{ target: FieldName | 'step'; seq: number } | null>(null);
+  const scheduleFocus = (target: FieldName | 'step') =>
+    setFocusRequest((current) => ({ target, seq: (current?.seq ?? 0) + 1 }));
 
   useEffect(() => {
     document.title = 'Create an account - Seminex';
@@ -129,14 +131,13 @@ export default function SignUpPage() {
 
   // Focus is moved after the render that mounts the target, because the inactive step is not rendered on mobile.
   useEffect(() => {
-    if (!focusTarget) return;
-    if (focusTarget === 'step') {
+    if (!focusRequest) return;
+    if (focusRequest.target === 'step') {
       stepNavRef.current?.focus();
     } else {
-      fieldRefs.current[focusTarget]?.focus();
+      fieldRefs.current[focusRequest.target]?.focus();
     }
-    setFocusTarget(null);
-  }, [focusTarget, step]);
+  }, [focusRequest, step]);
 
   const locked = pending !== null;
   const allValid = ALL_FIELDS.every((field) => !validateField(field, values));
@@ -162,12 +163,12 @@ export default function SignUpPage() {
 
   function requestFocus(field: FieldName) {
     setStep(STEP_ONE_FIELDS.includes(field) ? 1 : 2);
-    setFocusTarget(field);
+    scheduleFocus(field);
   }
 
   function goToStep(next: Step) {
     setStep(next);
-    setFocusTarget('step');
+    scheduleFocus('step');
   }
 
   function validateFields(fields: readonly FieldName[]): FieldName | null {
@@ -185,7 +186,7 @@ export default function SignUpPage() {
     }
     if (!otpVerified) {
       setFailure('not_available');
-      setFocusTarget('step');
+      scheduleFocus('step');
       return;
     }
     setFailure(null);

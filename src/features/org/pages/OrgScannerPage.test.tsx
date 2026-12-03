@@ -101,16 +101,16 @@ describe('organization attendance camera scan', () => {
     else Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
   });
 
-  it('requires an explicit QR scan mode before the camera can start', () => {
+  it('defaults QR scan mode to Time-In with Time-Out unselected', () => {
     render(
       <MemoryRouter initialEntries={['/org/scanner/seminar-1']}>
         <Routes><Route path="/org/scanner/:id" element={<OrgScannerPage />} /></Routes>
       </MemoryRouter>,
     );
 
-    expect((screen.getByRole('radio', { name: 'Time-In' }) as HTMLInputElement).checked).toBe(false);
-    expect((screen.getByRole('radio', { name: 'Time-Out' }) as HTMLInputElement).checked).toBe(false);
-    expect((screen.getByRole('button', { name: 'Start camera' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole('radio', { name: 'Time-In' }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('radio', { name: 'Time-Out' }).getAttribute('aria-checked')).toBe('false');
+    expect((screen.getByRole('button', { name: 'Start camera' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('passes the selected QR mode to the scan API', async () => {
@@ -195,7 +195,7 @@ describe('organization attendance camera scan', () => {
       </MemoryRouter>,
     );
     fireEvent.change(screen.getByLabelText('Manually enter Student ID'), { target: { value: '207000711' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Record manual entry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Record' }));
     await act(async () => { await Promise.resolve(); });
 
     expect(mocks.recordOrgScan).toHaveBeenCalledWith(expect.objectContaining({ method: 'manual', reason: undefined }));
@@ -208,10 +208,10 @@ describe('organization attendance camera scan', () => {
       </MemoryRouter>,
     );
     fireEvent.change(screen.getByLabelText('Manually enter Student ID'), { target: { value: '207000711' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Record manual entry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Record' }));
     await act(async () => { await Promise.resolve(); });
 
-    expect(screen.getByRole('dialog').textContent).toMatch(/Manual Time-In recorded successfully/i);
+    expect(screen.getByRole('dialog').textContent).toMatch(/Manual Time-In has been saved/i);
   });
 
   it('keeps a supplied manual reason when recording without selecting a QR mode', async () => {
@@ -222,7 +222,7 @@ describe('organization attendance camera scan', () => {
     );
     fireEvent.change(screen.getByLabelText('Manually enter Student ID'), { target: { value: '207000711' } });
     fireEvent.change(screen.getByLabelText('Reason (optional)'), { target: { value: '  ID verified  ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Record manual entry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Record' }));
     await act(async () => { await Promise.resolve(); });
 
     expect(mocks.recordOrgScan).toHaveBeenCalledWith(expect.objectContaining({ method: 'manual', reason: 'ID verified' }));

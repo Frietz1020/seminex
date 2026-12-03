@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type {
   ApiResult,
   AdviserDirectoryMember,
@@ -9,6 +9,8 @@ import { api } from '../../../api/client';
 import { PageContainer } from '../../../components/shell/PageContainer';
 import { ExportMenu } from '../../../components/ui/ExportMenu';
 import { Icon } from '../../../components/ui/Icon';
+import { DateTimePicker } from '../../../components/ui/DateTimePicker';
+import { SelectMenu } from '../../../components/ui/SelectMenu';
 import { exportTable, type ExportFormat } from '../../../shared/exportTable';
 import {
   LoadingRegion,
@@ -236,6 +238,10 @@ async function loadAuditEvents(): Promise<ApiResult<AuditEvent[]>> {
 }
 
 export default function AdminAuditLogPage() {
+  useEffect(() => {
+    document.title = 'Audit log - Seminex';
+  }, []);
+
   const { state, reload } = useResource(
     loadAuditEvents,
     'adviser-audit-log',
@@ -247,7 +253,7 @@ export default function AdminAuditLogPage() {
   const [from, setFrom] = useState('');
   const [through, setThrough] = useState('');
 
-  const events = state.status === 'success' ? state.data : [];
+  const events = useMemo(() => (state.status === 'success' ? state.data : []), [state]);
 
   const shown = useMemo(
     () =>
@@ -442,52 +448,35 @@ export default function AdminAuditLogPage() {
             />
           </label>
 
-          <label className="relative min-w-[200px]">
-            <span className="sr-only">Filter by action</span>
-            <select
-              value={action}
-              onChange={(event) => setAction(event.target.value as ActionKey)}
-              className="h-11 w-full appearance-none rounded-xl bg-surface px-3 pr-10 font-body-sm text-body-sm text-on-surface outline-none focus:ring-2 focus:ring-primary/20"
-            >
-              {actions.map(({ id, label }) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
-            </select>
-            <Icon
-              name="keyboard_arrow_down"
-              size={20}
-              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-text-subtle"
-            />
-          </label>
+          <SelectMenu
+            ariaLabel="Filter by action"
+            leadingIcon="filter_list"
+            value={action}
+            onChange={(value) => setAction(value as ActionKey)}
+            options={actions.map(({ id, label }) => ({ value: id, label }))}
+            className="min-w-[200px]"
+          />
 
-          <div className="flex min-h-11 items-center gap-space-xs rounded-xl bg-surface px-3 text-on-surface tabular-nums">
-            <Icon name="calendar_today" size={18} className="text-text-secondary" />
-            <div className="flex flex-col">
-              <span className="font-label-sm text-label-sm leading-tight text-text-secondary">
-                Chosen span
-              </span>
-              <span className="flex items-center gap-1">
-                <input
-                  aria-label="Start date"
-                  type="date"
-                  value={from}
-                  max={through || undefined}
-                  onChange={(e) => setFrom(e.target.value)}
-                  className="w-[118px] bg-transparent text-xs outline-none"
-                />
-                <span className="text-text-subtle">–</span>
-                <input
-                  aria-label="End date"
-                  type="date"
-                  value={through}
-                  min={from || undefined}
-                  onChange={(e) => setThrough(e.target.value)}
-                  className="w-[118px] bg-transparent text-xs outline-none"
-                />
-              </span>
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <DateTimePicker
+              mode="date"
+              ariaLabel="Start date"
+              placeholder="From date"
+              value={from}
+              max={through || undefined}
+              onChange={setFrom}
+              className="w-44"
+            />
+            <span className="font-caption text-caption text-text-subtle">to</span>
+            <DateTimePicker
+              mode="date"
+              ariaLabel="End date"
+              placeholder="Through date"
+              value={through}
+              min={from || undefined}
+              onChange={setThrough}
+              className="w-44"
+            />
           </div>
 
           <div className="flex items-center gap-space-xs">

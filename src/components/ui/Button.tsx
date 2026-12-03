@@ -13,7 +13,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const BASE =
-  'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-5 py-3 text-base font-medium shadow-control transition duration-150 disabled:cursor-not-allowed';
+  'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-5 py-3 text-base font-medium shadow-control transition-[background-color,border-color,color,transform,opacity] duration-150 disabled:cursor-not-allowed';
 
 const PRESSABLE = 'motion-safe:active:scale-[0.97]';
 

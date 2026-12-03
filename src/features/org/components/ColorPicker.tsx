@@ -135,7 +135,7 @@ export function ColorPicker({ value, disabled, onChange }: ColorPickerProps) {
                 setDraftHex(null);
                 onChange(swatchHex);
               }}
-              className={`h-6 w-full rounded-md border transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50 ${
+              className={`h-8 w-full rounded-md border motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out motion-safe:hover:scale-105 focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50 ${
                 active ? 'border-primary ring-2 ring-primary/30' : 'border-outline-variant'
               }`}
               style={{ backgroundColor: swatchHex }}
@@ -182,7 +182,7 @@ export function ColorPicker({ value, disabled, onChange }: ColorPickerProps) {
             }}
           >
             <span
-              className="pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-sm ring-1 ring-black/40"
+              className="pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-card ring-1 ring-black/40"
               style={{
                 left: `${derivedHsv.s * 100}%`,
                 top: `${(1 - derivedHsv.v) * 100}%`,

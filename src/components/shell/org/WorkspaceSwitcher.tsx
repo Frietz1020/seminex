@@ -110,7 +110,7 @@ export function WorkspaceSwitcher({ identity, variant }: WorkspaceSwitcherProps)
   }
 
   const triggerClass =
-    'flex min-h-12 w-full items-center justify-between gap-space-xs rounded-xl border border-outline-variant/60 bg-surface-container-lowest p-space-sm text-left shadow-sm transition-colors hover:bg-surface-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
+    'flex min-h-12 w-full items-center justify-between gap-space-xs rounded-xl border border-outline-variant/60 bg-surface-container-lowest p-space-sm text-left shadow-card transition-colors hover:bg-surface-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 
   return (
     <div ref={rootRef} className="relative">

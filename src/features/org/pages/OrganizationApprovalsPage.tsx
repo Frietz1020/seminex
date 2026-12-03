@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { OrgRequest, OrgRequestStatus } from '../../../api/client';
 import { api } from '../../../api/client';
 import { PageContainer } from '../../../components/shell/PageContainer';
@@ -71,6 +71,10 @@ function StatusPill({ status }: { status: OrgRequestStatus }) {
 }
 
 export default function OrganizationApprovalsPage() {
+  useEffect(() => {
+    document.title = 'Officer requests - Seminex';
+  }, []);
+
   const { state, reload } = useResource(
     () => api.listAdviserOrgRequests(),
     'adviser-org-requests',
@@ -85,7 +89,7 @@ export default function OrganizationApprovalsPage() {
   const [failure, setFailure] = useState('');
   const online = useOnlineStatus();
 
-  const requests = state.status === 'success' ? state.data : [];
+  const requests = useMemo(() => (state.status === 'success' ? state.data : []), [state]);
   const pendingCount = requests.filter((request) => request.status === 'pending').length;
   const reviewRequest =
     reviewingId === 'none'
@@ -221,7 +225,7 @@ export default function OrganizationApprovalsPage() {
               type="button"
               aria-pressed={filter === item.value}
               onClick={() => setFilter(item.value)}
-              className={`min-h-10 shrink-0 rounded-lg px-3 font-body-sm-medium text-body-sm-medium transition ${
+              className={`min-h-10 shrink-0 rounded-lg px-3 font-body-sm-medium text-body-sm-medium transition-colors duration-150 ${
                 filter === item.value
                   ? 'bg-primary-container text-on-primary'
                   : 'text-text-secondary hover:bg-surface-container-high'

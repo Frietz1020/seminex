@@ -106,7 +106,6 @@ function renderPage() {
 function fillCredentials() {
   fireEvent.change(screen.getByLabelText('Student ID'), { target: { value: '209999901' } });
   fireEvent.change(screen.getByLabelText('Account password'), { target: { value: 'Seminex1!' } });
-  fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'Seminex1!' } });
 }
 
 function completePersonalAndOrganizationDetails() {
@@ -145,7 +144,7 @@ describe('organization signup with an incomplete profile', () => {
     expect(screen.getByRole('button', { name: 'OTP verified' })).toBeTruthy();
     expect(state.getProfile).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: /Personal Information/ }));
+    fireEvent.click(screen.getByRole('button', { name: /personal information/i }));
     expect(screen.getByRole('heading', { name: 'Personal information' })).toBeTruthy();
   });
 

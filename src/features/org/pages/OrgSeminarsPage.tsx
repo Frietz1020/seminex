@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, type OrgSeminar, type SeminarDraft } from '../../../api/client';
 import { PageContainer } from '../../../components/shell/PageContainer';
 import { orgActionPrimary as actionPrimary, orgActionTonal as actionTonal } from '../orgActionStyles';
 import { Icon } from '../../../components/ui/Icon';
+import { SelectMenu } from '../../../components/ui/SelectMenu';
 import { LoadingRegion, RetryButton, Skeleton, StateMessage } from '../../../components/ui/StateMessage';
 import { useNow } from '../../../hooks/useNow';
 import { useResource } from '../../../hooks/useResource';
@@ -108,7 +109,7 @@ function SeminarCard({ seminar, now, ongoing = false }: { seminar: OrgSeminar; n
   const percent = seminar.capacity ? Math.min(100, Math.round(seminar.registeredCount / seminar.capacity * 100)) : 0;
   return (
     <article
-      className={`group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-card transition hover:shadow-card-hover ${ongoing ? 'lg:flex-row' : ''}`}
+      className={`group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-card transition-shadow duration-150 hover:shadow-card-hover ${ongoing ? 'lg:flex-row' : ''}`}
     >
       <div className={`relative flex aspect-video w-full items-center justify-center overflow-hidden bg-surface-container-low ${ongoing ? 'lg:w-5/12 lg:shrink-0' : ''}`}>
         {seminar.imageUrl ? (
@@ -226,6 +227,10 @@ function DraftCard({ draft, onDelete }: { draft: SeminarDraft; onDelete: (draft:
 }
 
 export default function OrgSeminarsPage() {
+  useEffect(() => {
+    document.title = 'Organization seminars - Seminex';
+  }, []);
+
   const now = useNow();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -249,7 +254,10 @@ export default function OrgSeminarsPage() {
   const drafts = useMemo(() => draftPage ? [...draftPage.items, ...pageState.drafts] : [], [draftPage, pageState.drafts]);
   const searched = useMemo(() => items.filter((item) => item.publicationStatus !== 'archived' && matchesQuery(item, query)), [items, query]);
   const ongoing = now === null ? [] : searched.filter((item) => getOrgLifecycle(item, now) === 'ongoing').sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-  const upcoming = now === null ? [] : searched.filter((item) => getOrgLifecycle(item, now) === 'upcoming').sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const upcoming = useMemo(
+    () => (now === null ? [] : searched.filter((item) => getOrgLifecycle(item, now) === 'upcoming').sort((a, b) => a.startsAt.localeCompare(b.startsAt))),
+    [now, searched],
+  );
   const cancelled = now === null ? [] : searched.filter((item) => getOrgLifecycle(item, now) === 'cancelled');
   const visibleDrafts = drafts.filter((draft) => `${draft.details.title ?? ''} ${draft.details.venue ?? ''} ${draft.details.speakerName ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()));
   const total = ongoing.length + upcoming.length + cancelled.length + visibleDrafts.length;
@@ -389,23 +397,24 @@ export default function OrgSeminarsPage() {
                 );
               }}
               placeholder="Search seminar title, speaker, or venue…"
-              className="h-12 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest pl-10 pr-3 font-body-sm text-body-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="h-12 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest pl-10 pr-3 font-body-sm text-body-sm outline-none transition-[border-color,box-shadow] duration-150 focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
           </form>
           <div className="flex flex-wrap items-center gap-space-sm">
-            <label htmlFor="seminar-sort" className="sr-only">
-              Sort seminars
-            </label>
-            <select
+            <SelectMenu
               id="seminar-sort"
+              ariaLabel="Sort seminars"
+              leadingIcon="swap_vert"
+              size="lg"
               value={sort}
-              onChange={(event) => setSort(event.target.value as Sort)}
-              className="h-12 rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 font-body-sm-medium text-body-sm-medium text-on-surface outline-none focus:border-primary"
-            >
-              <option value="nearest">Nearest date</option>
-              <option value="az">Title (A–Z)</option>
-              <option value="registrants">Most registrants</option>
-            </select>
+              onChange={(value) => setSort(value as Sort)}
+              options={[
+                { value: 'nearest', label: 'Nearest date' },
+                { value: 'az', label: 'Title (A–Z)' },
+                { value: 'registrants', label: 'Most registrants' },
+              ]}
+              className="min-w-[180px]"
+            />
             <span className="rounded-lg bg-surface-container-low px-3 py-2 font-label-sm text-label-sm tabular-nums text-text-secondary">
               {total} total
             </span>
@@ -431,9 +440,9 @@ export default function OrgSeminarsPage() {
                 type="button"
                 aria-pressed={filter === item.value}
                 onClick={() => setFilter(item.value)}
-                className={`min-h-11 shrink-0 rounded-xl px-space-md font-body-sm-medium text-body-sm-medium tabular-nums transition ${
+                className={`min-h-11 shrink-0 rounded-xl px-space-md font-body-sm-medium text-body-sm-medium tabular-nums transition-colors duration-150 ${
                   filter === item.value
-                    ? 'bg-surface-container-lowest text-primary shadow-sm'
+                    ? 'bg-surface-container-lowest text-primary shadow-card'
                     : 'text-text-secondary hover:bg-surface-container-highest'
                 }`}
               >

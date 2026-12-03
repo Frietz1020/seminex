@@ -421,6 +421,7 @@ export default function OrganizationRequestStatusPage() {
           if (!working) setConfirmWithdrawOpen(false);
         }}
         title="Withdraw organization access request"
+        hideCloseButton
       >
         <p className="mt-space-sm font-body-sm text-body-sm text-text-secondary">
           Withdraw your pending organization access request? You can submit a new request later if

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ClipboardEvent } from 'react';
 import type { AuthoredQuestion, AuthoredSection, AuthoredSurvey } from '../../../api/orgTypes';
 import type { SurveyOption } from '../../../api/types';
 import { Icon } from '../../../components/ui/Icon';
+import { SelectMenu } from '../../../components/ui/SelectMenu';
 import { sanitizeRichText } from '../../evaluation/richText';
 
 type QuestionKind = AuthoredQuestion['type'];
@@ -181,7 +182,7 @@ export function EvaluationBuilder({ survey, onChange }: EvaluationBuilderProps) 
       <div
         role="toolbar"
         aria-label="Form builder tools"
-        className="flex h-fit items-center gap-1 rounded-xl border border-border-subtle bg-surface-card p-1.5 shadow-sm md:sticky md:top-24 md:flex-col"
+        className="flex h-fit items-center gap-1 rounded-xl border border-border-subtle bg-surface-card p-1.5 shadow-card md:sticky md:top-24 md:flex-col"
       >
         <button
           type="button"
@@ -234,10 +235,10 @@ export function EvaluationBuilder({ survey, onChange }: EvaluationBuilderProps) 
         <article
           onPointerDown={() => setActiveId('form-header')}
           onFocusCapture={() => setActiveId('form-header')}
-          className={`rounded-2xl border bg-surface-card p-6 transition-all ${
+          className={`rounded-2xl border bg-surface-card p-6 transition-[border-color,box-shadow] duration-150 ${
             activeId === 'form-header'
               ? 'border-border-subtle border-l-[3px] border-l-primary shadow-card'
-              : 'border-border-subtle shadow-sm'
+              : 'border-border-subtle shadow-card'
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -285,10 +286,10 @@ export function EvaluationBuilder({ survey, onChange }: EvaluationBuilderProps) 
                 <article
                   onPointerDown={() => setActiveId(section.id)}
                   onFocusCapture={() => setActiveId(section.id)}
-                  className={`rounded-2xl rounded-tl-none border bg-surface-card p-5 transition-all ${
+                  className={`rounded-2xl rounded-tl-none border bg-surface-card p-5 transition-[border-color,box-shadow] duration-150 ${
                     activeId === section.id
                       ? 'border-border-subtle border-l-[3px] border-l-primary shadow-card'
-                      : 'border-border-subtle shadow-sm'
+                      : 'border-border-subtle shadow-card'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -372,7 +373,7 @@ export function EvaluationBuilder({ survey, onChange }: EvaluationBuilderProps) 
                   <button
                     type="button"
                     onClick={() => addQuestionToSection(sectionIndex)}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 font-label-md text-label-md text-on-primary shadow-sm transition-colors hover:bg-primary-container"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 font-label-md text-label-md text-on-primary shadow-card transition-colors hover:bg-primary-container"
                   >
                     <Icon name="add" size={18} />
                     <span>Add question</span>
@@ -523,10 +524,10 @@ function QuestionCard({
     <article
       onPointerDown={onActivate}
       onFocusCapture={onActivate}
-      className={`rounded-2xl border bg-surface-card p-5 transition-all ${
+      className={`rounded-2xl border bg-surface-card p-5 transition-[border-color,box-shadow] duration-150 ${
         active
           ? 'border-border-subtle border-l-[3px] border-l-primary shadow-card'
-          : 'border-border-subtle shadow-sm hover:border-outline-variant'
+          : 'border-border-subtle shadow-card hover:border-outline-variant'
       }`}
     >
       <div className="flex flex-col gap-4">
@@ -545,18 +546,19 @@ function QuestionCard({
             data-placeholder="Question"
             className="min-h-11 min-w-0 flex-1 rounded-t-lg border-b-2 border-border-subtle bg-surface-container-low/80 px-3.5 py-2.5 font-body-base text-body-base text-on-surface outline-none transition-colors focus:border-primary focus:bg-surface-container-low empty:before:pointer-events-none empty:before:content-[attr(data-placeholder)] empty:before:text-text-subtle"
           />
-          <select
-            aria-label="Question type"
+          <SelectMenu
+            ariaLabel="Question type"
             value={question.type}
-            onChange={(event) => onChange(createQuestionType(question, event.target.value as QuestionKind))}
-            className="h-11 w-full shrink-0 rounded-lg border border-border-subtle bg-surface-light px-3 font-body-sm text-body-sm text-on-surface outline-none transition-colors focus:border-primary sm:w-44"
-          >
-            <option value="choice">Multiple choice</option>
-            <option value="checkbox">Checkboxes</option>
-            <option value="paragraph">Paragraph</option>
-            <option value="scale">Linear scale</option>
-            <option value="rating">Rating</option>
-          </select>
+            onChange={(value) => onChange(createQuestionType(question, value as QuestionKind))}
+            className="w-full shrink-0 sm:w-44"
+            options={[
+              { value: 'choice', label: 'Multiple choice' },
+              { value: 'checkbox', label: 'Checkboxes' },
+              { value: 'paragraph', label: 'Paragraph' },
+              { value: 'scale', label: 'Linear scale' },
+              { value: 'rating', label: 'Rating' },
+            ]}
+          />
         </div>
 
         {/* Paragraph preview */}
@@ -635,34 +637,32 @@ function QuestionCard({
         {question.type === 'scale' && (
           <div className="flex flex-col gap-3 rounded-xl bg-surface-container-low/70 p-4">
             <div className="flex flex-wrap items-center gap-2.5">
-              <select
-                aria-label="Scale minimum"
-                value={question.min}
-                onChange={(event) => {
-                  const min = Number(event.target.value);
+              <SelectMenu
+                ariaLabel="Scale minimum"
+                size="sm"
+                value={String(question.min)}
+                onChange={(value) => {
+                  const min = Number(value);
                   if (min < question.max) onChange({ ...question, min });
                 }}
-                className="h-9 rounded-lg border border-border-subtle bg-surface-card px-2.5 font-body-sm text-body-sm text-on-surface tabular-nums"
-              >
-                <option value={0}>0</option>
-                <option value={1}>1</option>
-              </select>
+                className="w-20 tabular-nums"
+                options={[
+                  { value: '0', label: '0' },
+                  { value: '1', label: '1' },
+                ]}
+              />
               <span className="font-body-sm text-body-sm text-text-secondary">to</span>
-              <select
-                aria-label="Scale maximum"
-                value={question.max}
-                onChange={(event) => {
-                  const max = Number(event.target.value);
+              <SelectMenu
+                ariaLabel="Scale maximum"
+                size="sm"
+                value={String(question.max)}
+                onChange={(value) => {
+                  const max = Number(value);
                   if (max > question.min) onChange({ ...question, max });
                 }}
-                className="h-9 rounded-lg border border-border-subtle bg-surface-card px-2.5 font-body-sm text-body-sm text-on-surface tabular-nums"
-              >
-                {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((val) => (
-                  <option key={val} value={val}>
-                    {val}
-                  </option>
-                ))}
-              </select>
+                className="w-20 tabular-nums"
+                options={[2, 3, 4, 5, 6, 7, 8, 9, 10].map((val) => ({ value: String(val), label: String(val) }))}
+              />
             </div>
 
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -709,24 +709,20 @@ function QuestionCard({
                 <Icon key={idx} name="star" size={22} />
               ))}
             </div>
-            <label className="flex items-center gap-2 font-caption text-caption text-text-secondary">
-              Levels
-              <select
-                aria-label="Max rating"
-                value={question.max}
-                onChange={(event) => {
-                  const max = Number(event.target.value);
+            <div className="flex items-center gap-2 font-caption text-caption text-text-secondary">
+              <span>Levels</span>
+              <SelectMenu
+                ariaLabel="Max rating"
+                size="sm"
+                value={String(question.max)}
+                onChange={(value) => {
+                  const max = Number(value);
                   onChange({ ...question, max, descriptors: question.descriptors.slice(0, max) });
                 }}
-                className="h-8 rounded-lg border border-border-subtle bg-surface-card px-2 font-body-sm text-body-sm text-on-surface tabular-nums"
-              >
-                {[3, 4, 5, 6, 7, 8, 9, 10].map((val) => (
-                  <option key={val} value={val}>
-                    {val}
-                  </option>
-                ))}
-              </select>
-            </label>
+                className="w-20 tabular-nums"
+                options={[3, 4, 5, 6, 7, 8, 9, 10].map((val) => ({ value: String(val), label: String(val) }))}
+              />
+            </div>
           </div>
         )}
 
@@ -784,7 +780,7 @@ function QuestionCard({
               }`}
             >
               <span
-                className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform ${
+                className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-card transition-transform ${
                   question.required ? 'translate-x-4.5' : 'translate-x-1'
                 }`}
               />

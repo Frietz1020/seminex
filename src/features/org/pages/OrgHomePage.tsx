@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, type OrgSeminar, type SeminarDraft } from '../../../api/client';
 import { PageContainer } from '../../../components/shell/PageContainer';
@@ -21,7 +21,7 @@ function SeminarCard({ seminar, now }: { seminar: OrgSeminar; now: number }) {
   const status = getOrgLifecycle(seminar, now);
   const remaining = Math.max(0, seminar.capacity - seminar.registeredCount);
   return (
-    <article className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-card transition hover:shadow-card-hover">
+    <article className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-card transition-shadow duration-150 hover:shadow-card-hover">
       <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-surface-container-low">
         {seminar.imageUrl ? (
           <img src={seminar.imageUrl} alt="" className="h-full w-full object-cover" />
@@ -91,7 +91,7 @@ function AttentionDraft({ draft }: { draft: SeminarDraft }) {
   return (
     <Link
       to={`/org/seminars/${draft.id}/edit`}
-      className="flex flex-col justify-between gap-space-md px-space-lg py-space-md transition hover:bg-surface-container-low sm:flex-row sm:items-center"
+      className="flex flex-col justify-between gap-space-md px-space-lg py-space-md transition-colors duration-150 hover:bg-surface-container-low sm:flex-row sm:items-center"
     >
       <div className="flex min-w-0 items-start gap-space-md">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface-container-low text-primary">
@@ -120,6 +120,10 @@ function AttentionDraft({ draft }: { draft: SeminarDraft }) {
 }
 
 export default function OrgHomePage() {
+  useEffect(() => {
+    document.title = 'Organization home - Seminex';
+  }, []);
+
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState(false);
@@ -224,7 +228,7 @@ export default function OrgHomePage() {
               <Link
                 key={metric.label}
                 to={metric.to}
-                className="group flex flex-col justify-between gap-space-sm p-space-lg transition hover:bg-surface-container-low"
+                className="group flex flex-col justify-between gap-space-sm p-space-lg transition-colors duration-150 hover:bg-surface-container-low"
               >
                 <span className="font-body-sm-medium text-body-sm-medium text-text-secondary group-hover:text-primary">
                   {metric.label}
@@ -352,7 +356,7 @@ export default function OrgHomePage() {
                   <Link
                     key={seminar.id}
                     to={`/org/my-seminars/${seminar.id}`}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface-card p-space-md transition hover:border-primary hover:shadow-card-hover"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface-card p-space-md transition-[border-color,box-shadow] duration-150 hover:border-primary hover:shadow-card-hover"
                   >
                     <span className="min-w-0">
                       <span className="block truncate font-body-sm-medium text-body-sm-medium text-on-surface">

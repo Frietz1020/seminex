@@ -22,7 +22,7 @@ export function EvaluationLocked({ reason }: { reason: LockedReason }) {
       >
         <Icon name="lock" size={32} />
       </div>
-      <span className="mb-space-xs inline-flex items-center rounded-sm bg-surface-container-high px-3 py-1 font-label-sm text-label-sm uppercase text-status-finished">
+      <span className="mb-space-xs inline-flex items-center rounded-sm bg-surface-container-high px-3 py-1 font-label-sm text-label-sm text-status-finished">
         Access restricted
       </span>
       <h2 className="font-headline-md text-headline-md text-on-surface">Evaluation locked</h2>

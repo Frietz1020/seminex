@@ -72,10 +72,10 @@ export function Tabs({ tabs, selectedId, onSelect, ariaLabel, renderPanel }: Tab
               tabIndex={selected ? 0 : -1}
               onClick={() => onSelect(tab.id)}
               className={cx(
-                'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-4 py-2.5 font-body-sm-medium text-body-sm-medium transition-colors',
+                'inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-4 py-2.5 font-body-sm-medium text-body-sm-medium transition-[background-color,color,transform] duration-150 ease-out motion-safe:active:scale-[0.97]',
                 selected
                   ? 'bg-primary-container text-on-primary shadow-card'
-                  : 'text-text-secondary hover:bg-surface-container hover:text-on-surface',
+                  : 'border border-transparent text-text-secondary hover:border-border-subtle hover:bg-surface-container hover:text-on-surface',
               )}
             >
               {tab.icon && <Icon name={tab.icon} size={18} />}

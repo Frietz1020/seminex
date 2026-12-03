@@ -36,7 +36,8 @@ describe('certificate designer', () => {
     const updateCanvasSize = vi.fn();
     render(<CertificateDesigner certificate={certificate} qrValue="preview" onChangeBackground={vi.fn()} onUpdateCanvasSize={updateCanvasSize} onUpdateField={vi.fn()} onUpdateGeometry={vi.fn()} onUpdateQrCodeGeometry={vi.fn()} onReset={vi.fn()} />);
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Canvas preset' }), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('combobox', { name: 'Canvas preset' }));
+    fireEvent.click(screen.getByRole('option', { name: /A4 landscape/ }));
 
     expect(updateCanvasSize).toHaveBeenCalledTimes(1);
     expect(updateCanvasSize).toHaveBeenCalledWith(3508, 2480);
@@ -73,7 +74,8 @@ describe('certificate designer', () => {
 
     await user.click(screen.getByRole('button', { name: 'Italic' }));
     await user.click(screen.getByRole('button', { name: 'Align right' }));
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Name case' }), 'uppercase');
+    await user.click(screen.getByRole('combobox', { name: 'Name case' }));
+    await user.click(screen.getByRole('option', { name: 'UPPERCASE' }));
     fireEvent.change(screen.getByRole('slider', { name: 'Text opacity' }), { target: { value: '35' } });
     fireEvent.change(screen.getByRole('textbox', { name: 'Hex color' }), { target: { value: '#326B9A' } });
 

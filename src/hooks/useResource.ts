@@ -25,30 +25,32 @@ export function useResource<T>(
     isEmptyRef.current = isEmpty;
   });
 
-  const [state, setState] = useState<ResourceState<T>>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const requestToken = `${key}:${attempt}`;
+  const [settled, setSettled] = useState<{ token: string; state: ResourceState<T> } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    setState({ status: 'loading' });
     void loadRef.current().then((result) => {
       if (cancelled) return;
       if (!result.ok) {
         if (result.error.code === 'session_expired') expireSession();
-        setState({ status: 'error', code: result.error.code });
+        setSettled({ token: requestToken, state: { status: 'error', code: result.error.code } });
         return;
       }
-      setState(
-        isEmptyRef.current?.(result.data)
+      setSettled({
+        token: requestToken,
+        state: isEmptyRef.current?.(result.data)
           ? { status: 'empty' }
           : { status: 'success', data: result.data, fromCache: result.fromCache === true },
-      );
+      });
     });
     return () => {
       cancelled = true;
     };
-  }, [key, attempt]);
+  }, [requestToken]);
 
+  const state: ResourceState<T> = settled?.token === requestToken ? settled.state : { status: 'loading' };
   const reload = useCallback(() => setAttempt((count) => count + 1), []);
   return { state, reload };
 }

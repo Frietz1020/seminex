@@ -159,7 +159,8 @@ describe('SeminarEditorPage cover persistence', () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(await screen.findByRole('button', { name: /Evaluation/ }));
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Question type' }), 'choice');
+    await user.click(screen.getByRole('combobox', { name: 'Question type' }));
+    await user.click(screen.getByRole('option', { name: 'Multiple choice' }));
     const option = screen.getByRole('textbox', { name: 'Option 1' });
     await user.clear(option);
     await user.type(option, 'Strongly agree, mostly');
@@ -184,8 +185,8 @@ describe('SeminarEditorPage cover persistence', () => {
 
   it('authors minute-based confirmation windows with equivalent defaults', async () => {
     renderPage();
-    expect((screen.getByLabelText('Confirmation opens (minutes before start)') as HTMLInputElement).value).toBe('1440');
-    expect((screen.getByLabelText('Confirmation closes (minutes before start)') as HTMLInputElement).value).toBe('60');
+    expect((screen.getByLabelText('Confirmation opens (minutes before)') as HTMLInputElement).value).toBe('1440');
+    expect((screen.getByLabelText('Confirmation closes (minutes before)') as HTMLInputElement).value).toBe('60');
   });
 
   it('accepts typed local date and time and saves the corresponding instant', async () => {
@@ -206,11 +207,14 @@ describe('SeminarEditorPage cover persistence', () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(await screen.findByRole('button', { name: /Evaluation/ }));
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Question type' }), 'scale');
+    await user.click(screen.getByRole('combobox', { name: 'Question type' }));
+    await user.click(screen.getByRole('option', { name: 'Linear scale' }));
     await user.clear(screen.getByRole('textbox', { name: 'Question description' }));
     await user.type(screen.getByRole('textbox', { name: 'Question description' }), 'Rate the practical value.');
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Scale minimum' }), { target: { value: '0' } });
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Scale maximum' }), { target: { value: '10' } });
+    await user.click(screen.getByRole('combobox', { name: 'Scale minimum' }));
+    await user.click(screen.getByRole('option', { name: '0' }));
+    await user.click(screen.getByRole('combobox', { name: 'Scale maximum' }));
+    await user.click(screen.getByRole('option', { name: '10' }));
     await user.click(screen.getByRole('button', { name: 'Save draft' }));
 
     await waitFor(() => expect(mocks.saveDraft).toHaveBeenCalled());
@@ -222,10 +226,10 @@ describe('SeminarEditorPage cover persistence', () => {
     const oldCover = 'https://project.test/storage/v1/object/public/seminar-covers/org-1/draft-1/12345678-1234-4234-8234-123456789099.png';
     const oldPath = 'org-1/draft-1/12345678-1234-4234-8234-123456789099.png';
     renderPage(makeDraft(oldCover));
-    fireEvent.change(screen.getByLabelText(/Choose PNG, JPG, or WebP/), {
+    fireEvent.change(screen.getByLabelText(/Replace cover image/), {
       target: { files: [new File(['replacement'], 'replacement.png', { type: 'image/png' })] },
     });
-    await waitFor(() => expect(screen.getByAltText('Seminar cover preview').getAttribute('src')).not.toBe(oldCover));
+    await waitFor(() => expect(screen.queryByAltText('Seminar cover preview')).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
 
     await waitFor(() => expect(mocks.removeCover).toHaveBeenCalledWith('draft-1', oldPath));

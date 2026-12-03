@@ -167,7 +167,7 @@ export function ProfileForm({ profile, onSaved }: ProfileFormProps) {
             These details come from your enrollment record and cannot be changed here.
           </p>
           <dl className="grid grid-cols-1 gap-space-md">
-            <ReadOnlyField label="Student ID · Institutional email" locked>
+            <ReadOnlyField label="Student ID and institutional email" locked>
               {profile.studentId}@{STUDENT_EMAIL_DOMAIN}
             </ReadOnlyField>
           </dl>

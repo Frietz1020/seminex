@@ -23,11 +23,11 @@ import { useSession } from '../../../session/useSession';
 import { sanitizeMiddleInitial, validateNewPassword, validateRequiredName, validateSelection, validateStudentId } from '../validation';
 
 type Step = 1 | 2 | 3;
-type Values = { studentId: string; firstName: string; lastName: string; middleInitial: string; program: string; yearLevel: string; block: string; password: string; confirmPassword: string; organization: string; role: string };
+type Values = { studentId: string; firstName: string; lastName: string; middleInitial: string; program: string; yearLevel: string; block: string; password: string; organization: string; role: string };
 type Field = keyof Values;
 type Errors = Partial<Record<Field, string>>;
 
-const INITIAL: Values = { studentId: '', firstName: '', lastName: '', middleInitial: '', program: '', yearLevel: '', block: '', password: '', confirmPassword: '', organization: '', role: '' };
+const INITIAL: Values = { studentId: '', firstName: '', lastName: '', middleInitial: '', program: '', yearLevel: '', block: '', password: '', organization: '', role: '' };
 const ROLES = [
   'President', 'Vice President', 'Secretary / Documentation Officer', 'Treasurer', 'Auditor',
   'Committee Head / Event Director', 'Public Relations Officer',
@@ -42,7 +42,6 @@ function validate(field: Field, values: Values): string | undefined {
     case 'yearLevel': return validateSelection(values.yearLevel, 'Year level');
     case 'block': return validateSelection(values.block, 'Block');
     case 'password': return validateNewPassword(values.password);
-    case 'confirmPassword': return values.confirmPassword === values.password ? undefined : 'Passwords do not match.';
     case 'organization': return validateSelection(values.organization, 'Organization');
     case 'role': return validateSelection(values.role, 'Role');
     default: return undefined;
@@ -80,11 +79,18 @@ export default function OrganizationSignUpPage() {
   const [otpError, setOtpError] = useState('');
   const offlineRef = useRef<HTMLDivElement>(null);
 
+  const [prefilledProfile, setPrefilledProfile] = useState<string | null>(null);
+
   useEffect(() => { document.title = 'Organization sign up - Seminex'; }, []);
 
-  useEffect(() => {
-    if (!applicantSession || applicantProfile.state.status !== 'success' || !applicantProfile.state.data) return;
+  if (
+    applicantSession &&
+    applicantProfile.state.status === 'success' &&
+    applicantProfile.state.data &&
+    prefilledProfile !== applicantProfile.state.data.studentId
+  ) {
     const profile = applicantProfile.state.data;
+    setPrefilledProfile(profile.studentId);
     setValues((current) => ({
       ...current,
       studentId: profile.studentId,
@@ -96,7 +102,7 @@ export default function OrganizationSignUpPage() {
       block: profile.block,
     }));
     setStep(3);
-  }, [applicantSession, applicantProfile.state]);
+  }
 
   function setField(field: Field, value: string) {
     const next = { ...values, [field]: value };
@@ -106,7 +112,6 @@ export default function OrganizationSignUpPage() {
       setOtpError('');
     }
     if (errors[field]) setErrors((current) => ({ ...current, [field]: validate(field, next) }));
-    if (field === 'password' && values.confirmPassword) setErrors((current) => ({ ...current, confirmPassword: validate('confirmPassword', next) }));
   }
 
   function validateFields(fields: Field[]): boolean {
@@ -119,7 +124,7 @@ export default function OrganizationSignUpPage() {
   function continueStep(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (step === 1) {
-      if (!validateFields(['studentId', 'password', 'confirmPassword'])) return;
+      if (!validateFields(['studentId', 'password'])) return;
       if (!otpVerified) {
         setOtpError('Send and verify an OTP to continue.');
         return;
@@ -228,7 +233,6 @@ export default function OrganizationSignUpPage() {
                 <StudentIdField id="org-signup-student-id" value={values.studentId} error={errors.studentId} onChange={(value) => setField('studentId', value)} onBlur={() => setErrors((current) => ({ ...current, studentId: validate('studentId', values) }))} />
                 <OtpField key={values.studentId} id="org-signup-otp" studentId={values.studentId} password={values.password} verified={otpVerified} onVerifiedChange={(verified) => { setOtpVerified(verified); if (verified) setOtpError(''); }} />
                 <div><PasswordField id="org-signup-password" label="Account password" required autoComplete="new-password" value={values.password} error={errors.password} onChange={(value) => setField('password', value)} onBlur={() => setErrors((current) => ({ ...current, password: validate('password', values) }))} /><PasswordRules password={values.password} /></div>
-                <div><PasswordField id="org-signup-confirm" label="Confirm password" required autoComplete="new-password" value={values.confirmPassword} error={errors.confirmPassword} onChange={(value) => setField('confirmPassword', value)} onBlur={() => setErrors((current) => ({ ...current, confirmPassword: validate('confirmPassword', values) }))} /></div>
               </section>
               {!otpVerified && otpError && <p role="alert" className="text-sm font-medium text-danger-ink">{otpError}</p>}
               <Button type="submit" icon={<Icon name="arrow_forward" size={16} />}>Continue to personal information</Button>
@@ -264,7 +268,7 @@ export default function OrganizationSignUpPage() {
             </form>
           )}
           <p className="mt-5 text-center text-sm text-charcoal-700">Already have an account? <Link to="/organization/sign-in" className="font-semibold text-maroon hover:underline">Sign in</Link></p>
-          <p className="mt-5 text-center text-xs text-charcoal-500">Gordon College Olongapo · CCS Gordon College</p>
+          <p className="mt-5 text-center text-xs text-charcoal-500">College of Computer Studies, Gordon College Olongapo</p>
         </div>
       </main>
     </div>

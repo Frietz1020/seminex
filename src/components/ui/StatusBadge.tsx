@@ -43,7 +43,7 @@ export function StatusBadge({ status, shape = 'tag', elevated = false }: StatusB
   return (
     <span
       className={cx(
-        'inline-flex items-center gap-1.5 px-2.5 py-1 font-label-sm text-label-sm uppercase',
+        'inline-flex items-center gap-1.5 px-2.5 py-1 font-label-sm text-label-sm',
         shape === 'pill' ? 'rounded-full' : 'rounded-md',
         elevated && 'shadow-card',
         config.classes,

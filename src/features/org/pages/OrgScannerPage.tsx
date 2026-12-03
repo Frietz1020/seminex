@@ -59,6 +59,10 @@ export default function OrgScannerPage() {
   const online = useOnlineStatus();
   const listing = useResource(() => api.listOrgSeminars({ seminars: { pageSize: 999 }, drafts: { pageSize: 1 } }), `scanner-seminar-${id}`);
   const seminar = listing.state.status === 'success' ? listing.state.data.seminars.items.find((item) => item.id === id) : null;
+
+  useEffect(() => {
+    document.title = seminar ? `Attendance scanner: ${seminar.title} - Seminex` : 'Attendance scanner - Seminex';
+  }, [seminar]);
   const roster = useResource(() => api.listOrgRoster(id), `scanner-roster-${id}`, (items) => items.length === 0);
   const ledger = useResource(() => api.listLedger(id), `scanner-ledger-${id}`, (items) => items.length === 0);
   const [code, setCode] = useState('');
@@ -195,12 +199,15 @@ export default function OrgScannerPage() {
   useEffect(() => () => cameraStream?.getTracks().forEach((track) => track.stop()), [cameraStream]);
 
   useEffect(() => {
-    if (!online && cameraStream) {
+    if (!cameraStream) return;
+    const onOffline = () => {
       cameraStream.getTracks().forEach((track) => track.stop());
       setCameraStream(null);
       setReason('No connection. Attendance scanning is unavailable offline.');
-    }
-  }, [online, cameraStream]);
+    };
+    window.addEventListener('offline', onOffline);
+    return () => window.removeEventListener('offline', onOffline);
+  }, [cameraStream]);
 
   async function startCamera() {
     setCameraError(null);
@@ -268,7 +275,7 @@ export default function OrgScannerPage() {
       <div className="grid grid-cols-1 items-start gap-space-lg xl:grid-cols-[minmax(0,1.15fr)_minmax(22rem,0.85fr)]">
         {/* Left: Live QR Viewfinder & Scan Mode Console */}
         <section
-          className="flex flex-col gap-space-md rounded-2xl border border-border-subtle bg-surface-card p-space-lg shadow-sm"
+          className="flex flex-col gap-space-md rounded-2xl border border-border-subtle bg-surface-card p-space-lg shadow-card"
           aria-labelledby="scan-title"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -299,9 +306,9 @@ export default function OrgScannerPage() {
                       aria-checked={active}
                       disabled={working}
                       onClick={() => setScanKind(value)}
-                      className={`min-h-9 rounded-lg px-4 font-body-sm-medium text-body-sm-medium transition-all disabled:opacity-50 ${
+                      className={`min-h-9 rounded-lg px-4 font-body-sm-medium text-body-sm-medium transition-[background-color,color,box-shadow] duration-150 disabled:opacity-50 ${
                         active
-                          ? 'bg-primary text-on-primary shadow-sm'
+                          ? 'bg-primary text-on-primary shadow-card'
                           : 'text-text-secondary hover:text-on-surface'
                       }`}
                     >
@@ -400,7 +407,7 @@ export default function OrgScannerPage() {
 
         {/* Right: Live Overview + Manual Entry + Recent Scans */}
         <div className="flex flex-col gap-space-md">
-          <section className="flex flex-col gap-space-md rounded-2xl border border-border-subtle bg-surface-card p-space-lg shadow-sm">
+          <section className="flex flex-col gap-space-md rounded-2xl border border-border-subtle bg-surface-card p-space-lg shadow-card">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-title-md text-title-md text-on-surface">Attendance overview</h2>
               <span className="font-caption text-caption tabular-nums text-text-secondary">
@@ -428,7 +435,7 @@ export default function OrgScannerPage() {
             />
           </section>
 
-          <section className="flex flex-col gap-space-sm rounded-2xl border border-border-subtle bg-surface-card p-space-lg shadow-sm">
+          <section className="flex flex-col gap-space-sm rounded-2xl border border-border-subtle bg-surface-card p-space-lg shadow-card">
             <div>
               <h2 className="font-title-sm text-title-sm text-on-surface">Manual entry</h2>
               <p className="mt-0.5 font-caption text-caption text-text-secondary">
@@ -480,7 +487,7 @@ export default function OrgScannerPage() {
             </form>
           </section>
 
-          <section className="rounded-2xl border border-border-subtle bg-surface-card p-space-lg shadow-sm">
+          <section className="rounded-2xl border border-border-subtle bg-surface-card p-space-lg shadow-card">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-title-sm text-title-sm text-on-surface">Recent scans</h2>
               <span className="font-caption text-caption tabular-nums text-text-secondary">

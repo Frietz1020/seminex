@@ -1,16 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import type {
-  ApiResult,
-  CertificateRecord,
-  OrgRegistration,
-  OrgSeminar,
-  ScanLedgerEntry,
-} from '../../../api/client';
-import { api } from '../../../api/client';
 import { PageContainer } from '../../../components/shell/PageContainer';
 import { ExportMenu } from '../../../components/ui/ExportMenu';
 import { Icon } from '../../../components/ui/Icon';
-import type { IconName } from '../../../components/ui/icons';
+import { SelectMenu } from '../../../components/ui/SelectMenu';
 import { exportTable, type ExportFormat } from '../../../shared/exportTable';
 import { LoadingRegion, Skeleton } from '../../../components/ui/StateMessage';
 import { useNow } from '../../../hooks/useNow';
@@ -23,15 +15,17 @@ import {
   attendanceThreshold,
   isEligibleOrgRegistration,
 } from '../attendanceStatus';
+import { AdminMetricCard as Metric } from '../components/AdminMetricCard';
+import { AdminSeminarDrawer } from '../components/AdminSeminarDrawer';
+import {
+  attendanceRate,
+  fmtDate,
+  loadSeminarDashboard,
+  statusClass,
+  statusText,
+  type SeminarRecord,
+} from '../seminarDashboard';
 
-type SeminarRecord = {
-  seminar: OrgSeminar;
-  roster: OrgRegistration[];
-  ledger: ScanLedgerEntry[];
-  certificates: CertificateRecord[];
-};
-
-type SeminarDashboard = { records: SeminarRecord[] };
 type StatusFilter = 'all' | OrgLifecycle;
 type DateFilter = 'all' | 'upcoming' | 'past-year';
 
@@ -43,79 +37,11 @@ const filters: { id: StatusFilter; label: string }[] = [
   { id: 'cancelled', label: 'Cancelled' },
 ];
 
-const statusText: Record<OrgLifecycle, string> = {
-  upcoming: 'Upcoming',
-  ongoing: 'Ongoing',
-  finished: 'Finished',
-  cancelled: 'Cancelled',
-};
-
-const statusClass: Record<OrgLifecycle, string> = {
-  upcoming: 'bg-status-available-container text-status-available',
-  ongoing: 'bg-secondary-container text-on-secondary-container',
-  finished: 'bg-surface-container-high text-text-secondary',
-  cancelled: 'bg-danger-surface text-danger-ink',
-};
-
-const fmtDate = (value: string) =>
-  new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value));
-
-const fmtDateTime = (value: string) =>
-  new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
-    new Date(value),
-  );
-
-async function loadSeminarDashboard(): Promise<ApiResult<SeminarDashboard>> {
-  const listing = await api.listOrgSeminars({ seminars: { pageSize: 999 } });
-  if (!listing.ok) return listing;
-  const loaded = await Promise.all(
-    listing.data.seminars.items.map(async (seminar) => {
-      const [roster, ledger, certificates] = await Promise.all([
-        api.listOrgRoster(seminar.id),
-        api.listLedger(seminar.id),
-        api.getOrgSeminarCertificates(seminar.id),
-      ]);
-      if (!roster.ok) return roster;
-      if (!ledger.ok) return ledger;
-      if (!certificates.ok) return certificates;
-      return {
-        ok: true as const,
-        data: {
-          seminar,
-          roster: roster.data,
-          ledger: ledger.data,
-          certificates: certificates.data.records,
-        },
-      };
-    }),
-  );
-  const failed = loaded.find((result) => !result.ok);
-  if (failed && !failed.ok) return failed;
-  return {
-    ok: true,
-    data: {
-      records: loaded
-        .filter((result): result is Extract<typeof result, { ok: true }> => result.ok)
-        .map((result) => result.data),
-    },
-    fromCache: listing.fromCache,
-  };
-}
-
-function attendanceRate(record: SeminarRecord) {
-  const registered = record.roster.filter((row) =>
-    isEligibleOrgRegistration(row.status, Boolean(row.removal)),
-  );
-  if (!registered.length) return null;
-  const present = new Set(
-    record.ledger
-      .filter((entry) => entry.kind === 'time_in')
-      .map((entry) => entry.studentId),
-  ).size;
-  return Math.min(100, Math.round((present / registered.length) * 100));
-}
-
 export default function AdminSeminarsPage() {
+  useEffect(() => {
+    document.title = 'Seminars - Seminex';
+  }, []);
+
   const { state, reload } = useResource(
     loadSeminarDashboard,
     'adviser-seminars',
@@ -130,7 +56,7 @@ export default function AdminSeminarsPage() {
   const [page, setPage] = useState(1);
   const now = useNow();
 
-  const records = state.status === 'success' ? state.data.records : [];
+  const records = useMemo(() => (state.status === 'success' ? state.data.records : []), [state]);
 
   const counts = useMemo(
     () =>
@@ -342,22 +268,21 @@ export default function AdminSeminarsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-space-sm">
-          <label className="flex min-h-11 items-center gap-space-sm rounded-xl border border-border-subtle bg-surface-card px-space-md">
-            <Icon name="event_note" size={18} className="text-text-secondary" />
-            <span className="sr-only">Date range</span>
-            <select
-              value={dateFilter}
-              onChange={(e) => {
-                setDateFilter(e.target.value as DateFilter);
-                setPage(1);
-              }}
-              className="bg-transparent font-body-sm-medium text-body-sm-medium text-on-surface outline-none"
-            >
-              <option value="all">All dates</option>
-              <option value="upcoming">Upcoming dates</option>
-              <option value="past-year">Past 12 months</option>
-            </select>
-          </label>
+          <SelectMenu
+            ariaLabel="Date range"
+            leadingIcon="event_note"
+            value={dateFilter}
+            onChange={(value) => {
+              setDateFilter(value as DateFilter);
+              setPage(1);
+            }}
+            options={[
+              { value: 'all', label: 'All dates' },
+              { value: 'upcoming', label: 'Upcoming dates' },
+              { value: 'past-year', label: 'Past 12 months' },
+            ]}
+            className="min-w-[180px]"
+          />
           <ExportMenu
             label="Export Log"
             disabled={!filtered.length}
@@ -427,7 +352,7 @@ export default function AdminSeminarsPage() {
                 setFilter(id);
                 setPage(1);
               }}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-space-md py-2 font-body-sm-medium text-body-sm-medium transition ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-space-md py-2 font-body-sm-medium text-body-sm-medium transition-colors duration-150 ${
                 filter === id
                   ? 'bg-primary text-on-primary'
                   : 'bg-surface-container text-on-surface hover:bg-surface-container-high'
@@ -679,7 +604,7 @@ export default function AdminSeminarsPage() {
                         <button
                           type="button"
                           onClick={() => setSelected(record)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-surface-container px-space-md py-1.5 font-body-sm-medium text-body-sm-medium text-primary transition hover:bg-surface-container-high"
+                          className="inline-flex items-center gap-1 rounded-lg bg-surface-container px-space-md py-1.5 font-body-sm-medium text-body-sm-medium text-primary transition-colors duration-150 hover:bg-surface-container-high"
                         >
                           View Overview
                           <Icon name="chevron_right" size={16} />
@@ -730,7 +655,7 @@ export default function AdminSeminarsPage() {
                 onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
                 className="rounded px-space-sm py-1 font-body-sm-medium text-body-sm-medium text-on-surface hover:bg-surface-container disabled:opacity-40"
               >
-                Next →
+                Next
               </button>
             </div>
           </div>
@@ -870,228 +795,8 @@ export default function AdminSeminarsPage() {
       </section>
 
       {selected && (
-        <div
-          className="fixed inset-0 z-[60] bg-inverse-surface/40 backdrop-blur-sm"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setSelected(null);
-          }}
-        >
-          <aside
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="seminar-drawer-title"
-            className="fixed inset-y-0 right-0 flex w-full max-w-xl flex-col overflow-y-auto bg-surface-card shadow-2xl"
-          >
-            <header className="flex items-start justify-between gap-space-md bg-surface-container-low p-space-lg">
-              <div>
-                <div className="mb-1 flex items-center gap-space-sm">
-                  <span
-                    className={`rounded-full px-2 py-0.5 font-label-sm text-label-sm ${
-                      statusClass[getOrgLifecycle(selected.seminar, now)]
-                    }`}
-                  >
-                    {statusText[getOrgLifecycle(selected.seminar, now)]}
-                  </span>
-                  <span className="font-label-sm text-label-sm tabular-nums text-text-secondary">
-                    {selected.seminar.reference}
-                  </span>
-                </div>
-                <h2
-                  id="seminar-drawer-title"
-                  className="font-headline-lg text-headline-lg text-primary"
-                >
-                  {selected.seminar.title}
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                aria-label="Close seminar overview"
-                className="flex h-10 w-10 items-center justify-center rounded-xl text-text-secondary hover:bg-surface-container"
-              >
-                <Icon name="close" size={22} />
-              </button>
-            </header>
-
-            <div className="flex-1 space-y-space-lg p-space-lg tabular-nums">
-              <section className="grid grid-cols-2 gap-space-sm rounded-xl bg-surface-container-low p-space-md">
-                <Fact label="Date" value={fmtDateTime(selected.seminar.startsAt)} />
-                <Fact label="Venue" value={selected.seminar.venue} />
-                <Fact label="Speaker" value={selected.seminar.speaker.name} />
-                <Fact
-                  label="Registrations"
-                  value={`${
-                    selected.roster.filter((row) =>
-                      isEligibleOrgRegistration(row.status, Boolean(row.removal)),
-                    ).length
-                  } / ${selected.seminar.capacity}`}
-                />
-              </section>
-
-              <section>
-                <div className="mb-space-sm flex items-center justify-between">
-                  <h3 className="font-title-sm text-title-sm text-on-surface">
-                    Oversight status brief
-                  </h3>
-                  <span className="font-caption text-caption text-text-secondary">Read only</span>
-                </div>
-                <p className="rounded-xl bg-surface-container-low p-space-md font-body-sm text-body-sm text-text-secondary">
-                  {selected.seminar.description || 'No seminar description was provided.'}
-                </p>
-                <div className="mt-space-sm flex flex-wrap gap-space-sm">
-                  <span className="rounded-lg bg-surface-container px-3 py-2 font-caption text-caption">
-                    Attendance:{' '}
-                    {attendanceRate(selected) === null ? 'No data' : `${attendanceRate(selected)}%`}{' '}
-                    · Required: {attendanceThreshold(selected.seminar.requiredAttendancePercent)}% (
-                    {attendanceStatus(
-                      attendanceRate(selected),
-                      attendanceThreshold(selected.seminar.requiredAttendancePercent),
-                    )}
-                    )
-                  </span>
-                  <span className="rounded-lg bg-surface-container px-3 py-2 font-caption text-caption">
-                    Certificates issued:{' '}
-                    {selected.certificates.filter((row) => row.state === 'issued').length}
-                  </span>
-                </div>
-              </section>
-
-              <section>
-                <h3 className="font-title-sm text-title-sm text-on-surface">
-                  Attendance scanner audit stream
-                </h3>
-                <p className="mb-space-sm font-caption text-caption text-text-secondary">
-                  Recorded scan events are shown as stored by the seminar system.
-                </p>
-                {selected.ledger.length === 0 ? (
-                  <p className="rounded-xl bg-surface-container-low p-space-md font-body-sm text-body-sm text-text-secondary">
-                    No attendance scan records are available for this seminar.
-                  </p>
-                ) : (
-                  <ul className="divide-y divide-border-subtle rounded-xl border border-border-subtle">
-                    {[...selected.ledger]
-                      .sort((a, b) =>
-                        (b.clientTimestamp ?? b.at).localeCompare(a.clientTimestamp ?? a.at),
-                      )
-                      .map((entry) => (
-                        <li
-                          key={entry.id}
-                          className="flex items-start justify-between gap-space-sm px-space-md py-space-sm"
-                        >
-                          <div>
-                            <p className="font-body-sm-medium text-body-sm-medium text-on-surface">
-                              {entry.kind.replace('_', ' ')} · {entry.studentId}
-                            </p>
-                            <p className="font-caption text-caption text-text-secondary">
-                              {entry.officerName} · {entry.method.toUpperCase()}
-                            </p>
-                            {entry.reason && (
-                              <p className="mt-1 font-caption text-caption text-text-secondary">
-                                {entry.reason}
-                              </p>
-                            )}
-                          </div>
-                          <time className="shrink-0 font-caption text-caption text-text-secondary">
-                            {fmtDateTime(entry.clientTimestamp ?? entry.at)}
-                          </time>
-                        </li>
-                      ))}
-                  </ul>
-                )}
-              </section>
-            </div>
-
-            <footer className="border-t border-border-subtle p-space-lg">
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                className="w-full rounded-xl bg-surface-container py-2.5 font-body-sm-medium text-body-sm-medium text-on-surface hover:bg-surface-container-high"
-              >
-                Close overview
-              </button>
-            </footer>
-          </aside>
-        </div>
+        <AdminSeminarDrawer record={selected} now={now} onClose={() => setSelected(null)} />
       )}
     </PageContainer>
-  );
-}
-
-function Metric({
-  icon,
-  label,
-  value,
-  detail,
-  foot,
-  note,
-  ring,
-}: {
-  icon: IconName;
-  label: string;
-  value: string;
-  detail: string;
-  foot: string;
-  note: string;
-  ring?: number;
-}) {
-  return (
-    <article className="relative flex min-h-44 flex-col justify-between overflow-hidden rounded-xl border border-border-subtle bg-surface-card p-space-lg">
-      <div className="mb-space-sm flex items-center justify-between">
-        <span className="font-label-sm text-label-sm font-semibold text-text-secondary">
-          {label}
-        </span>
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-container text-primary">
-          <Icon name={icon} size={18} />
-        </span>
-      </div>
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <span className="font-display text-display leading-none text-primary">{value}</span>
-          <p className="mt-1 font-caption text-caption text-text-secondary">{detail}</p>
-        </div>
-        {ring !== undefined && (
-          <svg
-            className="h-14 w-14 shrink-0 -rotate-90"
-            viewBox="0 0 36 36"
-            aria-label={`${ring}% attendance`}
-          >
-            <path
-              className="text-surface-container"
-              d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="3.5"
-            />
-            <path
-              className="text-primary"
-              d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-              fill="none"
-              stroke="currentColor"
-              strokeDasharray={`${ring}, 100`}
-              strokeLinecap="round"
-              strokeWidth="3.5"
-            />
-          </svg>
-        )}
-      </div>
-      <div className="mt-space-md flex items-center justify-between gap-2 border-t border-border-subtle pt-space-sm font-caption text-caption text-text-secondary">
-        <span>{foot}</span>
-        <span className="text-right font-body-sm-medium text-body-sm-medium text-primary">
-          {note}
-        </span>
-      </div>
-    </article>
-  );
-}
-
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-0">
-      <p className="font-label-sm text-label-sm text-text-secondary">{label}</p>
-      <p className="mt-0.5 break-words font-body-sm-medium text-body-sm-medium text-on-surface">
-        {value}
-      </p>
-    </div>
   );
 }

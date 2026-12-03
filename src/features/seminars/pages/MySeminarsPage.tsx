@@ -6,6 +6,7 @@ import { PageHeader } from '../../../components/shell/PageHeader';
 import { actionPrimary } from '../../../components/ui/actionStyles';
 import { errorText } from '../../../components/ui/errorText';
 import { Icon } from '../../../components/ui/Icon';
+import { SelectMenu } from '../../../components/ui/SelectMenu';
 import { ProgressBar } from '../../../components/ui/ProgressBar';
 import { LoadingRegion, RetryButton, Skeleton, StateMessage } from '../../../components/ui/StateMessage';
 import { useToast } from '../../../components/ui/Toast';
@@ -44,11 +45,12 @@ export default function MySeminarsPage() {
     document.title = 'My seminars - Seminex';
   }, []);
 
+  const reloadSeminars = seminars.reload;
   useEffect(() => {
-    const refreshRegistrations = () => seminars.reload();
+    const refreshRegistrations = () => reloadSeminars();
     window.addEventListener('seminex:registrations-changed', refreshRegistrations);
     return () => window.removeEventListener('seminex:registrations-changed', refreshRegistrations);
-  }, [seminars.reload]);
+  }, [reloadSeminars]);
 
   function handleCancelled(seminar: Seminar) {
     setCancelledIds((ids) => [...ids, seminar.id]);
@@ -260,19 +262,19 @@ export default function MySeminarsPage() {
           </form>
 
           <div className="flex flex-col gap-space-sm sm:flex-row sm:items-center">
-            <label htmlFor="my-seminars-sort" className="sr-only">
-              Sort seminars
-            </label>
-            <select
+            <SelectMenu
               id="my-seminars-sort"
-              aria-label="Sort seminars"
+              ariaLabel="Sort seminars"
+              leadingIcon="swap_vert"
+              size="lg"
               value={sort}
-              onChange={(event) => setSort(event.target.value as MySeminarSort)}
-              className="h-12 rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 font-body-sm-medium text-body-sm-medium text-on-surface outline-none focus:border-primary"
-            >
-              <option value="nearest">Nearest date</option>
-              <option value="title">Title (A–Z)</option>
-            </select>
+              onChange={(value) => setSort(value as MySeminarSort)}
+              options={[
+                { value: 'nearest', label: 'Nearest date' },
+                { value: 'title', label: 'Title (A–Z)' },
+              ]}
+              className="min-w-[170px]"
+            />
 
             <div
               role="group"
@@ -292,7 +294,7 @@ export default function MySeminarsPage() {
                     onClick={() => setFilter(item.value)}
                     className={`min-h-11 shrink-0 rounded-xl px-3 font-body-sm-medium text-body-sm-medium tabular-nums transition-colors ${
                       filter === item.value
-                        ? 'bg-surface-container-lowest text-primary shadow-sm'
+                        ? 'bg-surface-container-lowest text-primary shadow-card'
                         : 'text-text-secondary hover:bg-surface-container-highest'
                     }`}
                   >

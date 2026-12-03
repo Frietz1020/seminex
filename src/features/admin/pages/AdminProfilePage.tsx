@@ -5,11 +5,13 @@ import { api } from '../../../api/client';
 import { PageContainer } from '../../../components/shell/PageContainer';
 import { Icon } from '../../../components/ui/Icon';
 import type { IconName } from '../../../components/ui/icons';
+import { SelectMenu } from '../../../components/ui/SelectMenu';
 import { Skeleton } from '../../../components/ui/StateMessage';
 import { useOnlineStatus } from '../../../hooks/useOnlineStatus';
 import { useResource } from '../../../hooks/useResource';
 import { useOrgIdentity } from '../../../session/OrgIdentityProvider';
 import { useSession } from '../../../session/useSession';
+import { safeExternalHref } from '../../../lib/safeUrl';
 
 type ProfilePreferences = {
   displayName: string;
@@ -276,7 +278,7 @@ function AdminProfileContent({
                 Faculty adviser for {identity.organization.name}
               </p>
               <div className="mt-space-sm flex flex-wrap items-center gap-space-md pt-space-xs">
-                <label className="inline-flex min-h-9 cursor-pointer items-center gap-space-xs rounded-lg bg-surface-container px-space-md py-1.5 font-body-sm-medium text-body-sm-medium text-on-surface transition hover:bg-surface-container-high">
+                <label className="inline-flex min-h-11 cursor-pointer items-center gap-space-xs rounded-lg border border-outline-variant/80 bg-surface-card px-space-md py-1.5 font-body-sm-medium text-body-sm-medium text-on-surface shadow-card transition-[background-color,border-color,box-shadow,transform] duration-150 ease-out hover:border-outline hover:bg-surface-container-low focus-within:ring-2 focus-within:ring-primary/30 motion-safe:active:scale-[0.97]">
                   <Icon name="photo_camera" size={16} />
                   Change Photo
                   <input
@@ -287,7 +289,7 @@ function AdminProfileContent({
                   />
                 </label>
                 <span className="font-caption text-caption text-text-secondary">
-                  PNG or JPG, up to 5 MB · Preview only
+                  PNG or JPG, up to 5 MB (preview only)
                 </span>
               </div>
             </div>
@@ -347,20 +349,17 @@ function AdminProfileContent({
                   onChange={(e) => update('displayName', e.target.value)}
                 />
               </label>
-              <label className="flex flex-col gap-space-xs">
+              <div className="flex flex-col gap-space-xs">
                 <span className="font-label-sm text-label-sm text-text-secondary">
                   Academic department
                 </span>
-                <select
-                  className={inputClass}
+                <SelectMenu
+                  ariaLabel="Academic department"
                   value={preferences.department}
-                  onChange={(e) => update('department', e.target.value)}
-                >
-                  <option value={identity.organization.department}>
-                    {identity.organization.department}
-                  </option>
-                </select>
-              </label>
+                  onChange={(value) => update('department', value)}
+                  options={[{ value: identity.organization.department, label: identity.organization.department }]}
+                />
+              </div>
               <label className="flex flex-col gap-space-xs">
                 <span className="font-label-sm text-label-sm text-text-secondary">
                   Campus consultation office
@@ -424,13 +423,13 @@ function AdminProfileContent({
               <button
                 type="button"
                 onClick={discard}
-                className="rounded-xl bg-surface px-space-lg py-2.5 font-body-sm-medium text-body-sm-medium text-on-surface transition hover:bg-surface-container"
+                className="rounded-xl bg-surface px-space-lg py-2.5 font-body-sm-medium text-body-sm-medium text-on-surface transition-colors duration-150 hover:bg-surface-container"
               >
                 Discard Changes
               </button>
               <button
                 type="submit"
-                className="inline-flex items-center gap-space-xs rounded-xl bg-primary-container px-space-xl py-2.5 font-body-sm-medium text-body-sm-medium text-on-primary transition hover:bg-primary"
+                className="inline-flex items-center gap-space-xs rounded-xl bg-primary-container px-space-xl py-2.5 font-body-sm-medium text-body-sm-medium text-on-primary transition-colors duration-150 hover:bg-primary"
               >
                 <Icon name="save" size={18} />
                 Save Profile Changes
@@ -543,12 +542,12 @@ function AdminProfileContent({
             Appointment dates and charter documents are not included in the available profile data.
           </p>
 
-          {letterUrl ? (
+          {safeExternalHref(letterUrl) ? (
             <a
-              href={letterUrl}
+              href={safeExternalHref(letterUrl)!}
               target="_blank"
-              rel="noreferrer"
-              className="flex items-center justify-between rounded-xl bg-surface-container p-space-md text-on-surface transition hover:bg-surface-container-high"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between rounded-xl bg-surface-container p-space-md text-on-surface transition-colors duration-150 hover:bg-surface-container-high"
             >
               <span className="flex items-center gap-space-sm">
                 <Icon name="description" size={22} className="text-primary" />
@@ -654,7 +653,7 @@ function AdminProfileContent({
             type="button"
             onClick={onSignOut}
             disabled={signingOut}
-            className="flex w-full items-center justify-center gap-space-xs rounded-xl border border-danger-soft bg-transparent py-2.5 font-body-sm-medium text-body-sm-medium text-danger-ink transition hover:bg-danger-surface disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-space-xs rounded-xl border border-danger-soft bg-transparent py-2.5 font-body-sm-medium text-body-sm-medium text-danger-ink transition-colors duration-150 hover:bg-danger-surface disabled:opacity-60"
           >
             <Icon name="logout" size={18} />
             {signingOut ? 'Signing out…' : 'Sign out of faculty adviser portal'}

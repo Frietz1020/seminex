@@ -78,7 +78,7 @@ export function SeminarContextCard({ item, record, questionCount, headingRef }: 
               </div>
             </div>
             {qualified && (
-              <p className="flex items-center gap-1.5 font-label-sm text-label-sm uppercase text-status-available">
+              <p className="flex items-center gap-1.5 font-label-sm text-label-sm text-status-available">
                 <Icon name="verified" size={16} />
                 Qualified for certificate
               </p>

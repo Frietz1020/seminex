@@ -3,21 +3,16 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { CERTIFICATE_CANVAS_HEIGHT, CERTIFICATE_CANVAS_WIDTH } from '../../../api/orgTypes';
 import type {
-  OrgSeminar,
-  OrgRegistration,
-  ScanLedgerEntry,
   OrgSeminarEvaluationData,
   OrgSeminarCertificateData,
   CertificateRecord,
   SurveyResponse,
-  AuthoredSurvey,
 } from '../../../api/client';
 import { api } from '../../../api/client';
 import { PageContainer } from '../../../components/shell/PageContainer';
 import { ExportMenu } from '../../../components/ui/ExportMenu';
 import { orgActionPrimary as actionPrimary, orgActionTonal as actionTonal } from '../orgActionStyles';
 import { Icon } from '../../../components/ui/Icon';
-import { exportTable, type ExportFormat } from '../../../shared/exportTable';
 import { LoadingRegion, RetryButton, Skeleton, StateMessage } from '../../../components/ui/StateMessage';
 import { ProgressBar } from '../../../components/ui/ProgressBar';
 import { useNow } from '../../../hooks/useNow';
@@ -25,8 +20,16 @@ import { useResource } from '../../../hooks/useResource';
 import { getOrgLifecycle } from '../seminarStatus';
 import { OrgStatusBadge } from '../components/OrgStatusBadge';
 import { FormattedText } from '../../evaluation/components/FormattedText';
-import { richTextToPlainText } from '../../evaluation/richText';
 import { WebinarProofReview } from '../components/WebinarProofReview';
+import { RegistrationRows } from '../components/RegistrationRows';
+import { loadCertificateFonts } from '../certificateFonts';
+import {
+  dateTime,
+  exportCertificateRecords,
+  exportEvaluationResponses,
+  exportRegistrations,
+  getAttendance,
+} from '../seminarDetailsHelpers';
 import { saveBlob } from '../../history/saveBlob';
 
 type SeminarTab = 'details' | 'registrations' | 'attendance' | 'evaluation' | 'certificates';
@@ -36,256 +39,11 @@ const REGISTRATION_FILTERS: Array<{ value: RegistrationFilter; label: string }> 
   { value: 'registered', label: 'Registered' },
   { value: 'removed', label: 'Removed' },
 ];
-const dateTime = (value: string) =>
-  new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeStyle: 'short' }).format(new Date(value));
-const registrationDate = (value: string) =>
-  new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value));
 
 function initialTab(): SeminarTab {
   if (typeof window === 'undefined') return 'details';
   const tab = window.location.hash.slice(1);
   return tab === 'registrations' || tab === 'attendance' || tab === 'evaluation' || tab === 'certificates' ? tab : 'details';
-}
-
-function getAttendance(roster: OrgRegistration[], ledger: ScanLedgerEntry[], seminar: OrgSeminar, now: number) {
-  const minutes = (studentId: string) => {
-    const entries = ledger
-      .filter((entry) => entry.studentId === studentId && entry.kind !== 'correction')
-      .sort((a, b) => a.at.localeCompare(b.at));
-    let lastIn: number | null = null;
-    let total = 0;
-    for (const entry of entries) {
-      if (entry.kind === 'time_in') lastIn = Date.parse(entry.at);
-      if (entry.kind === 'time_out' && lastIn !== null) {
-        total += Math.max(0, Date.parse(entry.at) - lastIn);
-        lastIn = null;
-      }
-    }
-    if (lastIn !== null) total += Math.max(0, Math.min(now, Date.parse(seminar.endsAt)) - lastIn);
-    return Math.floor(total / 60_000);
-  };
-  const valid = roster.filter((student) => !student.removal && student.status !== 'released' && student.status !== 'cancelled');
-  const rows = valid.map((student) => ({ student, minutes: minutes(student.studentId) }));
-  const timeIn = new Set(ledger.filter((entry) => entry.kind === 'time_in').map((entry) => entry.studentId)).size;
-  const completed = new Set(ledger.filter((entry) => entry.kind === 'time_out').map((entry) => entry.studentId)).size;
-  const duration = Math.max(1, (Date.parse(seminar.endsAt) - Date.parse(seminar.startsAt)) / 60_000);
-  const required = Math.ceil((duration * seminar.requiredAttendancePercent) / 100);
-  return {
-    rows,
-    registered: valid.length,
-    timeIn,
-    completed,
-    meets: rows.filter((row) => row.minutes >= required).length,
-    required,
-  };
-}
-
-function exportRegistrations(seminar: OrgSeminar, rows: OrgRegistration[], format: ExportFormat) {
-  exportTable(
-    `${seminar.reference}-registrations`,
-    [
-      ['Student name', 'Student ID', 'Email', 'Program', 'Year level', 'Block', 'Registered on', 'Status'],
-      ...rows.map((row) => [
-        `${row.firstName} ${row.middleInitial ? `${row.middleInitial}. ` : ''}${row.lastName}`,
-        row.studentId,
-        row.email,
-        row.program,
-        row.yearLevel,
-        row.block,
-        row.registeredAt,
-        row.removal ? 'Removed' : 'Registered',
-      ]),
-    ],
-    format,
-    'Registrations',
-  );
-}
-
-async function exportEvaluationResponses(seminar: OrgSeminar, seminarId: string, format: ExportFormat) {
-  const firstPage = await api.getOrgSeminarEvaluation(seminarId, { pageSize: 100 });
-  if (!firstPage.ok) return;
-  const data = firstPage.data;
-  const responses = [...data.responses.items];
-  let cursor = data.responses.nextCursor;
-  while (cursor) {
-    const result = await api.getOrgSeminarEvaluation(seminarId, { cursor, pageSize: 100 });
-    if (!result.ok) return;
-    responses.push(...result.data.responses.items);
-    cursor = result.data.responses.nextCursor;
-  }
-  const questions = data.surveyVersions.flatMap((survey) =>
-    survey.sections.flatMap((section) => section.questions.map((question) => ({ survey, question }))),
-  );
-  const questionLabel = (survey: AuthoredSurvey, question: { id: string; prompt: string }) =>
-    `v${survey.version}: ${richTextToPlainText(question.prompt)}`;
-  exportTable(
-    `${seminar.reference}-evaluation-responses`,
-    [
-      ['Response', ...questions.map(({ survey, question }) => questionLabel(survey, question))],
-      ...responses.map((response) => [
-        'Anonymous response',
-        ...questions.map(({ survey, question }) =>
-          survey.id === response.surveyId && survey.version === response.surveyVersion ? response.answers[question.id] ?? '' : '',
-        ),
-      ]),
-    ],
-    format,
-    'Evaluation Responses',
-  );
-}
-
-function exportCertificateRecords(
-  seminar: OrgSeminar,
-  records: OrgSeminarCertificateData,
-  roster: OrgRegistration[],
-  format: ExportFormat,
-) {
-  const names = new Map(roster.map((student) => [student.studentId, `${student.firstName} ${student.lastName}`]));
-  exportTable(
-    `${seminar.reference}-certificate-eligibility`,
-    [
-      ['Student name', 'Student ID', 'Eligibility', 'Reason', 'Certificate serial', 'Issued on'],
-      ...records.records.map((record) => [
-        names.get(record.studentId) ?? 'Participant',
-        record.studentId,
-        record.state,
-        record.reason,
-        record.serial ?? '',
-        record.issuedAt ?? '',
-      ]),
-    ],
-    format,
-    'Certificates',
-  );
-}
-
-function RegistrationRows({ rows, ledger }: { rows: OrgRegistration[]; ledger: ScanLedgerEntry[] }) {
-  const registrationLabel = (row: OrgRegistration) =>
-    row.removal ? 'Removed' : row.status === 'released' ? 'Released' : row.status === 'confirmed' || row.confirmedAt ? 'Confirmed' : 'Unconfirmed';
-  const attendanceLabel = (studentId: string) => {
-    const latest = ledger
-      .filter((entry) => entry.studentId === studentId && entry.kind !== 'correction')
-      .sort((a, b) => b.at.localeCompare(a.at))[0];
-    return latest?.kind === 'time_out' ? 'Time-out recorded' : latest?.kind === 'time_in' ? 'Time-in recorded' : 'No scan yet';
-  };
-  return (
-    <>
-      <div className="hidden overflow-x-auto rounded-xl border border-border-subtle md:block">
-        <table className="w-full border-collapse text-left">
-          <thead className="bg-surface-container-low font-caption text-caption text-text-secondary">
-            <tr>
-              <th className="px-space-md py-space-md font-semibold">Student</th>
-              <th className="px-space-md py-space-md font-semibold">Student ID</th>
-              <th className="px-space-md py-space-md font-semibold">Program &amp; block</th>
-              <th className="px-space-md py-space-md font-semibold">Registered</th>
-              <th className="px-space-md py-space-md font-semibold">Attendance</th>
-              <th className="px-space-md py-space-md font-semibold">Status</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border-subtle">
-            {rows.map((row) => {
-              const name = `${row.firstName} ${row.middleInitial ? `${row.middleInitial}. ` : ''}${row.lastName}`;
-              const scanStatus = attendanceLabel(row.studentId);
-              const registrationStatus = registrationLabel(row);
-              return (
-                <tr key={row.id} className="font-body-sm text-body-sm text-on-surface hover:bg-surface-container-low/60">
-                  <td className="px-space-md py-space-md">
-                    <span className="block font-body-sm-medium text-body-sm-medium">{name}</span>
-                    <span className="block font-caption text-caption text-text-secondary">{row.email}</span>
-                  </td>
-                  <td className="px-space-md py-space-md font-mono tabular-nums">{row.studentId}</td>
-                  <td className="px-space-md py-space-md">
-                    {row.program ?? 'Program not provided'} · {row.yearLevel ?? 'Year not provided'}-{row.block ?? 'Block not provided'}
-                  </td>
-                  <td className="px-space-md py-space-md tabular-nums">{registrationDate(row.registeredAt)}</td>
-                  <td className="px-space-md py-space-md">
-                    <span
-                      className={`inline-flex items-center gap-1.5 font-label-sm text-label-sm ${
-                        scanStatus === 'No scan yet' ? 'text-text-secondary' : 'text-status-available'
-                      }`}
-                    >
-                      <Icon name={scanStatus === 'No scan yet' ? 'schedule' : 'verified'} size={16} />
-                      {scanStatus}
-                    </span>
-                  </td>
-                  <td className="px-space-md py-space-md">
-                    <span
-                      className={`rounded-md px-2.5 py-1 font-label-sm text-label-sm ${
-                        registrationStatus === 'Released' || registrationStatus === 'Removed'
-                          ? 'bg-danger-surface text-danger'
-                          : 'bg-status-available-container text-status-available'
-                      }`}
-                    >
-                      {registrationStatus}
-                    </span>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <div className="flex flex-col gap-space-sm md:hidden">
-        {rows.map((row) => {
-          const name = `${row.firstName} ${row.middleInitial ? `${row.middleInitial}. ` : ''}${row.lastName}`;
-          const initials = `${row.firstName[0] ?? ''}${row.lastName[0] ?? ''}`.toUpperCase();
-          const scanStatus = attendanceLabel(row.studentId);
-          const registrationStatus = registrationLabel(row);
-          return (
-            <article key={row.id} className="flex flex-col gap-space-sm rounded-xl bg-surface-container-low p-space-md">
-              <div className="flex items-start justify-between gap-space-sm">
-                <div className="flex min-w-0 items-center gap-space-sm">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-container font-body-sm-medium text-body-sm-medium text-on-primary">
-                    {initials}
-                  </span>
-                  <div className="min-w-0">
-                    <h3 className="truncate font-body-sm-medium text-body-sm-medium text-on-surface">{name}</h3>
-                    <p className="truncate font-caption text-caption tabular-nums text-text-secondary">
-                      {row.studentId} · {row.email}
-                    </p>
-                  </div>
-                </div>
-                <span
-                  className={`shrink-0 rounded-md px-2 py-1 font-label-sm text-label-sm ${
-                    registrationStatus === 'Released' || registrationStatus === 'Removed'
-                      ? 'bg-danger-surface text-danger'
-                      : 'bg-status-available-container text-status-available'
-                  }`}
-                >
-                  {registrationStatus}
-                </span>
-              </div>
-              <dl className="grid grid-cols-2 gap-x-space-md gap-y-space-sm border-t border-border-subtle pt-space-sm">
-                <div>
-                  <dt className="font-caption text-caption text-text-secondary">Program &amp; block</dt>
-                  <dd className="font-body-sm-medium text-body-sm-medium text-on-surface">
-                    {row.program ?? 'Program not provided'} · {row.yearLevel ?? 'Year not provided'}-{row.block ?? 'Block not provided'}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="font-caption text-caption text-text-secondary">Registered</dt>
-                  <dd className="font-body-sm-medium text-body-sm-medium tabular-nums text-on-surface">
-                    {registrationDate(row.registeredAt)}
-                  </dd>
-                </div>
-                <div className="col-span-2">
-                  <dt className="font-caption text-caption text-text-secondary">Attendance</dt>
-                  <dd
-                    className={`inline-flex items-center gap-1.5 font-body-sm-medium text-body-sm-medium ${
-                      scanStatus === 'No scan yet' ? 'text-text-secondary' : 'text-status-available'
-                    }`}
-                  >
-                    <Icon name={scanStatus === 'No scan yet' ? 'schedule' : 'verified'} size={16} />
-                    {scanStatus}
-                  </dd>
-                </div>
-              </dl>
-            </article>
-          );
-        })}
-      </div>
-    </>
-  );
 }
 
 export default function OrgSeminarDetailsPage() {
@@ -321,6 +79,14 @@ export default function OrgSeminarDetailsPage() {
   const ledger = useResource(() => api.listLedger(id), `org-ledger-${id}`, (items) => items.length === 0);
   const evaluationData = useResource<OrgSeminarEvaluationData>(() => api.getOrgSeminarEvaluation(id), `org-evaluation-${id}`);
   const certificateData = useResource<OrgSeminarCertificateData>(() => api.getOrgSeminarCertificates(id), `org-certificates-${id}`);
+
+  useEffect(() => {
+    document.title = seminar ? `${seminar.title} - Seminex` : 'Seminar details - Seminex';
+  }, [seminar]);
+
+  useEffect(() => {
+    if (activeTab === 'certificates') loadCertificateFonts();
+  }, [activeTab]);
 
   useEffect(() => {
     if (!regenerationTarget && !regenerationResult) regenerationTriggerRef.current?.focus();
@@ -607,7 +373,7 @@ export default function OrgSeminarDetailsPage() {
 
       <section
         aria-label="Seminar cover"
-        className="grid grid-cols-1 overflow-hidden rounded-2xl border border-border-subtle bg-surface-card shadow-sm lg:grid-cols-[minmax(0,32rem)_minmax(0,1fr)]"
+        className="grid grid-cols-1 overflow-hidden rounded-2xl border border-border-subtle bg-surface-card shadow-card lg:grid-cols-[minmax(0,32rem)_minmax(0,1fr)]"
       >
         <div className="relative aspect-video w-full overflow-hidden bg-inverse-surface">
           {seminar.imageUrl ? (
@@ -741,9 +507,9 @@ export default function OrgSeminarDetailsPage() {
             aria-selected={activeTab === tab.value}
             aria-controls={`panel-${tab.value}`}
             onClick={() => selectTab(tab.value)}
-            className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-space-md font-body-sm-medium text-body-sm-medium tabular-nums transition ${
+            className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-space-md font-body-sm-medium text-body-sm-medium tabular-nums transition-colors duration-150 ${
               activeTab === tab.value
-                ? 'bg-surface-container-lowest text-primary shadow-sm'
+                ? 'bg-surface-container-lowest text-primary shadow-card'
                 : 'text-text-secondary hover:bg-surface-container-highest'
             }`}
           >
@@ -1086,7 +852,7 @@ export default function OrgSeminarDetailsPage() {
                   onClick={() => setRegistrationFilter(item.value)}
                   className={`min-h-11 shrink-0 rounded-xl px-space-md font-body-sm-medium text-body-sm-medium tabular-nums ${
                     registrationFilter === item.value
-                      ? 'bg-surface-container-lowest text-primary shadow-sm'
+                      ? 'bg-surface-container-lowest text-primary shadow-card'
                       : 'text-text-secondary hover:bg-surface-container-highest'
                   }`}
                 >
@@ -1422,7 +1188,7 @@ export default function OrgSeminarDetailsPage() {
                     aria-pressed={evaluationView === 'overview'}
                     onClick={() => setEvaluationView('overview')}
                     className={`min-h-10 rounded-lg px-space-md font-body-sm-medium text-body-sm-medium ${
-                      evaluationView === 'overview' ? 'bg-surface-container-lowest text-primary shadow-sm' : 'text-text-secondary'
+                      evaluationView === 'overview' ? 'bg-surface-container-lowest text-primary shadow-card' : 'text-text-secondary'
                     }`}
                   >
                     Analytics overview
@@ -1432,7 +1198,7 @@ export default function OrgSeminarDetailsPage() {
                     aria-pressed={evaluationView === 'responses'}
                     onClick={() => setEvaluationView('responses')}
                     className={`min-h-10 rounded-lg px-space-md font-body-sm-medium text-body-sm-medium tabular-nums ${
-                      evaluationView === 'responses' ? 'bg-surface-container-lowest text-primary shadow-sm' : 'text-text-secondary'
+                      evaluationView === 'responses' ? 'bg-surface-container-lowest text-primary shadow-card' : 'text-text-secondary'
                     }`}
                   >
                     Submission list ({evaluationTotalCount})

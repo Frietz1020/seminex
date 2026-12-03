@@ -3,13 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { api, type OrgIdentity, type Profile } from '../../../api/client';
 import { PageContainer } from '../../../components/shell/PageContainer';
 import { PageHeader } from '../../../components/shell/PageHeader';
+import { SignOutDialog } from '../../../components/shell/SignOutDialog';
 import { WorkspaceSwitcher } from '../../../components/shell/org/WorkspaceSwitcher';
 import { Alert } from '../../../components/ui/Alert';
 import { Avatar } from '../../../components/ui/Avatar';
 import { cx } from '../../../components/ui/cx';
-import { Dialog } from '../../../components/ui/Dialog';
 import { errorText } from '../../../components/ui/errorText';
 import { Icon } from '../../../components/ui/Icon';
+import { safeExternalHref } from '../../../lib/safeUrl';
 import { SelectField } from '../../../components/ui/SelectField';
 import { Spinner } from '../../../components/ui/Spinner';
 import { LoadingRegion, Skeleton } from '../../../components/ui/StateMessage';
@@ -232,11 +233,11 @@ function OrgProfileForm({
               {identity.email}
             </ReadOnlyField>
           </dl>
-          {identity.membership?.appointmentLetterUrl && (
+          {safeExternalHref(identity.membership?.appointmentLetterUrl) && (
             <a
-              href={identity.membership.appointmentLetterUrl}
+              href={safeExternalHref(identity.membership?.appointmentLetterUrl)!}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className={`${actionTonal} w-fit`}
             >
               <Icon name="description" size={18} />
@@ -429,7 +430,6 @@ export default function OrgProfilePage() {
   const { state, reload: reloadIdentity } = useOrgIdentity();
   const navigate = useNavigate();
   const [confirming, setConfirming] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
   const [profileOverride, setProfileOverride] = useState<Profile | null>(null);
 
   const isMember = state.status === 'success' && state.data.role === 'org_member';
@@ -443,14 +443,6 @@ export default function OrgProfilePage() {
   useEffect(() => {
     document.title = 'Organization profile - Seminex';
   }, []);
-
-  async function signOut() {
-    if (signingOut) return;
-    setSigningOut(true);
-    await api.signOut();
-    setSigningOut(false);
-    navigate('/organization/sign-in', { replace: true });
-  }
 
   function handleProfileSaved(updated: Profile) {
     setProfileOverride(updated);
@@ -547,21 +539,12 @@ export default function OrgProfilePage() {
         </div>
       )}
 
-      <Dialog open={confirming} onClose={() => setConfirming(false)} title="Sign out of Seminex?">
-        <div className="mt-space-md flex flex-col gap-space-md">
-          <p className="font-body-sm text-body-sm text-text-secondary">
-            Signing out ends this organization session on this device.
-          </p>
-          <div className="flex flex-col-reverse gap-space-sm sm:flex-row sm:justify-end">
-            <button type="button" onClick={() => setConfirming(false)} className={actionTonal}>
-              Cancel
-            </button>
-            <button type="button" onClick={() => void signOut()} disabled={signingOut} className={actionPrimary}>
-              {signingOut ? 'Signing out…' : 'Sign out'}
-            </button>
-          </div>
-        </div>
-      </Dialog>
+      <SignOutDialog
+        open={confirming}
+        onClose={() => setConfirming(false)}
+        description="Signing out ends this organization session on this device."
+        onSignedOut={() => navigate('/organization/sign-in', { replace: true })}
+      />
     </PageContainer>
   );
 }

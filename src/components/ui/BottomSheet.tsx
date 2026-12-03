@@ -43,7 +43,7 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
       onClick={(event) => {
         if (event.target === event.currentTarget) ref.current?.close();
       }}
-      className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[85dvh] w-full max-w-none overflow-y-auto rounded-b-none rounded-t-xl bg-surface-card p-0 text-on-surface shadow-overlay backdrop:bg-inverse-surface/60"
+      className="ui-sheet fixed inset-x-0 bottom-0 top-auto m-0 max-h-[85dvh] w-full max-w-none overflow-y-auto rounded-b-none rounded-t-xl bg-surface-card p-0 text-on-surface shadow-overlay backdrop:bg-inverse-surface/60"
     >
       {open && (
         <div className="px-space-md pb-[calc(1rem+env(safe-area-inset-bottom))] pt-space-sm">

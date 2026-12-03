@@ -55,7 +55,7 @@ export default function AdminSignInPage() {
       <BrandPanel
         message="Governance and administration for student organizations."
         supportingText="Faculty advisers review officer appointments and help guide recognized CCS organizations."
-        footer="Gordon College · College of Computer Studies"
+        footer="College of Computer Studies, Gordon College"
       />
 
       <main className="flex min-h-dvh flex-1 items-center justify-center px-5 py-8 sm:px-10 md:py-12">

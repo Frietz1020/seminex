@@ -22,7 +22,7 @@ export function PageHeader({ title, subtitle, meta, actions, className }: PageHe
     >
       <div className="flex min-w-0 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-x-space-md gap-y-2">
-          <h1 className="font-headline-xl text-headline-xl-mobile tracking-[-0.02em] text-on-surface md:text-headline-xl">
+          <h1 className="font-headline-xl text-headline-xl-mobile text-on-surface md:text-headline-xl">
             {title}
           </h1>
           {meta}

@@ -1,10 +1,11 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { AdviserDirectoryMember } from '../../../api/client';
 import { api } from '../../../api/client';
 import { PageContainer } from '../../../components/shell/PageContainer';
 import { actionPrimary, actionTonal } from '../../../components/ui/actionStyles';
 import { Dialog } from '../../../components/ui/Dialog';
 import { Icon } from '../../../components/ui/Icon';
+import { SelectMenu } from '../../../components/ui/SelectMenu';
 import {
   LoadingRegion,
   RetryButton,
@@ -79,6 +80,10 @@ function StatusPill({ status }: { status: AdviserDirectoryMember['status'] }) {
 }
 
 export default function AdminMembersPage() {
+  useEffect(() => {
+    document.title = 'Members - Seminex';
+  }, []);
+
   const { state, reload } = useResource(
     () => api.listAdviserOrgMembers(),
     'admin-members',
@@ -95,7 +100,7 @@ export default function AdminMembersPage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const online = useOnlineStatus();
 
-  const members = state.status === 'success' ? state.data : [];
+  const members = useMemo(() => (state.status === 'success' ? state.data : []), [state]);
   const activeMembers = members.filter((member) => member.status === 'active');
   const signingOfficers = activeMembers.filter((member) => member.category === 'member');
 
@@ -285,13 +290,13 @@ export default function AdminMembersPage() {
               type="button"
               aria-expanded={filtersOpen}
               onClick={() => setFiltersOpen((open) => !open)}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-surface-container-low px-space-md font-body-sm-medium text-body-sm-medium text-on-surface-variant transition hover:bg-surface-container-high"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-surface-container-low px-space-md font-body-sm-medium text-body-sm-medium text-on-surface-variant transition-colors duration-150 hover:bg-surface-container-high"
             >
               <Icon name="filter_list" size={18} />
               <span>Filters</span>
             </button>
             {filtersOpen && (
-              <div className="absolute right-0 z-20 mt-2 w-48 rounded-xl border border-border-subtle bg-surface-card p-2 shadow-lg tabular-nums">
+              <div className="absolute right-0 z-20 mt-2 w-48 rounded-xl border border-border-subtle bg-surface-card p-2 shadow-overlay tabular-nums">
                 <p className="px-2 py-1 font-caption text-caption font-semibold text-text-secondary">
                   Roster status
                 </p>
@@ -542,6 +547,7 @@ export default function AdminMembersPage() {
           if (!working) setEditing(null);
         }}
         title="Update member position"
+        hideCloseButton
       >
         {editing && (
           <form
@@ -560,25 +566,19 @@ export default function AdminMembersPage() {
               </div>
             </div>
 
-            <label
-              className="flex flex-col gap-1.5 font-label-sm text-label-sm font-semibold text-text-secondary"
-              htmlFor="member-position"
-            >
-              Organizational role
-              <select
+            <div className="flex flex-col gap-1.5 font-label-sm text-label-sm font-semibold text-text-secondary">
+              <label htmlFor="member-position">Organizational role</label>
+              <SelectMenu
                 id="member-position"
+                ariaLabel="Organizational role"
                 value={position}
-                onChange={(event) => setPosition(event.target.value)}
-                className="h-11 rounded-lg border border-border-subtle bg-surface-container-lowest px-3 font-body-sm text-body-sm text-on-surface outline-none focus:border-primary"
-              >
-                {!POSITIONS.includes(position) && <option value={position}>{position}</option>}
-                {POSITIONS.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </label>
+                onChange={setPosition}
+                options={[
+                  ...(!POSITIONS.includes(position) && position ? [{ value: position, label: position }] : []),
+                  ...POSITIONS.map((item) => ({ value: item, label: item })),
+                ]}
+              />
+            </div>
 
             <p className="font-caption text-caption text-text-secondary">
               Position changes are saved to the Seminex database.
@@ -612,6 +612,7 @@ export default function AdminMembersPage() {
           if (!working) setRemoving(null);
         }}
         title={`Remove ${removing?.fullName ?? 'member'}?`}
+        hideCloseButton
       >
         {removing && (
           <div className="mt-space-md flex flex-col gap-space-md">

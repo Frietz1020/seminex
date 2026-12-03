@@ -12,12 +12,13 @@ export function AttendancePrompt() {
   const now = useNow(15_000);
   const online = useOnlineStatus();
   const seminars = useResource(() => api.listSeminars(), 'attendance-prompt-seminars');
+  const { reload: reloadSeminars } = seminars;
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [dismissedId, setDismissedId] = useState<string | null>(null);
   const focusRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    const refresh = () => seminars.reload();
+    const refresh = () => reloadSeminars();
     window.addEventListener('seminex:registrations-changed', refresh);
     window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', refresh);
@@ -26,7 +27,7 @@ export function AttendancePrompt() {
       window.removeEventListener('focus', refresh);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [seminars.reload]);
+  }, [reloadSeminars]);
   const due = useMemo(() => seminars.state.status === 'success'
     ? seminars.state.data.find(({ seminar, registration }) => {
       if (now === null || seminar.id === dismissedId || !registration

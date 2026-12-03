@@ -24,7 +24,7 @@ export function Accordion({ name, items, initiallyOpenId }: AccordionProps) {
     <div className="flex flex-col gap-space-sm">
       {items.map((item) => (
         <details key={item.id} name={name} open={item.id === initiallyOpenId} className="group rounded-xl bg-surface-card shadow-card">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-space-md rounded-xl p-space-md text-on-surface [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-space-md rounded-xl p-space-md text-on-surface transition-colors duration-150 hover:bg-surface-container-low [&::-webkit-details-marker]:hidden">
             <span className="font-body-base-medium text-body-base-medium">{item.question}</span>
             <Icon
               name="keyboard_arrow_down"

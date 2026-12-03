@@ -97,7 +97,7 @@ const DOCUMENTS: Record<PolicyKind, PolicyDocument> = {
   security: {
     title: 'Security Policy',
     pageTitle: 'Security Policy - Seminex',
-    lead: 'How Seminex protects student accounts, attendance tickets, and role boundaries—and what you should do to keep your account safe.',
+    lead: 'How Seminex protects student accounts, attendance tickets, and role boundaries, and what you should do to keep your account safe.',
     icon: 'verified_user',
     appliesTo: 'All Seminex portal accounts and shared campus devices',
     companionTo: '/terms',
@@ -145,7 +145,7 @@ const DOCUMENTS: Record<PolicyKind, PolicyDocument> = {
         points: [
           'Signing out clears locally cached tickets, seminar records, and evaluation drafts from that browser.',
           'Avoid staying signed in on public or borrowed devices where another user could view cached ticket details.',
-          'Actions that modify records—such as registration, attendance scanning, and proof review—always require a live connection.',
+          'Actions that modify records (such as registration, attendance scanning, and proof review) always require a live connection.',
         ],
       },
       {
@@ -176,7 +176,7 @@ export function PolicyPage({ kind }: { kind: PolicyKind }) {
         <div className="flex min-h-16 w-full items-center justify-between gap-space-md px-gutter md:px-margin">
           <Link to="/" className="flex min-h-11 items-center gap-space-sm rounded-lg">
             <BrandMark size={34} />
-            <span className="font-title-md text-title-md tracking-tight text-primary">Seminex</span>
+            <span className="font-title-md text-title-md text-primary">Seminex</span>
           </Link>
 
           <nav aria-label="Policy documents" className="flex items-center gap-1 sm:gap-2">
@@ -233,7 +233,7 @@ export function PolicyPage({ kind }: { kind: PolicyKind }) {
             >
               <Icon name={doc.icon} size={24} />
             </span>
-            <h1 className="font-headline-xl text-headline-xl-mobile tracking-[-0.02em] text-on-primary md:text-headline-xl">
+            <h1 className="font-headline-xl text-headline-xl-mobile text-on-primary md:text-headline-xl">
               {doc.title}
             </h1>
           </div>
@@ -244,7 +244,7 @@ export function PolicyPage({ kind }: { kind: PolicyKind }) {
 
           <div className="mt-space-lg flex flex-wrap items-center gap-x-space-xl gap-y-2 border-t border-on-primary/15 pt-space-md font-body-sm text-body-sm text-on-primary/75">
             <span>Applies to: {doc.appliesTo}</span>
-            <span>College of Computer Studies · Gordon College</span>
+            <span>College of Computer Studies, Gordon College</span>
           </div>
         </div>
       </section>
@@ -308,7 +308,7 @@ export function PolicyPage({ kind }: { kind: PolicyKind }) {
               ))}
             </div>
 
-            <div className="flex flex-col justify-between gap-space-md rounded-xl border border-border-subtle bg-surface-card p-space-lg transition duration-200 hover:-translate-y-0.5 hover:border-outline-variant hover:shadow-card sm:flex-row sm:items-center">
+            <div className="flex flex-col justify-between gap-space-md rounded-xl border border-border-subtle bg-surface-card p-space-lg transition-[border-color,box-shadow,transform] duration-150 ease-out motion-safe:hover:-translate-y-0.5 hover:border-outline-variant hover:shadow-card sm:flex-row sm:items-center">
               <div className="flex flex-col gap-1">
                 <span className="font-title-md text-title-md text-on-surface">
                   Also read: {doc.companionLabel}

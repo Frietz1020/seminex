@@ -9,7 +9,9 @@ interface DialogProps {
   title: string;
   children: ReactNode;
   className?: string;
-  /** Element to focus when the dialog opens. Without it, the first focusable element (Close) gets focus. */
+  /** Hides the top-right close button when the dialog already provides an explicit Cancel action. */
+  hideCloseButton?: boolean;
+  /** Element to focus when the dialog opens. Without it, the first focusable element gets focus. */
   initialFocusRef?: RefObject<HTMLElement | null>;
 }
 
@@ -17,7 +19,15 @@ interface DialogProps {
  * Modal built on the native <dialog>: the page behind it is inert, Escape closes it, and focus
  * returns to the element that opened it. Body scroll is locked while it is open.
  */
-export function Dialog({ open, onClose, title, children, className, initialFocusRef }: DialogProps) {
+export function Dialog({
+  open,
+  onClose,
+  title,
+  children,
+  className,
+  hideCloseButton = false,
+  initialFocusRef,
+}: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
@@ -60,21 +70,23 @@ export function Dialog({ open, onClose, title, children, className, initialFocus
         if (event.target === event.currentTarget) ref.current?.close();
       }}
       className={cx(
-        'm-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-xl bg-surface-card p-0 text-on-surface shadow-overlay backdrop:bg-inverse-surface/60 backdrop:backdrop-blur-sm',
+        'ui-dialog m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-xl bg-surface-card p-0 text-on-surface shadow-overlay backdrop:bg-inverse-surface/60 backdrop:backdrop-blur-sm',
         className,
       )}
     >
       {open && (
         <div className="relative p-space-xl">
-          <button
-            type="button"
-            aria-label="Close"
-            onClick={() => ref.current?.close()}
-            className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-lg text-text-subtle hover:bg-surface-container hover:text-on-surface"
-          >
-            <Icon name="close" size={24} />
-          </button>
-          <h2 id={titleId} className="pr-10 font-title-md text-title-md text-on-surface">
+          {!hideCloseButton && (
+            <button
+              type="button"
+              aria-label="Close"
+              onClick={() => ref.current?.close()}
+              className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-lg text-text-subtle hover:bg-surface-container hover:text-on-surface"
+            >
+              <Icon name="close" size={24} />
+            </button>
+          )}
+          <h2 id={titleId} className={cx('font-title-md text-title-md text-on-surface', !hideCloseButton && 'pr-10')}>
             {title}
           </h2>
           {children}

@@ -239,6 +239,10 @@
 
   --radius-control: var(--radius-xl);
   --shadow-control: var(--shadow-card);
+  /* Motion curves: custom ease-out for entrances, ease-in-out for on-screen moves, drawer curve for overlays. */
+  --ease-out-ui: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-ui: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @keyframes field-invalid {
@@ -254,7 +258,56 @@
   }
 }
 
+@keyframes dialog-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes sheet-enter {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes popover-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ui-dialog[open] {
+    animation: dialog-enter 200ms var(--ease-drawer);
+  }
+
+  .ui-sheet[open] {
+    animation: sheet-enter 250ms var(--ease-drawer);
+  }
+
+  .ui-popover {
+    animation: popover-enter 150ms var(--ease-out-ui);
+  }
+
+  .ui-toast {
+    animation: toast-enter 200ms var(--ease-drawer);
+  }
+}
+
 @layer base {
+  :root {
+    interpolate-size: allow-keywords;
+  }
+
   html {
     -webkit-text-size-adjust: 100%;
   }
@@ -277,13 +330,78 @@
   }
 
   input,
-  textarea {
+  textarea,
+  select {
     caret-color: var(--color-primary-container);
+    accent-color: var(--color-primary-container);
+    color-scheme: light;
+  }
+
+  /* Modern custom chevron for native <select> elements that do not render their own icon. */
+  select:not(.appearance-none) {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 2.25rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236F655F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.7rem center;
+    background-size: 1rem 1rem;
+    transition: border-color 150ms ease-out, background-color 150ms ease-out, box-shadow 150ms ease-out;
+  }
+
+  select:not(.appearance-none):hover:not(:disabled) {
+    border-color: var(--color-outline);
+  }
+
+  /* Modern date & datetime-local picker affordance and brand-matched segment focus. */
+  input[type='date'],
+  input[type='datetime-local'] {
+    font-variant-numeric: tabular-nums;
+  }
+
+  input[type='date']::-webkit-calendar-picker-indicator,
+  input[type='datetime-local']::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    border-radius: 0.375rem;
+    padding: 0.25rem;
+    opacity: 0.7;
+    transition: background-color 150ms ease-out, opacity 150ms ease-out;
+  }
+
+  input[type='date']::-webkit-calendar-picker-indicator:hover,
+  input[type='datetime-local']::-webkit-calendar-picker-indicator:hover {
+    background-color: var(--color-surface-container);
+    opacity: 1;
+  }
+
+  input[type='date']::-webkit-datetime-edit-day-field:focus,
+  input[type='date']::-webkit-datetime-edit-month-field:focus,
+  input[type='date']::-webkit-datetime-edit-year-field:focus,
+  input[type='datetime-local']::-webkit-datetime-edit-day-field:focus,
+  input[type='datetime-local']::-webkit-datetime-edit-month-field:focus,
+  input[type='datetime-local']::-webkit-datetime-edit-year-field:focus,
+  input[type='datetime-local']::-webkit-datetime-edit-hour-field:focus,
+  input[type='datetime-local']::-webkit-datetime-edit-minute-field:focus,
+  input[type='datetime-local']::-webkit-datetime-edit-ampm-field:focus {
+    background-color: var(--color-maroon-container);
+    color: var(--color-primary);
+    border-radius: 0.25rem;
   }
 
   a,
   button {
     text-underline-offset: 0.18em;
+  }
+
+  button:not(:disabled):not([aria-disabled='true']),
+  summary,
+  select:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='tab'],
+  [role='radio']:not(:disabled),
+  [role='menuitem']:not(:disabled),
+  label:has(> input[type='file']:not(:disabled)) {
+    cursor: pointer;
   }
 }
 

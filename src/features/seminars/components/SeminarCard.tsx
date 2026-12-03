@@ -56,7 +56,7 @@ export function SeminarCard({
       : null;
 
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-card transition duration-150 hover:border-outline-variant hover:shadow-card-hover motion-safe:active:scale-[0.97]">
+    <article className="group relative flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-card transition-[border-color,box-shadow,transform] duration-150 hover:border-outline-variant hover:shadow-card-hover motion-safe:active:scale-[0.97]">
       <Link
         to={`/seminars/${seminar.id}`}
         aria-label={`View seminar details: ${seminar.title}`}
@@ -69,7 +69,7 @@ export function SeminarCard({
               src={seminar.imageUrl}
               alt=""
               loading="lazy"
-              className="h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-105"
+              className="h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out motion-safe:group-hover:scale-105"
             />
             <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-inverse-surface/80 via-transparent to-transparent" />
           </>

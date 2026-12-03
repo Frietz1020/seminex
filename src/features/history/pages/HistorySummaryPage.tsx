@@ -284,7 +284,7 @@ export default function HistorySummaryPage() {
         </Link>
         <div className="flex flex-col gap-space-xs">
           <div className="flex flex-wrap items-center gap-space-sm">
-            <h1 className="font-headline-xl text-headline-xl-mobile tracking-[-0.02em] text-on-surface md:text-headline-xl">{seminar.title}</h1>
+            <h1 className="font-headline-xl text-headline-xl-mobile text-on-surface md:text-headline-xl">{seminar.title}</h1>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-status-finished-container px-2.5 py-1 font-label-sm text-label-sm text-status-finished">
               <Icon name="flag" size={14} />Finished
             </span>
@@ -316,7 +316,7 @@ export default function HistorySummaryPage() {
           <section className="flex flex-col gap-space-lg rounded-xl border border-border-subtle bg-surface-card p-5 md:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
               <SummaryHeading>Attendance</SummaryHeading>
-              <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-label-sm text-label-sm uppercase ${checkpointsValidated ? 'bg-status-available-container text-status-available' : registration.timeOut && !registration.timeOut.validated ? 'bg-status-finished-container text-status-finished' : 'bg-status-full-container text-status-full'}`}>
+              <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-label-sm text-label-sm ${checkpointsValidated ? 'bg-status-available-container text-status-available' : registration.timeOut && !registration.timeOut.validated ? 'bg-status-finished-container text-status-finished' : 'bg-status-full-container text-status-full'}`}>
                 <Icon name={checkpointsValidated ? 'check_circle' : 'info'} size={14} />
                 {checkpointsValidated ? 'Validated' : registration.timeOut ? 'Awaiting validation' : 'Incomplete'}
               </span>
@@ -378,7 +378,7 @@ export default function HistorySummaryPage() {
                 <Icon name="workspace_premium" size={24} className="text-primary-container" />
                 <h2 className="font-headline-sm text-headline-sm text-on-surface">Certificate</h2>
               </div>
-              <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-label-sm text-label-sm uppercase ${certificateReady ? 'bg-status-available-container text-status-available' : 'bg-error-container text-error'}`}>
+              <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-label-sm text-label-sm ${certificateReady ? 'bg-status-available-container text-status-available' : 'bg-error-container text-error'}`}>
                 <Icon name={certificateReady ? 'verified' : 'close'} size={14} />
                 {certificateReady ? 'Ready' : record.status === 'evaluation_pending' ? 'Pending' : 'Not met'}
               </span>

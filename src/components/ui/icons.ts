@@ -37,7 +37,6 @@ import record_voice_over from '@material-symbols/svg-400/outlined/record_voice_o
 import download from '@material-symbols/svg-400/outlined/download.svg?raw';
 import qr_code_2 from '@material-symbols/svg-400/outlined/qr_code_2.svg?raw';
 import open_in_full from '@material-symbols/svg-400/outlined/open_in_full.svg?raw';
-import notifications_active from '@material-symbols/svg-400/outlined/notifications_active.svg?raw';
 import search_off from '@material-symbols/svg-400/outlined/search_off.svg?raw';
 import arrow_back from '@material-symbols/svg-400/outlined/arrow_back.svg?raw';
 import refresh from '@material-symbols/svg-400/outlined/refresh.svg?raw';
@@ -52,8 +51,6 @@ import save from '@material-symbols/svg-400/outlined/save.svg?raw';
 import send from '@material-symbols/svg-400/outlined/send.svg?raw';
 import star from '@material-symbols/svg-400/outlined/star.svg?raw';
 import star_fill from '@material-symbols/svg-400/outlined/star-fill.svg?raw';
-import thumb_up from '@material-symbols/svg-400/outlined/thumb_up.svg?raw';
-import priority_high from '@material-symbols/svg-400/outlined/priority_high.svg?raw';
 import more_vert from '@material-symbols/svg-400/outlined/more_vert.svg?raw';
 import play_circle from '@material-symbols/svg-400/outlined/play_circle.svg?raw';
 import event from '@material-symbols/svg-400/outlined/event.svg?raw';
@@ -70,10 +67,8 @@ import visibility from '@material-symbols/svg-400/outlined/visibility.svg?raw';
 import sync_problem from '@material-symbols/svg-400/outlined/sync_problem.svg?raw';
 import folder_off from '@material-symbols/svg-400/outlined/folder_off.svg?raw';
 import verified_user from '@material-symbols/svg-400/outlined/verified_user.svg?raw';
-import assignment_ind from '@material-symbols/svg-400/outlined/assignment_ind.svg?raw';
 import description from '@material-symbols/svg-400/outlined/description.svg?raw';
 import swap_horiz from '@material-symbols/svg-400/outlined/swap_horiz.svg?raw';
-import offline_pin from '@material-symbols/svg-400/outlined/offline_pin.svg?raw';
 import group_off from '@material-symbols/svg-400/outlined/group_off.svg?raw';
 import fact_check from '@material-symbols/svg-400/outlined/fact_check.svg?raw';
 import add from '@material-symbols/svg-400/outlined/add.svg?raw';
@@ -143,7 +138,6 @@ export const ICONS = {
   download,
   qr_code_2,
   open_in_full,
-  notifications_active,
   search_off,
   arrow_back,
   refresh,
@@ -158,8 +152,6 @@ export const ICONS = {
   send,
   star,
   star_fill,
-  thumb_up,
-  priority_high,
   more_vert,
   play_circle,
   event,
@@ -176,10 +168,8 @@ export const ICONS = {
   sync_problem,
   folder_off,
   verified_user,
-  assignment_ind,
   description,
   swap_horiz,
-  offline_pin,
   group_off,
   fact_check,
   add,

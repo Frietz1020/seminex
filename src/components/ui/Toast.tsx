@@ -105,7 +105,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             onBlur={(event) => {
               if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
             }}
-            className="pointer-events-auto flex w-full max-w-96 flex-col rounded-xl bg-inverse-surface p-space-md text-inverse-on-surface shadow-overlay"
+            className="ui-toast pointer-events-auto flex w-full max-w-96 flex-col rounded-xl bg-inverse-surface p-space-md text-inverse-on-surface shadow-overlay"
           >
             <div className="flex items-start justify-between gap-space-sm">
               <div className="flex items-start gap-space-sm">

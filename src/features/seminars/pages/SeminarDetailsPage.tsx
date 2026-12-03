@@ -117,7 +117,7 @@ export default function SeminarDetailsPage() {
       </nav>
 
       {/* Hero: 16:9 Cover + Title, Capacity, and Primary Action */}
-      <header className="grid grid-cols-1 overflow-hidden rounded-2xl border border-border-subtle bg-surface-card shadow-sm lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]">
+      <header className="grid grid-cols-1 overflow-hidden rounded-2xl border border-border-subtle bg-surface-card shadow-card lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]">
         <div className="relative aspect-video w-full overflow-hidden bg-inverse-surface">
           {seminar.imageUrl ? (
             <img src={seminar.imageUrl} alt={seminar.title} className="h-full w-full object-cover" />

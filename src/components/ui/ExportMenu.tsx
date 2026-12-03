@@ -47,7 +47,7 @@ export function ExportMenu({
 
   const buttonStyle =
     variant === 'primary'
-      ? 'inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 font-body-sm-medium text-body-sm-medium text-on-primary shadow-sm transition-colors hover:bg-primary-container disabled:opacity-50'
+      ? 'inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 font-body-sm-medium text-body-sm-medium text-on-primary shadow-card transition-colors hover:bg-primary-container disabled:opacity-50'
       : 'inline-flex min-h-11 items-center gap-2 rounded-xl border border-border-subtle bg-surface-card px-4 font-body-sm-medium text-body-sm-medium text-on-surface shadow-xs transition-colors hover:bg-surface-container-low disabled:opacity-50';
 
   return (

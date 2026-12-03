@@ -6,6 +6,8 @@ import { PageContainer } from '../../../components/shell/PageContainer';
 import { StepProgress } from '../../../components/auth/StepProgress';
 import { orgActionPrimary as actionPrimary, orgActionTonal as actionTonal } from '../orgActionStyles';
 import { Icon } from '../../../components/ui/Icon';
+import { DateTimePicker } from '../../../components/ui/DateTimePicker';
+import { SelectMenu } from '../../../components/ui/SelectMenu';
 import { CertificateDesigner } from '../components/CertificateDesigner';
 import { CoverImageEditor, type CoverImageEditorHandle } from '../components/CoverImageEditor';
 import { EvaluationBuilder } from '../components/EvaluationBuilder';
@@ -16,7 +18,7 @@ import { legacyCoverDataUrlToFile } from '../coverImage';
 import { CERTIFICATE_RENDER_LIMITS, clampCertificateBox, isCertificateCanvasWithinLimits } from '../../../../supabase/functions/_shared/certificateConstraints';
 
 const STEPS = ['Details', 'Certificate', 'Evaluation', 'Review & Publish'] as const;
-const inputClass = 'h-11 w-full rounded-lg border border-border-subtle bg-surface-light px-3.5 font-body-sm text-body-sm text-on-surface outline-none transition-colors placeholder:text-text-subtle focus:border-primary focus:bg-surface-card focus:ring-2 focus:ring-primary/20';
+const inputClass = 'h-11 w-full rounded-xl border border-outline-variant/80 bg-surface-card px-3.5 font-body-sm text-body-sm text-on-surface shadow-card outline-none transition-[border-color,background-color,box-shadow] duration-150 ease-out placeholder:text-text-subtle hover:border-outline focus:border-primary focus:ring-2 focus:ring-primary/20';
 const textareaClass = 'w-full rounded-lg border border-border-subtle bg-surface-light px-3.5 py-3 font-body-sm text-body-sm text-on-surface outline-none placeholder:text-text-subtle focus:border-primary focus:bg-surface-card focus:ring-2 focus:ring-primary/20';
 
 function localDateTime(value?: string) {
@@ -41,9 +43,32 @@ function fileAsDataUrl(file: File): Promise<string> {
   });
 }
 
+/** Strips executable elements and event handlers from uploaded SVG artwork before encoding. */
+function sanitizeSvgMarkup(raw: string): string {
+  const doc = new DOMParser().parseFromString(raw, 'image/svg+xml');
+  const root = doc.documentElement;
+  if (!root || root.tagName.toLowerCase() !== 'svg' || doc.querySelector('parsererror')) {
+    throw new Error('validation_failed');
+  }
+  doc.querySelectorAll('script, foreignObject, iframe, object, embed').forEach((node) => node.remove());
+  doc.querySelectorAll('*').forEach((el) => {
+    for (const attr of Array.from(el.attributes)) {
+      const name = attr.name.toLowerCase();
+      const val = attr.value.trim().toLowerCase();
+      if (name.startsWith('on') || ((name === 'href' || name === 'xlink:href') && /^(?:javascript|data):/.test(val))) {
+        el.removeAttribute(attr.name);
+      }
+    }
+  });
+  return new XMLSerializer().serializeToString(root);
+}
+
 async function certificateImageAsDataUrl(file: File): Promise<string> {
   if (!file.size || file.size > CERTIFICATE_RENDER_LIMITS.maxImageBytes) throw new Error('validation_failed');
-  if (file.type === 'image/svg+xml') return await fileAsDataUrl(file);
+  if (file.type === 'image/svg+xml') {
+    const cleanSvg = sanitizeSvgMarkup(await file.text());
+    return await fileAsDataUrl(new File([cleanSvg], 'certificate-background.svg', { type: 'image/svg+xml' }));
+  }
   if (file.type !== 'image/png' && file.type !== 'image/jpeg') throw new Error('validation_failed');
 
   const bitmap = await createImageBitmap(file);
@@ -103,12 +128,14 @@ export default function SeminarEditorPage() {
   const coverEditorRef = useRef<CoverImageEditorHandle>(null);
   const savedCoverUrl = useRef<string | undefined>(undefined);
 
+  if (source && !draft) {
+    setDraft(source);
+  }
   useEffect(() => {
-    if (source && !draft) {
+    if (source && savedCoverUrl.current === undefined) {
       savedCoverUrl.current = source.details.coverImageUrl;
-      setDraft(source);
     }
-  }, [source, draft]);
+  }, [source]);
   useEffect(() => { document.title = 'Create seminar - Seminex'; }, []);
 
   const activeCount = listing.state.status === 'success' && draft?.editingSeminarId
@@ -331,7 +358,7 @@ export default function SeminarEditorPage() {
       </div>
         <header className="flex flex-col justify-between gap-space-md border-b border-border-subtle pb-space-lg sm:flex-row sm:items-end">
           <div>
-            <h1 className="font-headline-xl text-headline-xl-mobile tracking-[-0.02em] text-on-surface md:text-headline-xl">
+            <h1 className="font-headline-xl text-headline-xl-mobile text-on-surface md:text-headline-xl">
               {details.title || (draft.editingSeminarId ? 'Edit seminar' : 'Create seminar')}
             </h1>
           </div>
@@ -364,7 +391,7 @@ export default function SeminarEditorPage() {
                   Standard 16:9 public cover ratio. Cover images are public after upload.
                 </p>
               </div>
-              <label className="flex min-h-11 w-full max-w-md cursor-pointer items-center gap-2 rounded-lg border border-border-subtle bg-surface-light px-3.5 font-body-sm text-body-sm text-text-secondary transition-colors hover:border-outline-variant hover:text-on-surface">
+              <label className="flex min-h-11 w-full max-w-md cursor-pointer items-center gap-2 rounded-lg border border-dashed border-outline-variant bg-surface-light px-3.5 font-body-sm-medium text-body-sm-medium text-on-surface shadow-card transition-[background-color,border-color,box-shadow,transform] duration-150 ease-out hover:border-primary/60 hover:bg-surface-card focus-within:ring-2 focus-within:ring-primary/30 motion-safe:active:scale-[0.98]">
                 <Icon name="upload_file" size={18} />
                 <span>{details.coverImageUrl ? 'Replace cover image (PNG, JPG, or WebP, up to 5 MiB)' : 'Choose PNG, JPG, or WebP, up to 5 MiB'}</span>
                 <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => void onImage(e, 'cover')} className="sr-only" />
@@ -418,29 +445,49 @@ export default function SeminarEditorPage() {
                   Seminar title
                   <input required value={details.title ?? ''} onChange={(e) => updateDetails('title', e.target.value)} className={inputClass} placeholder="Enter seminar title" />
                 </label>
-                <label className="flex flex-col gap-2 font-body-sm-medium text-body-sm-medium text-on-surface md:col-span-4">
-                  Seminar type
-                  <select value={details.seminarType ?? 'seminar'} onChange={(e) => updateDetails('seminarType', e.target.value)} className={inputClass}>
-                    <option value="seminar">Seminar</option>
-                    <option value="webinar">Webinar</option>
-                  </select>
-                </label>
+                <div className="flex flex-col gap-2 font-body-sm-medium text-body-sm-medium text-on-surface md:col-span-4">
+                  <label htmlFor="seminar-type-select">Seminar type</label>
+                  <SelectMenu
+                    id="seminar-type-select"
+                    ariaLabel="Seminar type"
+                    value={details.seminarType ?? 'seminar'}
+                    onChange={(value) => updateDetails('seminarType', value)}
+                    options={[
+                      { value: 'seminar', label: 'Seminar' },
+                      { value: 'webinar', label: 'Webinar' },
+                    ]}
+                  />
+                </div>
 
                 <label className="flex flex-col gap-2 font-body-sm-medium text-body-sm-medium text-on-surface md:col-span-12">
                   Seminar description
                   <textarea required rows={4} value={details.description ?? ''} onChange={(e) => updateDetails('description', e.target.value)} className={textareaClass} placeholder="Describe the seminar, its topics, and who should attend." />
                 </label>
 
-                <label className="flex flex-col gap-2 font-body-sm-medium text-body-sm-medium text-on-surface md:col-span-6 xl:col-span-3">
-                  Start date and time
-                  <input required type="datetime-local" value={localDateTime(details.startsAt)} onChange={(e) => updateSchedule('startsAt', e.target.value)} aria-invalid={Boolean(scheduleErrors.startsAt)} aria-describedby={scheduleErrors.startsAt ? 'starts-at-error' : undefined} className={inputClass} />
+                <div className="flex flex-col gap-2 font-body-sm-medium text-body-sm-medium text-on-surface md:col-span-6 xl:col-span-3">
+                  <label htmlFor="seminar-starts-at">Start date and time</label>
+                  <DateTimePicker
+                    id="seminar-starts-at"
+                    mode="datetime"
+                    value={localDateTime(details.startsAt)}
+                    onChange={(value) => updateSchedule('startsAt', value)}
+                    ariaInvalid={Boolean(scheduleErrors.startsAt)}
+                    ariaDescribedBy={scheduleErrors.startsAt ? 'starts-at-error' : undefined}
+                  />
                   {scheduleErrors.startsAt && <span id="starts-at-error" role="alert" className="font-caption text-caption text-danger">{scheduleErrors.startsAt}</span>}
-                </label>
-                <label className="flex flex-col gap-2 font-body-sm-medium text-on-surface md:col-span-6 xl:col-span-3">
-                  End date and time
-                  <input required type="datetime-local" value={localDateTime(details.endsAt)} onChange={(e) => updateSchedule('endsAt', e.target.value)} aria-invalid={Boolean(scheduleErrors.endsAt || datesOutOfOrder)} aria-describedby={scheduleErrors.endsAt || datesOutOfOrder ? 'ends-at-error' : undefined} className={inputClass} />
+                </div>
+                <div className="flex flex-col gap-2 font-body-sm-medium text-on-surface md:col-span-6 xl:col-span-3">
+                  <label htmlFor="seminar-ends-at">End date and time</label>
+                  <DateTimePicker
+                    id="seminar-ends-at"
+                    mode="datetime"
+                    value={localDateTime(details.endsAt)}
+                    onChange={(value) => updateSchedule('endsAt', value)}
+                    ariaInvalid={Boolean(scheduleErrors.endsAt || datesOutOfOrder)}
+                    ariaDescribedBy={scheduleErrors.endsAt || datesOutOfOrder ? 'ends-at-error' : undefined}
+                  />
                   {(scheduleErrors.endsAt || datesOutOfOrder) && <span id="ends-at-error" role="alert" className="font-caption text-caption text-danger">{scheduleErrors.endsAt ?? 'End date and time must be after the start.'}</span>}
-                </label>
+                </div>
                 {details.seminarType === 'webinar' ? (
                   <label className="flex flex-col gap-2 font-body-sm-medium text-on-surface md:col-span-8 xl:col-span-4">
                     HTTPS join link

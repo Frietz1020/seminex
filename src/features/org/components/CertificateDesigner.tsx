@@ -1,10 +1,12 @@
-import { useRef, useState, type ChangeEvent, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type PointerEvent } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import type { CertificateTemplate, NameBox } from '../../../api/orgTypes';
 import { CERTIFICATE_RENDER_LIMITS } from '../../../../supabase/functions/_shared/certificateConstraints';
 import { CERTIFICATE_CANVAS_HEIGHT, CERTIFICATE_CANVAS_WIDTH } from '../../../api/orgTypes';
 import { Icon } from '../../../components/ui/Icon';
 import type { IconName } from '../../../components/ui/icons';
+import { SelectMenu } from '../../../components/ui/SelectMenu';
+import { loadCertificateFonts } from '../certificateFonts';
 import { ColorPicker } from './ColorPicker';
 
 type NameBoxField = keyof NameBox;
@@ -60,7 +62,7 @@ const CORNER_HANDLES: Array<{ direction: CornerDirection; position: string }> = 
 ];
 
 const inputClass =
-  'h-9 w-full rounded-lg border border-border-subtle bg-surface-container-low px-2.5 font-body-sm text-body-sm text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-50';
+  'h-10 w-full rounded-xl border border-outline-variant/80 bg-surface-card px-3 font-body-sm text-body-sm text-on-surface shadow-card outline-none transition-[border-color,background-color,box-shadow] duration-150 ease-out hover:border-outline focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-50';
 
 interface Props {
   certificate: CertificateTemplate | null;
@@ -115,6 +117,10 @@ export function CertificateDesigner({
   const nameGesture = useRef<Gesture | null>(null);
   const qrGesture = useRef<Gesture | null>(null);
   const [previewName, setPreviewName] = useState('Ana Cruz');
+
+  useEffect(() => {
+    loadCertificateFonts();
+  }, []);
 
   const width = certificate?.canvasWidth ?? CERTIFICATE_CANVAS_WIDTH;
   const height = certificate?.canvasHeight ?? CERTIFICATE_CANVAS_HEIGHT;
@@ -272,7 +278,7 @@ export function CertificateDesigner({
       {/* Prominent Upload / Replace Certificate Background banner above the editor */}
       <div className="flex flex-wrap items-center justify-between gap-space-md rounded-xl border border-primary/20 bg-primary/5 p-space-md">
         <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-on-primary shadow-sm">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-on-primary shadow-card">
             <Icon name="workspace_premium" size={20} />
           </div>
           <div>
@@ -292,7 +298,7 @@ export function CertificateDesigner({
             </p>
           </div>
         </div>
-        <label className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-5 font-label-md text-label-md text-on-primary shadow-sm transition-colors hover:bg-primary-container focus-within:ring-2 focus-within:ring-primary/30">
+        <label className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-5 font-label-md text-label-md text-on-primary shadow-card transition-colors hover:bg-primary-container focus-within:ring-2 focus-within:ring-primary/30">
           <Icon name="upload_file" size={18} />
           <span>{certificate?.backgroundUrl ? 'Replace certificate background' : 'Upload certificate background'}</span>
           <input
@@ -318,7 +324,7 @@ export function CertificateDesigner({
               type="button"
               onClick={() => setPreviewName(value!)}
               className={`min-h-8 rounded px-2.5 font-caption text-caption transition-colors ${
-                previewName === value ? 'bg-surface-card text-on-surface shadow-sm' : 'text-text-secondary hover:text-on-surface'
+                previewName === value ? 'bg-surface-card text-on-surface shadow-card' : 'text-text-secondary hover:text-on-surface'
               }`}
             >
               {label}
@@ -350,7 +356,7 @@ export function CertificateDesigner({
 
           <div
             ref={canvasRef}
-            className="relative w-full touch-none select-none overflow-hidden rounded-xl border border-border-subtle bg-surface-card shadow-lg [container-type:inline-size]"
+            className="relative w-full touch-none select-none overflow-hidden rounded-xl border border-border-subtle bg-surface-card shadow-card [container-type:inline-size]"
             style={{
               aspectRatio: `${width} / ${height}`,
               ...(certificate?.backgroundUrl
@@ -467,7 +473,7 @@ export function CertificateDesigner({
         </div>
 
         {/* Compact Name Typography Sidebar */}
-        <aside className="flex min-w-0 flex-col gap-4 rounded-xl border border-border-subtle bg-surface-card p-space-md shadow-sm">
+        <aside className="flex min-w-0 flex-col gap-4 rounded-xl border border-border-subtle bg-surface-card p-space-md shadow-card">
           <div className="flex items-center justify-between gap-2 border-b border-border-subtle pb-3">
             <h3 className="font-title-sm text-title-sm text-on-surface">Name typography</h3>
             <button
@@ -481,26 +487,20 @@ export function CertificateDesigner({
           </div>
 
           {/* Font family selector with 16 categorized fonts */}
-          <label className="flex flex-col gap-1 font-body-sm-medium text-body-sm-medium text-on-surface">
-            Font
-            <select
+          <div className="flex flex-col gap-1 font-body-sm-medium text-body-sm-medium text-on-surface">
+            <span>Font</span>
+            <SelectMenu
+              ariaLabel="Font"
+              size="sm"
               disabled={!nameBox}
               value={nameBox?.fontFamily ?? 'Outfit'}
-              onChange={(event) => onUpdateField('fontFamily', event.target.value)}
-              className={inputClass}
-              style={{ fontFamily: `"${nameBox?.fontFamily ?? 'Outfit'}", sans-serif` }}
-            >
-              {FONT_GROUPS.map((group) => (
-                <optgroup key={group.label} label={group.label}>
-                  {group.fonts.map((font) => (
-                    <option key={font} value={font} style={{ fontFamily: `"${font}", sans-serif` }}>
-                      {font}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </label>
+              onChange={(value) => onUpdateField('fontFamily', value)}
+              groups={FONT_GROUPS.map((group) => ({
+                label: group.label,
+                options: group.fonts.map((font) => ({ value: font, label: font, fontFamily: font })),
+              }))}
+            />
+          </div>
 
           {/* Compact Font size & Line height steppers */}
           <div className="grid grid-cols-2 gap-2.5">
@@ -585,21 +585,22 @@ export function CertificateDesigner({
           </div>
 
           {/* Name case */}
-          <label className="flex flex-col gap-1 font-body-sm-medium text-body-sm-medium text-on-surface">
-            Name case
-            <select
-              aria-label="Name case"
+          <div className="flex flex-col gap-1 font-body-sm-medium text-body-sm-medium text-on-surface">
+            <span>Name case</span>
+            <SelectMenu
+              ariaLabel="Name case"
+              size="sm"
               disabled={!nameBox}
               value={nameBox?.textTransform ?? 'sentence'}
-              onChange={(event) => onUpdateField('textTransform', event.target.value)}
-              className={inputClass}
-            >
-              <option value="sentence">Sentence case</option>
-              <option value="lowercase">lowercase</option>
-              <option value="uppercase">UPPERCASE</option>
-              <option value="capitalize">Capitalize Each Word</option>
-            </select>
-          </label>
+              onChange={(value) => onUpdateField('textTransform', value)}
+              options={[
+                { value: 'sentence', label: 'Sentence case' },
+                { value: 'lowercase', label: 'lowercase' },
+                { value: 'uppercase', label: 'UPPERCASE' },
+                { value: 'capitalize', label: 'Capitalize Each Word' },
+              ]}
+            />
+          </div>
 
           {/* Interactive Color Palette & Spectrum Picker */}
           <ColorPicker
@@ -713,22 +714,20 @@ function CanvasSizeControls({
   return (
     <div className="flex flex-col gap-space-sm rounded-xl border border-border-subtle bg-surface-light p-space-sm">
       <div className="grid grid-cols-1 gap-space-sm sm:grid-cols-12 sm:items-end">
-        <label className="flex min-w-0 flex-col gap-1 font-caption text-caption text-text-secondary sm:col-span-5">
-          Canvas preset
-          <select
+        <div className="flex min-w-0 flex-col gap-1 font-caption text-caption text-text-secondary sm:col-span-5">
+          <span>Canvas preset</span>
+          <SelectMenu
+            ariaLabel="Canvas preset"
+            size="sm"
             disabled={disabled}
-            value={CANVAS_PRESETS.findIndex((item) => item.width === width && item.height === height)}
-            onChange={(event) => preset(event.target.value)}
-            className={inputClass}
-          >
-            <option value={-1}>Custom size</option>
-            {CANVAS_PRESETS.map((item, index) => (
-              <option key={item.label} value={index}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </label>
+            value={String(CANVAS_PRESETS.findIndex((item) => item.width === width && item.height === height))}
+            onChange={preset}
+            options={[
+              { value: '-1', label: 'Custom size' },
+              ...CANVAS_PRESETS.map((item, index) => ({ value: String(index), label: item.label })),
+            ]}
+          />
+        </div>
         <label className="flex min-w-0 flex-col gap-1 font-caption text-caption text-text-secondary sm:col-span-2">
           Canvas width (px)
           <input
@@ -843,7 +842,7 @@ function NumberField({
               event.currentTarget.blur();
             }
           }}
-          className="h-full w-full min-w-0 bg-transparent text-center font-body-sm text-body-sm text-on-surface tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          className="h-full w-full min-w-0 rounded bg-transparent text-center font-body-sm text-body-sm text-on-surface tabular-nums focus-visible:outline-2 focus-visible:outline-primary [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
         <button
           type="button"
