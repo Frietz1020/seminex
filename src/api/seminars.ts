@@ -600,6 +600,21 @@ async function coverDraftOrganization(draftId: string): Promise<ApiResult<string
   return draft.data ? { ok: true, data: draft.data } : failure('not_found');
 }
 
+async function functionErrorCode(error: { message: string; context?: unknown }): Promise<ApiErrorCode> {
+  if (error.context instanceof Response) {
+    try {
+      const body: unknown = await error.context.clone().json();
+      if (isRow(body) && typeof body.code === 'string') {
+        if (body.code === 'network' || body.code === 'configuration_error') return body.code;
+        return apiError({ message: body.code });
+      }
+    } catch {
+      return 'network';
+    }
+  }
+  return 'network';
+}
+
 export async function uploadOrgSeminarCover(
   draftId: string,
   file: File,
@@ -608,26 +623,22 @@ export async function uploadOrgSeminarCover(
   if (!extension || file.size < 1 || file.size > MAX_SEMINAR_COVER_BYTES) return failure('validation_failed');
   const supabase = getSupabaseClient();
   if (!supabase) return failure('configuration_error');
-  const draft = await coverDraftOrganization(draftId);
-  if (!draft.ok) return draft;
 
-  const objectPath = `${draft.data}/${draftId}/${crypto.randomUUID()}.${extension}`;
-  const storage = supabase.storage.from(SEMINAR_COVER_BUCKET);
-  const uploaded = await settle(
-    storage.upload(objectPath, file, { contentType: file.type, upsert: false }),
-    () => undefined,
-  );
-  if (!uploaded.ok) return uploaded;
-
+  const form = new FormData();
+  form.set('draftId', draftId);
+  form.set('file', file, file.name);
   try {
-    const publicUrl = storage.getPublicUrl(objectPath).data.publicUrl;
-    if (!publicUrl) {
-      await storage.remove([objectPath]);
+    const { data, error } = await supabase.functions.invoke('upload-seminar-cover', { body: form });
+    if (error) return failure(await functionErrorCode(error));
+    if (
+      !isRow(data)
+      || typeof data.publicUrl !== 'string' || !data.publicUrl
+      || typeof data.objectPath !== 'string' || !data.objectPath
+    ) {
       return failure('network');
     }
-    return { ok: true, data: { publicUrl, objectPath } };
+    return { ok: true, data: { publicUrl: data.publicUrl, objectPath: data.objectPath } };
   } catch {
-    try { await storage.remove([objectPath]); } catch { /* Preserve upload failure result. */ }
     return failure('network');
   }
 }

@@ -3,6 +3,9 @@ project_id = "seminex-local"
 [functions.upload-webinar-proof]
 verify_jwt = true
 
+[functions.upload-seminar-cover]
+verify_jwt = true
+
 [functions.issue-certificate]
 verify_jwt = true
 static_files = ["./functions/issue-certificate/resvg.wasm", "./functions/issue-certificate/webp_dec.wasm", "./functions/issue-certificate/fonts/Outfit-Variable.ttf"]

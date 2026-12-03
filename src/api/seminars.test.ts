@@ -77,6 +77,7 @@ function makeClient(tables: Record<string, ReturnType<typeof query>>, rpcResult:
   return {
     from: vi.fn((table: string) => tables[table]?.builder),
     rpc: vi.fn(async () => rpcResult),
+    functions: { invoke: vi.fn() },
     storage: { from: vi.fn() },
     auth: { getUser: vi.fn(async (): Promise<{ data: { user: { id: string } | null }; error: { message: string } | null }> => ({ data: { user: { id: 'user-1' } }, error: null })) },
   };
@@ -160,59 +161,75 @@ describe('Supabase seminar API', () => {
     expect(drafts.calls.delete).toHaveLength(0);
   });
 
-  it('uploads a cover under the organization and draft returned by RLS', async () => {
-    const drafts = query({ data: { organization_id: 'org-1' }, error: null });
-    const upload = vi.fn(async () => ({ data: { path: 'ignored' }, error: null }));
-    const getPublicUrl = vi.fn((path: string) => ({ data: { publicUrl: `https://project.test/storage/v1/object/public/seminar-covers/${path}` } }));
-    const client = makeClient({ seminar_drafts: drafts });
-    client.storage.from = vi.fn(() => ({ upload, getPublicUrl, remove: vi.fn() })) as typeof client.storage.from;
+  it('uploads a cover through the upload-seminar-cover Edge Function and returns publicUrl and objectPath', async () => {
+    const objectPath = 'org-1/draft-1/00000000-0000-4000-8000-000000000851.png';
+    const publicUrl = `https://project.test/storage/v1/object/public/seminar-covers/${objectPath}`;
+    const client = makeClient({});
+    client.functions.invoke.mockResolvedValue({ data: { publicUrl, objectPath }, error: null });
     mocked.getSupabaseClient.mockReturnValue(client);
 
-    const result = await uploadOrgSeminarCover('draft-1', new File(['cover'], 'cover.png', { type: 'image/png' }));
+    const file = new File(['cover'], 'cover.png', { type: 'image/png' });
+    const result = await uploadOrgSeminarCover('draft-1', file);
 
-    expect(drafts.calls.eq).toContainEqual(['id', 'draft-1']);
-    expect(drafts.calls.is).toContainEqual(['published_seminar_id', null]);
-    expect(upload).toHaveBeenCalledOnce();
-    const [objectPath, file, options] = upload.mock.calls[0] as unknown as [string, File, { contentType: string; upsert: boolean }];
-    expect(objectPath).toMatch(/^org-1\/draft-1\/[0-9a-f-]+\.png$/i);
-    expect(file).toBeInstanceOf(File);
-    expect(options).toEqual({ contentType: 'image/png', upsert: false });
-    expect(result).toEqual({ ok: true, data: { publicUrl: `https://project.test/storage/v1/object/public/seminar-covers/${objectPath}`, objectPath } });
+    expect(client.storage.from).not.toHaveBeenCalled();
+    expect(client.functions.invoke).toHaveBeenCalledOnce();
+    const [functionName, options] = client.functions.invoke.mock.calls[0] as [string, { body: FormData }];
+    expect(functionName).toBe('upload-seminar-cover');
+    expect(options.body).toBeInstanceOf(FormData);
+    expect(options.body.get('draftId')).toBe('draft-1');
+    expect(options.body.get('file')).toBeInstanceOf(File);
+    expect(result).toEqual({ ok: true, data: { publicUrl, objectPath } });
   });
 
   it.each([
     ['image/gif', 1],
     ['image/png', 0],
     ['image/jpeg', 5 * 1024 * 1024 + 1],
-  ])('rejects invalid cover files before Storage calls', async (type, size) => {
-    const drafts = query({ data: { organization_id: 'org-1' }, error: null });
-    const client = makeClient({ seminar_drafts: drafts });
-    client.storage.from = vi.fn();
+  ])('rejects invalid cover files before invoking the Edge Function', async (type, size) => {
+    const client = makeClient({});
     mocked.getSupabaseClient.mockReturnValue(client);
     const file = new File([new Uint8Array(size)], 'cover.bin', { type });
 
     await expect(uploadOrgSeminarCover('draft-1', file)).resolves.toMatchObject({ ok: false, error: { code: 'validation_failed' } });
+    expect(client.functions.invoke).not.toHaveBeenCalled();
     expect(client.storage.from).not.toHaveBeenCalled();
   });
 
-  it('does not upload when the draft is missing or already published', async () => {
-    const drafts = query({ data: null, error: null });
-    const client = makeClient({ seminar_drafts: drafts });
+  it.each([
+    ['not_found', 404],
+    ['forbidden', 403],
+    ['validation_failed', 400],
+    ['session_expired', 401],
+    ['network', 502],
+  ] as const)('maps Edge Function %s errors from upload-seminar-cover', async (code, status) => {
+    const client = makeClient({});
+    client.functions.invoke.mockResolvedValue({
+      data: null,
+      error: {
+        message: 'Edge Function returned a non-2xx status code',
+        context: new Response(JSON.stringify({ code }), { status, headers: { 'Content-Type': 'application/json' } }),
+      },
+    });
     mocked.getSupabaseClient.mockReturnValue(client);
 
-    await expect(uploadOrgSeminarCover('draft-1', new File(['cover'], 'cover.png', { type: 'image/png' }))).resolves.toEqual({ ok: false, error: { code: 'not_found' } });
-    expect(client.storage.from).not.toHaveBeenCalled();
+    await expect(uploadOrgSeminarCover('draft-1', new File(['cover'], 'cover.png', { type: 'image/png' }))).resolves.toEqual({
+      ok: false,
+      error: { code },
+    });
   });
 
-  it('returns storage upload authorization errors without exposing a public URL', async () => {
-    const drafts = query({ data: { organization_id: 'org-1' }, error: null });
-    const upload = vi.fn(async () => ({ data: null, error: { code: '42501', message: 'permission denied' } }));
-    const client = makeClient({ seminar_drafts: drafts });
-    client.storage.from = vi.fn(() => ({ upload, getPublicUrl: vi.fn(), remove: vi.fn() })) as typeof client.storage.from;
+  it('maps Edge Function transport failures to network without exposing a public URL', async () => {
+    const client = makeClient({});
+    client.functions.invoke.mockResolvedValue({
+      data: null,
+      error: { message: 'Failed to send a request to the Edge Function' },
+    });
     mocked.getSupabaseClient.mockReturnValue(client);
 
-    await expect(uploadOrgSeminarCover('draft-1', new File(['cover'], 'cover.png', { type: 'image/png' }))).resolves.toEqual({ ok: false, error: { code: 'forbidden' } });
-    expect(upload).toHaveBeenCalledOnce();
+    await expect(uploadOrgSeminarCover('draft-1', new File(['cover'], 'cover.png', { type: 'image/png' }))).resolves.toEqual({
+      ok: false,
+      error: { code: 'network' },
+    });
   });
 
   it('removes a valid cover object only under the visible unpublished draft', async () => {
