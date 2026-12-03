@@ -26,11 +26,14 @@ import {
   readOrgRoster,
 } from './orgOfflineCache';
 import {
+  cacheHistoryItems,
   cacheItem,
   cacheProfile,
   cacheRegisteredItems,
   cacheTicket,
   forgetSeminar,
+  mergeRegisteredItems,
+  readHistoryItems,
   readItem,
   readProfile,
   readRegisteredItems,
@@ -103,15 +106,22 @@ async function getPrefetchNow(): Promise<number | null> {
 
 /** Downloads tickets for registered seminars that have not finished, so they work offline. */
 async function prefetchTickets(student: string, items: SeminarListItem[]): Promise<void> {
-  const uncached = items.filter((item) => item.registration && !readTicket(student, item.seminar.id));
-  if (uncached.length === 0) return;
-  const now = await getPrefetchNow();
-  if (now === null) return;
-  for (const item of uncached) {
-    if (new Date(item.seminar.endsAt).getTime() <= now) continue;
-    void seminarApi.getTicket(item.seminar.id).then((result) => {
-      if (result.ok) cacheTicket(student, result.data);
-    });
+  try {
+    if (currentStudent() !== student) return;
+    const uncached = items.filter((item) => item.registration && !readTicket(student, item.seminar.id));
+    if (uncached.length === 0) return;
+    const now = await getPrefetchNow();
+    if (now === null || currentStudent() !== student) return;
+    for (const item of uncached) {
+      if (new Date(item.seminar.endsAt).getTime() <= now) continue;
+      void seminarApi.getTicket(item.seminar.id)
+        .then((result) => {
+          if (result.ok && currentStudent() === student) cacheTicket(student, result.data);
+        })
+        .catch(() => {});
+    }
+  } catch {
+    // Best effort only.
   }
 }
 
@@ -175,6 +185,16 @@ async function listHistory(request?: CursorPageRequest): Promise<ApiResult<Curso
   const result = await seminarApi.listHistory(request);
   const student = currentStudent();
   if (!student) return result;
+  if (result.ok) {
+    if (!request?.cursor && !request?.search?.trim()) {
+      cacheHistoryItems(student, result.data.items);
+    }
+    return result;
+  }
+  if (!request?.cursor && result.error.code === 'network') {
+    const items = readHistoryItems(student);
+    if (items.length > 0) return cached(cachedPage(items));
+  }
   return result;
 }
 
@@ -184,7 +204,7 @@ async function listAvailableSeminars(request?: CursorPageRequest): Promise<ApiRe
   if (!student) return result;
   if (result.ok) {
     const registered = result.data.items.filter((item) => item.registration !== null);
-    cacheRegisteredItems(student, registered);
+    mergeRegisteredItems(student, registered);
     void prefetchTickets(student, registered);
     return result;
   }
@@ -200,7 +220,12 @@ async function listMySeminars(request?: CursorPageRequest): Promise<ApiResult<Cu
   const student = currentStudent();
   if (!student) return result;
   if (result.ok) {
-    cacheRegisteredItems(student, result.data.items);
+    const isCompleteUnfilteredListing = !request?.cursor && !request?.search?.trim() && result.data.nextCursor === null;
+    if (isCompleteUnfilteredListing) {
+      cacheRegisteredItems(student, result.data.items);
+    } else {
+      mergeRegisteredItems(student, result.data.items);
+    }
     void prefetchTickets(student, result.data.items);
     return result;
   }

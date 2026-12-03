@@ -24,6 +24,8 @@ interface StudentCache {
   profile?: Profile;
   items: Record<string, SeminarListItem>;
   tickets: Record<string, Ticket>;
+  /** Finished registrations for offline History views. Cleared with everything else on sign out. */
+  history?: SeminarListItem[];
   /** Evaluation drafts by seminar id. Cleared with everything else on sign out. */
   drafts?: Record<string, EvaluationDraft>;
 }
@@ -80,6 +82,38 @@ export function cacheRegisteredItems(studentId: string, items: SeminarListItem[]
     if (!cache.items[id]) delete cache.tickets[id];
   }
   write(studentId, cache);
+}
+
+/** Merges registered seminars into the offline cache without removing other cached items or tickets. */
+export function mergeRegisteredItems(studentId: string, items: SeminarListItem[]): void {
+  const cache = read(studentId);
+  let changed = false;
+  for (const item of items) {
+    if (!item.registration) continue;
+    cache.items[item.seminar.id] = withoutWebinarJoinUrl(item);
+    if (item.registration.status === 'released' || item.registration.status === 'cancelled') {
+      delete cache.tickets[item.seminar.id];
+    }
+    changed = true;
+  }
+  if (changed) write(studentId, cache);
+}
+
+export function cacheHistoryItems(studentId: string, items: SeminarListItem[]): void {
+  const cache = read(studentId);
+  cache.history = items.map(withoutWebinarJoinUrl);
+  write(studentId, cache);
+}
+
+export function readHistoryItems(studentId: string): SeminarListItem[] {
+  const cache = read(studentId);
+  const cachedItems = cache.history ?? [];
+  const items = cachedItems.map(withoutWebinarJoinUrl);
+  if (items.some((item, index) => item !== cachedItems[index])) {
+    cache.history = items;
+    write(studentId, cache);
+  }
+  return items;
 }
 
 export function cacheItem(studentId: string, item: SeminarListItem): void {
