@@ -200,4 +200,24 @@ describe('Supabase attendance adapter', () => {
     expect(form.get('seminarId')).toBe('seminar-1');
     expect(result).toMatchObject({ ok: true, data: { imageUrl: 'https://storage.example.test/proof?token=short' } });
   });
+
+  it('forwards a caller-provided idempotencyKey when uploading webinar proof', async () => {
+    const client = {
+      functions: { invoke: vi.fn().mockResolvedValue({ data: { proof: {
+        id: 'proof-1', seminar_id: 'seminar-1', student_id: 'student-1', kind: 'time_in',
+        object_path: 'student-1/seminar-1/proof.png', submitted_at: '2026-11-06T08:00:00Z', status: 'pending',
+      } }, error: null }) },
+      storage: { from: vi.fn(() => ({ createSignedUrl: vi.fn().mockResolvedValue({
+        data: { signedUrl: 'https://storage.example.test/proof?token=short' }, error: null,
+      }) })) },
+    };
+    mocks.getSupabaseClient.mockReturnValue(client);
+    const file = new File([new Uint8Array([1, 2, 3])], 'proof.png', { type: 'image/png' });
+    const callerKey = '11111111-1111-4111-8111-111111111111';
+
+    await uploadWebinarProof('seminar-1', 'time_in', file, callerKey);
+
+    const form = client.functions.invoke.mock.calls[0]?.[1].body as FormData;
+    expect(form.get('idempotencyKey')).toBe(callerKey);
+  });
 });

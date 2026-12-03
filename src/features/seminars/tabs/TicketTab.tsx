@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api, type AttendanceProof, type Registration, type Seminar } from '../../../api/client';
 import { WEBINAR_TIME_IN_START_OFFSET_MINUTES, WEBINAR_TIME_OUT_END_OFFSET_MINUTES, WEBINAR_TIME_OUT_START_OFFSET_MINUTES } from '../../../config';
 import { actionPrimary, actionTonal } from '../../../components/ui/actionStyles';
@@ -94,6 +94,7 @@ export function TicketTab({ seminar, registration, now }: TicketTabProps) {
   const ticket = useResource(() => api.getTicket(seminar.id), `ticket-${seminar.id}`);
   const [qrOpen, setQrOpen] = useState(false);
   const [proofMessage, setProofMessage] = useState<string | null>(null);
+  const proofIdempotencyRef = useRef<Partial<Record<'time_in' | 'time_out', { signature: string; key: string }>>>({});
   const online = useOnlineStatus();
   const proofResource = useResource(() => api.listMyWebinarProofs(seminar.id), `my-webinar-proofs-${seminar.id}`);
 
@@ -130,9 +131,16 @@ export function TicketTab({ seminar, registration, now }: TicketTabProps) {
       setProofMessage('Choose a PNG or JPG image no larger than 5 MB.');
       return;
     }
-    const result = await api.uploadWebinarProof(seminar.id, kind, file);
-    if (result.ok) { proofResource.reload(); setProofMessage(null); }
-    else setProofMessage(result.error.code === 'network' ? 'Connect to the internet before uploading attendance proof.' : errorText(result.error.code));
+    const signature = `${seminar.id}:${kind}:${file.name}:${file.size}:${file.lastModified}`;
+    const existing = proofIdempotencyRef.current[kind];
+    const idempotencyKey = existing?.signature === signature ? existing.key : crypto.randomUUID();
+    proofIdempotencyRef.current[kind] = { signature, key: idempotencyKey };
+    const result = await api.uploadWebinarProof(seminar.id, kind, file, idempotencyKey);
+    if (result.ok) {
+      delete proofIdempotencyRef.current[kind];
+      proofResource.reload();
+      setProofMessage(null);
+    } else setProofMessage(result.error.code === 'network' ? 'Connect to the internet before uploading attendance proof.' : errorText(result.error.code));
   }
 
   return (

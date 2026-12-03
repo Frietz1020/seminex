@@ -39,6 +39,61 @@ export function isCertificateWebpWithinLimits(bytes: Uint8Array): boolean {
   return isCertificateCanvasWithinLimits(width, height);
 }
 
+export function isCertificatePngWithinLimits(bytes: Uint8Array): boolean {
+  if (bytes.length < 24 || detectCertificateRasterMimeType(bytes) !== 'image/png') return false;
+  // IHDR chunk must be first after the 8-byte PNG signature (bytes 12..15).
+  if (bytes[12] !== 0x49 || bytes[13] !== 0x48 || bytes[14] !== 0x44 || bytes[15] !== 0x52) return false;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const width = view.getUint32(16, false);
+  const height = view.getUint32(20, false);
+  return isCertificateCanvasWithinLimits(width, height);
+}
+
+export function isCertificateJpegWithinLimits(bytes: Uint8Array): boolean {
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return false;
+  let offset = 2;
+  while (offset < bytes.length) {
+    if (bytes[offset] !== 0xff) return false;
+    while (offset < bytes.length && bytes[offset] === 0xff) offset++;
+    if (offset >= bytes.length) return false;
+    const marker = bytes[offset++]!;
+    if (marker === 0xd9 || marker === 0xda) return false; // EOI or SOS before SOF
+    if (marker === 0x00 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) continue;
+    if (offset + 2 > bytes.length) return false;
+    const segmentLength = (bytes[offset]! << 8) | bytes[offset + 1]!;
+    if (segmentLength < 2 || offset + segmentLength > bytes.length) return false;
+    if (isJpegSofMarker(marker)) {
+      if (segmentLength < 7) return false;
+      const height = (bytes[offset + 3]! << 8) | bytes[offset + 4]!;
+      const width = (bytes[offset + 5]! << 8) | bytes[offset + 6]!;
+      return isCertificateCanvasWithinLimits(width, height);
+    }
+    offset += segmentLength;
+  }
+  return false;
+}
+
+export function isCertificateRasterWithinLimits(
+  mimeType: CertificateRasterMimeType,
+  bytes: Uint8Array,
+): boolean {
+  if (mimeType === 'image/png') return isCertificatePngWithinLimits(bytes);
+  if (mimeType === 'image/jpeg') return isCertificateJpegWithinLimits(bytes);
+  return isCertificateWebpWithinLimits(bytes);
+}
+
+export function isCertificateRenderedSizeWithinLimits(width: number, height: number): boolean {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return false;
+  return isCertificateCanvasWithinLimits(Math.ceil(width), Math.ceil(height));
+}
+
+function isJpegSofMarker(marker: number): boolean {
+  return (marker >= 0xc0 && marker <= 0xc3)
+    || (marker >= 0xc5 && marker <= 0xc7)
+    || (marker >= 0xc9 && marker <= 0xcb)
+    || (marker >= 0xcd && marker <= 0xcf);
+}
+
 function detectCertificateRasterMimeType(bytes: Uint8Array): CertificateRasterMimeType | null {
   if (bytes.length >= 8
     && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47

@@ -1,14 +1,9 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { buildCorsHeaders } from '../_shared/cors.ts';
 import { renderCertificatePdf } from '../issue-certificate/render_certificate.ts';
 import { isValidCertificateObjectPath, normalizeRegistrationId } from './pathValidation.ts';
 
 export { isValidCertificateObjectPath, normalizeRegistrationId };
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
 
 type JsonObject = Record<string, unknown>;
 type DbResult<T = unknown> = { data: T | null; error: { message?: string } | null };
@@ -32,7 +27,7 @@ type RegenerationDependencies = {
   createRequestId: () => string;
 };
 
-function jsonResponse(body: JsonObject, status: number): Response {
+function jsonResponse(body: JsonObject, status: number, corsHeaders: Record<string, string>): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -114,42 +109,45 @@ async function removeCandidate(serviceClient: ServiceClient, objectPath: string)
 
 export function createRegenerationHandler(dependencies: RegenerationDependencies = defaultDependencies()) {
   return async (request: Request): Promise<Response> => {
+    const corsHeaders = buildCorsHeaders(request);
+    const respond = (body: JsonObject, status: number) => jsonResponse(body, status, corsHeaders);
+
     if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
-    if (request.method !== 'POST') return jsonResponse({ code: 'validation_failed' }, 405);
+    if (request.method !== 'POST') return respond({ code: 'validation_failed' }, 405);
 
     const authorization = request.headers.get('Authorization');
-    if (!authorization?.startsWith('Bearer ')) return jsonResponse({ code: 'session_expired' }, 401);
+    if (!authorization?.startsWith('Bearer ')) return respond({ code: 'session_expired' }, 401);
 
     let body: unknown;
     try {
       body = await request.json();
     } catch {
-      return jsonResponse({ code: 'validation_failed' }, 400);
+      return respond({ code: 'validation_failed' }, 400);
     }
     if (!isObject(body) || !validUuid(body.registrationId)
       || Object.keys(body).some((key) => key !== 'registrationId')) {
-      return jsonResponse({ code: 'validation_failed' }, 400);
+      return respond({ code: 'validation_failed' }, 400);
     }
     const registrationId = normalizeRegistrationId(body.registrationId);
 
     const config = dependencies.getConfig();
     if (!config.projectUrl || !config.publishableKey || !config.serviceRoleKey) {
-      return jsonResponse({ code: 'configuration_error' }, 500);
+      return respond({ code: 'configuration_error' }, 500);
     }
 
     let sessionClient: SessionClient;
     try {
       sessionClient = dependencies.createSessionClient(config.projectUrl, config.publishableKey, authorization);
     } catch {
-      return jsonResponse({ code: 'network' }, 502);
+      return respond({ code: 'network' }, 502);
     }
     let user: { id: string } | null;
     try {
       const result = await sessionClient.auth.getUser();
       user = result.data.user;
-      if (result.error || !user?.id) return jsonResponse({ code: 'session_expired' }, 401);
+      if (result.error || !user?.id) return respond({ code: 'session_expired' }, 401);
     } catch {
-      return jsonResponse({ code: 'network' }, 502);
+      return respond({ code: 'network' }, 502);
     }
 
     let generationInput: unknown;
@@ -161,15 +159,15 @@ export function createRegenerationHandler(dependencies: RegenerationDependencies
       generationInput = result.data;
       inputError = result.error;
     } catch {
-      return jsonResponse({ code: 'network' }, 502);
+      return respond({ code: 'network' }, 502);
     }
     if (inputError) {
       const code = databaseCode(inputError.message ?? '');
-      return jsonResponse({ code }, statusFor(code));
+      return respond({ code }, statusFor(code));
     }
     if (!isRegenerationInput(generationInput, registrationId)
       || !isValidCertificateObjectPath(generationInput.objectPath, generationInput.seminarId, registrationId)) {
-      return jsonResponse({ code: 'not_available' }, 409);
+      return respond({ code: 'not_available' }, 409);
     }
 
     let pdf: Uint8Array;
@@ -182,17 +180,17 @@ export function createRegenerationHandler(dependencies: RegenerationDependencies
       });
     } catch (error) {
       const code = error instanceof Error && error.message.includes('validation_failed') ? 'validation_failed' : 'network';
-      return jsonResponse({ code }, statusFor(code));
+      return respond({ code }, statusFor(code));
     }
 
     const requestId = dependencies.createRequestId().toLowerCase();
-    if (!validUuid(requestId)) return jsonResponse({ code: 'network' }, 502);
+    if (!validUuid(requestId)) return respond({ code: 'network' }, 502);
     const newObjectPath = `${generationInput.seminarId.toLowerCase()}/${registrationId}/${requestId}.pdf`;
     let serviceClient: ServiceClient;
     try {
       serviceClient = dependencies.createServiceClient(config.projectUrl, config.serviceRoleKey);
     } catch {
-      return jsonResponse({ code: 'network' }, 502);
+      return respond({ code: 'network' }, 502);
     }
     try {
       const { error: uploadError } = await serviceClient.storage.from('certificates').upload(newObjectPath, pdf, {
@@ -200,9 +198,9 @@ export function createRegenerationHandler(dependencies: RegenerationDependencies
         cacheControl: '3600',
         upsert: false,
       });
-      if (uploadError) return jsonResponse({ code: 'network' }, 502);
+      if (uploadError) return respond({ code: 'network' }, 502);
     } catch {
-      return jsonResponse({ code: 'network' }, 502);
+      return respond({ code: 'network' }, 502);
     }
 
     let finalized: unknown;
@@ -236,15 +234,15 @@ export function createRegenerationHandler(dependencies: RegenerationDependencies
       } catch {
         // The transaction may have committed despite a lost response; keep the candidate on ambiguity.
       }
-      if (committed) return jsonResponse({ status: 'issued', serial: generationInput.serial }, 200);
+      if (committed) return respond({ status: 'issued', serial: generationInput.serial }, 200);
 
       const code = finalizeError ? databaseCode(finalizeError.message ?? '') : 'network';
-      if (code === 'network') return jsonResponse({ code }, statusFor(code));
+      if (code === 'network') return respond({ code }, statusFor(code));
       await removeCandidate(serviceClient, newObjectPath);
-      return jsonResponse({ code }, statusFor(code));
+      return respond({ code }, statusFor(code));
     }
 
-    return jsonResponse({ status: 'issued', serial: generationInput.serial }, 200);
+    return respond({ status: 'issued', serial: generationInput.serial }, 200);
   };
 }
 

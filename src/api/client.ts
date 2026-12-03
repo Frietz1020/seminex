@@ -462,8 +462,8 @@ async function recordOrgChallengeScan(input: import('./orgTypes').RecordOrgChall
   return attendanceApi.recordOrgChallengeScan(input);
 }
 
-function uploadWebinarProof(seminarId: string, kind: import('./types').ProofKind, file: File) {
-  return attendanceApi.uploadWebinarProof(seminarId, kind, file);
+function uploadWebinarProof(seminarId: string, kind: import('./types').ProofKind, file: File, idempotencyKey?: string) {
+  return attendanceApi.uploadWebinarProof(seminarId, kind, file, idempotencyKey);
 }
 
 function listMyWebinarProofs(seminarId: string) {

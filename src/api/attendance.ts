@@ -268,13 +268,18 @@ export async function recordOrgChallengeScan(input: RecordOrgChallengeScanInput)
   }
 }
 
-export async function uploadWebinarProof(seminarId: string, kind: ProofKind, file: File): Promise<ApiResult<AttendanceProof>> {
+export async function uploadWebinarProof(
+  seminarId: string,
+  kind: ProofKind,
+  file: File,
+  idempotencyKey?: string,
+): Promise<ApiResult<AttendanceProof>> {
   const supabase = getSupabaseClient();
   if (!supabase) return failure('configuration_error');
   const form = new FormData();
   form.set('seminarId', seminarId);
   form.set('kind', kind);
-  form.set('idempotencyKey', crypto.randomUUID());
+  form.set('idempotencyKey', idempotencyKey || crypto.randomUUID());
   form.set('file', file, file.name);
   try {
     const { data, error } = await supabase.functions.invoke('upload-webinar-proof', { body: form });
