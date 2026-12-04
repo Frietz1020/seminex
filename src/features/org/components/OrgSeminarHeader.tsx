@@ -41,7 +41,7 @@ export function OrgSeminarHeader({
         </p>
       )}
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 font-caption text-caption text-text-secondary">
-        <Link to="/org/my-seminars" className="hover:text-primary">
+        <Link to="/org/my-seminars" className="inline-flex min-h-11 items-center hover:text-primary">
           My Seminars
         </Link>
         <Icon name="chevron_right" size={16} />

@@ -60,7 +60,7 @@ export function SeminarHeader({ seminar, registration, primaryStatus }: SeminarH
   return (
     <div className="flex flex-col gap-space-lg">
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 font-caption text-caption text-text-secondary">
-        <Link to="/my-seminars" className="hover:text-primary">
+        <Link to="/my-seminars" className="inline-flex min-h-11 items-center hover:text-primary">
           My seminars
         </Link>
         <Icon name="chevron_right" size={16} />

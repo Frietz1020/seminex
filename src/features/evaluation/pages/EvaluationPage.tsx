@@ -121,7 +121,7 @@ export default function EvaluationPage() {
         <nav aria-label="Breadcrumb">
           <ol className="flex items-center gap-space-xs font-caption text-caption text-text-secondary">
             <li>
-              <Link to="/my-seminars" className="rounded underline-offset-2 hover:text-primary hover:underline">
+              <Link to="/my-seminars" className="inline-flex min-h-11 items-center rounded underline-offset-2 hover:text-primary hover:underline">
                 My seminars
               </Link>
             </li>

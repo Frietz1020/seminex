@@ -35,7 +35,7 @@ export interface SelectMenuProps {
 }
 
 const SIZE_CLASSES: Record<'sm' | 'md' | 'lg', string> = {
-  sm: 'h-10 rounded-xl px-3 font-body-sm text-body-sm',
+  sm: 'min-h-11 rounded-xl px-3 font-body-sm text-body-sm',
   md: 'h-11 rounded-xl px-3.5 font-body-sm-medium text-body-sm-medium',
   lg: 'h-12 rounded-xl px-3.5 text-base',
 };
@@ -170,7 +170,7 @@ export function SelectMenu({
         onClick={() => selectValue(opt.value)}
         style={opt.fontFamily ? { fontFamily: `"${opt.fontFamily}", sans-serif` } : undefined}
         className={cx(
-          'flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left font-body-sm text-body-sm transition-colors duration-150',
+          'flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left font-body-sm text-body-sm transition-colors duration-150',
           selected
             ? 'bg-maroon-container/75 font-medium text-primary'
             : highlighted
@@ -244,7 +244,7 @@ export function SelectMenu({
           role="listbox"
           aria-label={ariaLabel}
           className={cx(
-            'ui-popover absolute z-40 max-h-72 min-w-full overflow-y-auto rounded-2xl border border-border-subtle bg-surface-card p-1.5 shadow-overlay',
+            'ui-popover absolute z-40 max-h-72 min-w-full overflow-y-auto overscroll-contain rounded-2xl border border-border-subtle bg-surface-card p-1.5 shadow-overlay',
             openUp ? 'bottom-full mb-1.5 origin-bottom' : 'top-full mt-1.5 origin-top',
             align === 'right' ? 'right-0' : 'left-0',
             menuClassName,

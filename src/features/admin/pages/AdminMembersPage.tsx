@@ -235,7 +235,7 @@ export default function AdminMembersPage() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search by student number, name, or role…"
-            className="h-11 w-full rounded-xl border border-border-subtle bg-surface-container-lowest pl-11 pr-4 font-body-sm text-body-sm text-on-surface outline-none placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary/20"
+            className="h-11 w-full rounded-xl border border-border-subtle bg-surface-container-lowest pl-11 pr-4 font-body-sm text-base text-on-surface outline-none placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary/20 md:text-body-sm"
           />
         </label>
 
@@ -257,7 +257,7 @@ export default function AdminMembersPage() {
                 type="button"
                 aria-pressed={category === value}
                 onClick={() => setCategory(value)}
-                className={`flex min-h-9 items-center gap-2 rounded-lg px-space-sm font-body-sm-medium text-body-sm-medium ${
+                className={`flex min-h-11 items-center gap-2 rounded-lg px-space-sm font-body-sm-medium text-body-sm-medium ${
                   category === value
                     ? 'bg-surface-card text-primary'
                     : 'text-text-secondary hover:text-on-surface'
@@ -302,7 +302,7 @@ export default function AdminMembersPage() {
                       setStatus(value);
                       setFiltersOpen(false);
                     }}
-                    className={`flex min-h-10 w-full items-center justify-between rounded-lg px-2 font-body-sm text-body-sm ${
+                    className={`flex min-h-11 w-full items-center justify-between rounded-lg px-2 font-body-sm text-body-sm ${
                       status === value
                         ? 'bg-surface-container-low text-primary'
                         : 'text-on-surface hover:bg-surface-container-low'
@@ -442,7 +442,7 @@ export default function AdminMembersPage() {
                               type="button"
                               disabled={!online || member.status !== 'active'}
                               onClick={() => openEdit(member)}
-                              className="min-h-10 rounded-lg bg-surface-container px-3 font-body-sm-medium text-body-sm-medium text-primary hover:bg-primary-fixed disabled:cursor-not-allowed disabled:opacity-50"
+                              className="min-h-11 rounded-lg bg-surface-container px-3 font-body-sm-medium text-body-sm-medium text-primary hover:bg-primary-fixed disabled:cursor-not-allowed disabled:opacity-50"
                             >
                               Change position
                             </button>
@@ -455,7 +455,7 @@ export default function AdminMembersPage() {
                                   setFailure('');
                                   setRemoving(member);
                                 }}
-                                className="flex h-10 w-10 items-center justify-center rounded-lg text-text-secondary hover:bg-danger-surface hover:text-danger-ink"
+                                className="flex h-11 w-11 items-center justify-center rounded-lg text-text-secondary hover:bg-danger-surface hover:text-danger-ink"
                               >
                                 <Icon name="group_off" size={18} />
                               </button>

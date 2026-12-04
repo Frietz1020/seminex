@@ -83,12 +83,12 @@ export function OtpField({ id, studentId, password, verified, onVerifiedChange, 
         <div className="space-y-3">
           <div className="relative">
             {!verified && (
-              <div className="absolute right-0 top-0 flex items-center">
+              <div className="absolute -top-3 right-0 flex items-center">
                 <button
                   type="button"
                   onClick={() => void sendOtp()}
                   disabled={!canSend}
-                  className="inline-flex min-h-6 items-center font-body-sm-medium text-body-sm-medium tabular-nums text-primary transition-colors hover:text-maroon-dark disabled:cursor-not-allowed disabled:text-text-subtle"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-end font-body-sm-medium text-body-sm-medium tabular-nums text-primary transition-colors hover:text-maroon-dark disabled:cursor-not-allowed disabled:text-text-subtle"
                 >
                   {busy === 'send' ? 'Sending…' : remaining > 0 ? `Resend in ${remaining}s` : 'Resend OTP'}
                 </button>

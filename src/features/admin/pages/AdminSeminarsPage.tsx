@@ -380,7 +380,7 @@ export default function AdminSeminarsPage() {
                 setPage(1);
               }}
               placeholder="Search seminars by title, code, or speaker…"
-              className="w-full rounded-xl bg-surface-container-low py-2.5 pl-10 pr-4 font-body-sm text-body-sm text-on-surface outline-none focus:ring-2 focus:ring-primary/20"
+              className="min-h-11 w-full rounded-xl bg-surface-container-low py-2.5 pl-10 pr-4 font-body-sm text-base text-on-surface outline-none focus:ring-2 focus:ring-primary/20 md:text-body-sm"
             />
           </label>
           <button
@@ -617,7 +617,7 @@ export default function AdminSeminarsPage() {
                 type="button"
                 disabled={page === 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="rounded px-space-sm py-1 font-body-sm-medium text-body-sm-medium text-on-surface hover:bg-surface-container disabled:opacity-40"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-space-sm font-body-sm-medium text-body-sm-medium text-on-surface hover:bg-surface-container disabled:opacity-40"
               >
                 ← Previous
               </button>
@@ -629,7 +629,7 @@ export default function AdminSeminarsPage() {
                     key={n}
                     aria-current={page === n ? 'page' : undefined}
                     onClick={() => setPage(n)}
-                    className={`rounded px-space-sm py-1 font-body-sm-medium text-body-sm-medium ${
+                    className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-space-sm font-body-sm-medium text-body-sm-medium ${
                       page === n
                         ? 'bg-surface-container text-on-surface'
                         : 'text-text-secondary hover:bg-surface-container'
@@ -642,7 +642,7 @@ export default function AdminSeminarsPage() {
                 type="button"
                 disabled={page === pageCount}
                 onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
-                className="rounded px-space-sm py-1 font-body-sm-medium text-body-sm-medium text-on-surface hover:bg-surface-container disabled:opacity-40"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-space-sm font-body-sm-medium text-body-sm-medium text-on-surface hover:bg-surface-container disabled:opacity-40"
               >
                 Next
               </button>

@@ -349,8 +349,10 @@
     transition: border-color 150ms ease-out, background-color 150ms ease-out, box-shadow 150ms ease-out;
   }
 
-  select:not(.appearance-none):hover:not(:disabled) {
-    border-color: var(--color-outline);
+  @media (hover: hover) and (pointer: fine) {
+    select:not(.appearance-none):hover:not(:disabled) {
+      border-color: var(--color-outline);
+    }
   }
 
   /* Modern date & datetime-local picker affordance and brand-matched segment focus. */
@@ -368,10 +370,12 @@
     transition: background-color 150ms ease-out, opacity 150ms ease-out;
   }
 
-  input[type='date']::-webkit-calendar-picker-indicator:hover,
-  input[type='datetime-local']::-webkit-calendar-picker-indicator:hover {
-    background-color: var(--color-surface-container);
-    opacity: 1;
+  @media (hover: hover) and (pointer: fine) {
+    input[type='date']::-webkit-calendar-picker-indicator:hover,
+    input[type='datetime-local']::-webkit-calendar-picker-indicator:hover {
+      background-color: var(--color-surface-container);
+      opacity: 1;
+    }
   }
 
   input[type='date']::-webkit-datetime-edit-day-field:focus,
@@ -391,6 +395,16 @@
   a,
   button {
     text-underline-offset: 0.18em;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  summary,
+  [role='button'] {
+    touch-action: manipulation;
   }
 
   button:not(:disabled):not([aria-disabled='true']),

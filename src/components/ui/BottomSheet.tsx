@@ -29,6 +29,15 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
     }
   }, [open]);
 
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [open]);
+
   function handleClose() {
     openerRef.current?.focus();
     openerRef.current = null;
@@ -43,11 +52,10 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
       onClick={(event) => {
         if (event.target === event.currentTarget) ref.current?.close();
       }}
-      className="ui-sheet fixed inset-x-0 bottom-0 top-auto m-0 max-h-[85dvh] w-full max-w-none overflow-y-auto rounded-b-none rounded-t-xl bg-surface-card p-0 text-on-surface shadow-overlay backdrop:bg-inverse-surface/60"
+      className="ui-sheet fixed inset-x-0 bottom-0 top-auto m-0 max-h-[85dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-b-none rounded-t-xl bg-surface-card p-0 text-on-surface shadow-overlay backdrop:bg-inverse-surface/60"
     >
       {open && (
-        <div className="px-space-md pb-[calc(1rem+env(safe-area-inset-bottom))] pt-space-sm">
-          <div aria-hidden="true" className="mx-auto mb-space-sm h-1 w-12 rounded-full bg-on-surface-variant/30" />
+        <div className="px-space-md pb-[calc(1rem+env(safe-area-inset-bottom))] pt-space-md">
           <div className="flex items-center justify-between">
             <h2 id={titleId} className="font-title-md text-title-md text-on-surface">
               {title}

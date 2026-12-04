@@ -52,7 +52,7 @@ export function HistoryToolbar({
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
           placeholder="Search title, speaker, or venue…"
-          className="h-12 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest pl-10 pr-3 font-body-sm text-body-sm text-on-surface outline-none placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary/20"
+          className="h-12 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest pl-10 pr-3 font-body-sm text-base text-on-surface outline-none placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary/20 md:text-body-sm"
         />
       </form>
 
@@ -78,7 +78,7 @@ export function HistoryToolbar({
               type="button"
               aria-pressed={filter === value}
               onClick={() => onFilterChange(value)}
-              className={`min-h-10 shrink-0 rounded-lg px-3.5 font-body-sm-medium text-body-sm-medium tabular-nums transition-[background-color,color,box-shadow,transform] duration-150 ease-out motion-safe:active:scale-[0.97] ${
+              className={`min-h-11 shrink-0 rounded-lg px-3.5 font-body-sm-medium text-body-sm-medium tabular-nums transition-[background-color,color,box-shadow,transform] duration-150 ease-out motion-safe:active:scale-[0.97] ${
                 filter === value
                   ? 'bg-surface-card text-primary shadow-card'
                   : 'text-text-secondary hover:bg-surface-container hover:text-on-surface'

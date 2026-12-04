@@ -282,7 +282,7 @@ export default function OrgScannerPage() {
       )}
 
       <nav aria-label="Breadcrumb" className="flex items-center gap-2 font-caption text-caption text-text-secondary">
-        <Link to={`/org/my-seminars/${seminar.id}`} className="hover:text-primary">{seminar.title}</Link>
+        <Link to={`/org/my-seminars/${seminar.id}`} className="inline-flex min-h-11 items-center hover:text-primary">{seminar.title}</Link>
         <Icon name="chevron_right" size={16} />
         <span>Check-in scanner</span>
       </nav>
@@ -338,7 +338,7 @@ export default function OrgScannerPage() {
                       aria-checked={active}
                       disabled={working}
                       onClick={() => setScanKind(value)}
-                      className={`min-h-9 rounded-lg px-4 font-body-sm-medium text-body-sm-medium transition-[background-color,color,box-shadow] duration-150 disabled:opacity-50 ${
+                      className={`min-h-11 min-w-11 rounded-lg px-4 font-body-sm-medium text-body-sm-medium transition-[background-color,color,box-shadow] duration-150 disabled:opacity-50 ${
                         active
                           ? 'bg-primary text-on-primary shadow-card'
                           : 'text-text-secondary hover:text-on-surface'
@@ -494,7 +494,7 @@ export default function OrgScannerPage() {
                   onChange={(event) => setCode(event.target.value)}
                   placeholder="9-digit Student ID (e.g. 202410770)"
                   disabled={!online || feedback !== null || working}
-                  className="h-11 w-full rounded-lg border border-border-subtle bg-surface-light px-3.5 font-body-sm text-body-sm tabular-nums text-on-surface outline-none focus:border-primary focus:bg-surface-card focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
+                  className="h-11 w-full rounded-lg border border-border-subtle bg-surface-light px-3.5 font-body-sm text-base tabular-nums text-on-surface outline-none focus:border-primary focus:bg-surface-card focus:ring-2 focus:ring-primary/20 disabled:opacity-50 md:text-body-sm"
                 />
                 <button
                   type="submit"
@@ -514,7 +514,7 @@ export default function OrgScannerPage() {
                 maxLength={500}
                 disabled={!online || feedback !== null || working}
                 placeholder="Optional reason (e.g. damaged QR screen)"
-                className="h-10 w-full rounded-lg border border-border-subtle bg-surface-light px-3.5 font-caption text-caption text-on-surface outline-none focus:border-primary focus:bg-surface-card focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
+                className="h-11 w-full rounded-lg border border-border-subtle bg-surface-light px-3.5 font-caption text-base text-on-surface outline-none focus:border-primary focus:bg-surface-card focus:ring-2 focus:ring-primary/20 disabled:opacity-50 md:text-caption"
               />
             </form>
           </section>

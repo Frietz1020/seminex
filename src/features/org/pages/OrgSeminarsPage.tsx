@@ -90,7 +90,7 @@ function LiveAttendanceWidget({ seminar }: { seminar: OrgSeminar }) {
         {ledger.state.status === 'loading' ? (
           <p className="mt-1 font-caption text-caption text-text-secondary">Loading scan totals…</p>
         ) : ledger.state.status === 'error' ? (
-          <button type="button" onClick={ledger.reload} className="mt-1 font-caption text-caption text-primary underline">
+          <button type="button" onClick={ledger.reload} className="mt-1 inline-flex min-h-11 items-center font-caption text-caption text-primary underline">
             Retry attendance summary
           </button>
         ) : (
@@ -397,7 +397,7 @@ export default function OrgSeminarsPage() {
                 );
               }}
               placeholder="Search seminar title, speaker, or venue…"
-              className="h-12 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest pl-10 pr-3 font-body-sm text-body-sm outline-none transition-[border-color,box-shadow] duration-150 focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="h-12 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest pl-10 pr-3 font-body-sm text-base outline-none transition-[border-color,box-shadow] duration-150 focus:border-primary focus:ring-2 focus:ring-primary/20 md:text-body-sm"
             />
           </form>
           <div className="flex flex-wrap items-center gap-space-sm">

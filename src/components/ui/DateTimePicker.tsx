@@ -218,7 +218,7 @@ export function DateTimePicker({
             setDraftText(next);
             onChange(next);
           }}
-          className="h-full min-w-0 flex-1 bg-transparent pl-3.5 pr-1 font-body-sm text-body-sm tabular-nums text-on-surface outline-none placeholder:text-text-subtle"
+          className="h-full min-w-0 flex-1 bg-transparent pl-3.5 pr-1 font-body-sm text-base tabular-nums text-on-surface outline-none placeholder:text-text-subtle md:text-body-sm"
         />
         <button
           type="button"
@@ -227,7 +227,7 @@ export function DateTimePicker({
           aria-expanded={open}
           onClick={() => (open ? setOpen(false) : openPicker())}
           className={cx(
-            'mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors duration-150',
+            'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors duration-150',
             open ? 'bg-maroon-container text-primary' : 'text-text-subtle hover:bg-surface-container hover:text-on-surface',
           )}
         >
@@ -239,17 +239,17 @@ export function DateTimePicker({
         <div
           role="dialog"
           aria-label={mode === 'date' ? 'Choose date' : 'Choose date and time'}
-          className="ui-popover origin-top-left absolute left-0 top-full z-50 mt-2 w-max max-w-[calc(100vw-2rem)] rounded-2xl border border-border-subtle bg-surface-card p-4 shadow-overlay"
+          className="ui-popover origin-top-left absolute left-0 top-full z-50 mt-2 w-max max-w-[calc(100vw-2rem)] rounded-2xl border border-border-subtle bg-surface-card p-3 shadow-overlay sm:p-4"
         >
           <div className={cx('flex flex-col gap-4', mode === 'datetime' && 'sm:flex-row')}>
             {/* Calendar Grid */}
-            <div className="w-[264px]">
+            <div className="w-full max-w-[316px] sm:w-[316px]">
               <div className="mb-3 flex items-center justify-between">
                 <button
                   type="button"
                   aria-label="Previous month"
                   onClick={() => shiftMonth(-1)}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-container hover:text-on-surface"
+                  className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-container hover:text-on-surface"
                 >
                   <Icon name="chevron_left" size={20} />
                 </button>
@@ -258,7 +258,7 @@ export function DateTimePicker({
                   type="button"
                   aria-label="Next month"
                   onClick={() => shiftMonth(1)}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-container hover:text-on-surface"
+                  className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-container hover:text-on-surface"
                 >
                   <Icon name="chevron_right" size={20} />
                 </button>
@@ -285,7 +285,7 @@ export function DateTimePicker({
                       disabled={cellDisabled}
                       onClick={() => commitDate(cell.year, cell.month, cell.day)}
                       className={cx(
-                        'flex h-9 w-9 items-center justify-center rounded-lg font-body-sm text-body-sm transition-[background-color,color,transform] duration-150 motion-safe:active:scale-95 disabled:cursor-not-allowed disabled:opacity-30',
+                        'flex min-h-11 min-w-11 items-center justify-center rounded-lg font-body-sm text-body-sm transition-[background-color,color,transform] duration-150 motion-safe:active:scale-95 disabled:cursor-not-allowed disabled:opacity-30',
                         isSelected
                           ? 'bg-primary-container font-semibold text-on-primary shadow-card'
                           : isToday
@@ -316,7 +316,7 @@ export function DateTimePicker({
                           type="button"
                           onClick={() => commitTime(activeHour12, activeMinute, period === 'PM')}
                           className={cx(
-                            'rounded-md px-2.5 py-1 transition-colors',
+                            'min-h-11 min-w-11 rounded-md px-2.5 py-1 transition-colors',
                             active ? 'bg-primary-container text-on-primary shadow-card' : 'text-text-secondary hover:text-on-surface',
                           )}
                         >
@@ -330,7 +330,7 @@ export function DateTimePicker({
                 <div className="grid grid-cols-2 gap-2 tabular-nums">
                   <div className="flex flex-col">
                     <span className="mb-1 text-center font-caption text-caption text-text-subtle">Hr</span>
-                    <div className="flex max-h-48 flex-col gap-0.5 overflow-y-auto pr-1">
+                    <div className="flex max-h-48 flex-col gap-0.5 overflow-y-auto overscroll-contain pr-1">
                       {HOURS_12.map((hour) => {
                         const active = hour === activeHour12;
                         return (
@@ -339,7 +339,7 @@ export function DateTimePicker({
                             type="button"
                             onClick={() => commitTime(hour, activeMinute, isPm)}
                             className={cx(
-                              'rounded-lg py-1.5 font-body-sm text-body-sm transition-colors',
+                              'flex min-h-11 items-center justify-center rounded-lg font-body-sm text-body-sm transition-colors',
                               active
                                 ? 'bg-maroon-container font-semibold text-primary'
                                 : 'text-on-surface hover:bg-surface-container',
@@ -353,7 +353,7 @@ export function DateTimePicker({
                   </div>
                   <div className="flex flex-col">
                     <span className="mb-1 text-center font-caption text-caption text-text-subtle">Min</span>
-                    <div className="flex max-h-48 flex-col gap-0.5 overflow-y-auto pr-1">
+                    <div className="flex max-h-48 flex-col gap-0.5 overflow-y-auto overscroll-contain pr-1">
                       {minuteOptions.map((minute) => {
                         const active = minute === activeMinute;
                         return (
@@ -362,7 +362,7 @@ export function DateTimePicker({
                             type="button"
                             onClick={() => commitTime(activeHour12, minute, isPm)}
                             className={cx(
-                              'rounded-lg py-1.5 font-body-sm text-body-sm transition-colors',
+                              'flex min-h-11 items-center justify-center rounded-lg font-body-sm text-body-sm transition-colors',
                               active
                                 ? 'bg-maroon-container font-semibold text-primary'
                                 : 'text-on-surface hover:bg-surface-container',
@@ -386,7 +386,7 @@ export function DateTimePicker({
                 onChange('');
                 setOpen(false);
               }}
-              className="rounded-lg px-2.5 py-1.5 font-caption text-caption font-medium text-text-secondary transition-colors hover:bg-surface-container hover:text-on-surface"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-3 font-caption text-caption font-medium text-text-secondary transition-colors hover:bg-surface-container hover:text-on-surface"
             >
               Clear
             </button>
@@ -398,14 +398,14 @@ export function DateTimePicker({
                   onChange(formatLocalValue(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes(), mode));
                   setView({ year: now.getFullYear(), month: now.getMonth() });
                 }}
-                className="rounded-lg px-2.5 py-1.5 font-caption text-caption font-semibold text-primary transition-colors hover:bg-maroon-container/60"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-3 font-caption text-caption font-semibold text-primary transition-colors hover:bg-maroon-container/60"
               >
                 {mode === 'date' ? 'Today' : 'Now'}
               </button>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="rounded-lg bg-primary-container px-3 py-1.5 font-caption text-caption font-semibold text-on-primary shadow-card transition-colors hover:bg-maroon-dark"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-primary-container px-3 font-caption text-caption font-semibold text-on-primary shadow-card transition-colors hover:bg-maroon-dark"
               >
                 Done
               </button>

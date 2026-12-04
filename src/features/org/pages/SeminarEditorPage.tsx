@@ -18,8 +18,8 @@ import { legacyCoverDataUrlToFile } from '../coverImage';
 import { CERTIFICATE_RENDER_LIMITS, clampCertificateBox, isCertificateCanvasWithinLimits } from '../../../../supabase/functions/_shared/certificateConstraints';
 
 const STEPS = ['Details', 'Certificate', 'Evaluation', 'Review & Publish'] as const;
-const inputClass = 'h-11 w-full rounded-xl border border-outline-variant/80 bg-surface-card px-3.5 font-body-sm text-body-sm text-on-surface shadow-card outline-none transition-[border-color,background-color,box-shadow] duration-150 ease-out placeholder:text-text-subtle hover:border-outline focus:border-primary focus:ring-2 focus:ring-primary/20';
-const textareaClass = 'w-full rounded-lg border border-border-subtle bg-surface-light px-3.5 py-3 font-body-sm text-body-sm text-on-surface outline-none placeholder:text-text-subtle focus:border-primary focus:bg-surface-card focus:ring-2 focus:ring-primary/20';
+const inputClass = 'h-11 w-full rounded-xl border border-outline-variant/80 bg-surface-card px-3.5 font-body-sm text-base text-on-surface shadow-card outline-none transition-[border-color,background-color,box-shadow] duration-150 ease-out placeholder:text-text-subtle hover:border-outline focus:border-primary focus:ring-2 focus:ring-primary/20 md:text-body-sm';
+const textareaClass = 'w-full rounded-lg border border-border-subtle bg-surface-light px-3.5 py-3 font-body-sm text-base text-on-surface outline-none placeholder:text-text-subtle focus:border-primary focus:bg-surface-card focus:ring-2 focus:ring-primary/20 md:text-body-sm';
 
 function localDateTime(value?: string) {
   if (!value) return '';
@@ -356,7 +356,7 @@ function SeminarEditorContent({ draftId }: { draftId: string }) {
     <PageContainer>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 font-caption text-caption text-text-secondary">
-          <Link to="/org/my-seminars" className="hover:text-primary">My Seminars</Link>
+          <Link to="/org/my-seminars" className="inline-flex min-h-11 items-center hover:text-primary">My Seminars</Link>
           <Icon name="chevron_right" size={16} />
           <span>Create seminar</span>
         </nav>
