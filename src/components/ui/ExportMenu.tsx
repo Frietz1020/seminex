@@ -82,7 +82,7 @@ export function ExportMenu({
                 setOpen(false);
                 onExport(option.format);
               }}
-              className="flex w-full flex-col items-start rounded-lg px-3 py-2 text-left transition-colors hover:bg-surface-container-low focus-visible:bg-surface-container-low focus-visible:outline-none"
+              className="flex w-full flex-col items-start rounded-lg px-3 py-2 text-left transition-colors hover:bg-surface-container-low focus:outline-none focus-visible:bg-surface-container-low focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
             >
               <span className="font-body-sm-medium text-body-sm-medium text-on-surface">{option.label}</span>
               <span className="font-caption text-caption text-text-secondary">{option.hint}</span>

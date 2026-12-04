@@ -30,7 +30,7 @@ type OversightSummary = {
 const prefKey = (id: string) => `seminex.adviser.profile.${id}`;
 
 const inputClass =
-  'h-11 w-full rounded-xl border border-border-subtle bg-surface-container-lowest px-space-md font-body-sm text-body-sm text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20';
+  'h-11 w-full rounded-xl border border-border-subtle bg-surface-container-lowest px-space-md font-body-sm text-body-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20';
 
 function getPreferences(identity: OrgIdentity): ProfilePreferences {
   const initial: ProfilePreferences = {
@@ -268,7 +268,7 @@ function AdminProfileContent({
 
             <div className="flex min-w-0 flex-1 flex-col justify-center">
               <span className="mb-1 inline-flex w-fit items-center gap-1.5 rounded-md bg-secondary-fixed px-space-sm py-1 font-label-sm text-label-sm text-on-secondary-fixed-variant">
-                <span className="h-2 w-2 rounded-full bg-secondary" />
+                <span aria-hidden="true" className="h-2 w-2 rounded-full bg-secondary" />
                 Faculty adviser · Active session
               </span>
               <h3 className="font-headline-md text-headline-md font-bold leading-tight text-on-surface">
@@ -350,10 +350,14 @@ function AdminProfileContent({
                 />
               </label>
               <div className="flex flex-col gap-space-xs">
-                <span className="font-label-sm text-label-sm text-text-secondary">
+                <label
+                  htmlFor="admin-profile-department"
+                  className="font-label-sm text-label-sm text-text-secondary"
+                >
                   Academic department
-                </span>
+                </label>
                 <SelectMenu
+                  id="admin-profile-department"
                   ariaLabel="Academic department"
                   value={preferences.department}
                   onChange={(value) => update('department', value)}
@@ -519,7 +523,7 @@ function AdminProfileContent({
               </h2>
             </div>
             <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-surface-container-high px-2 py-0.5 font-label-sm text-label-sm font-semibold leading-4 text-text-secondary">
-              <span className="h-1.5 w-1.5 rounded-full bg-text-subtle" />
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-text-subtle" />
               Record status
             </span>
           </div>
@@ -558,10 +562,7 @@ function AdminProfileContent({
               <Icon name="arrow_forward" size={18} />
             </a>
           ) : (
-            <div
-              aria-disabled="true"
-              className="flex items-center justify-between rounded-xl bg-surface-container p-space-md text-text-secondary"
-            >
+            <div className="flex items-center justify-between rounded-xl bg-surface-container p-space-md text-text-secondary">
               <span className="flex items-center gap-space-sm">
                 <Icon name="description" size={22} />
                 <span>
@@ -626,6 +627,7 @@ function AdminProfileContent({
           <div className="mb-space-md rounded-xl bg-surface-container-low p-space-md">
             <div className="mb-1 flex items-center gap-space-sm">
               <span
+                aria-hidden="true"
                 className={`h-2 w-2 rounded-full ${session ? 'bg-status-available' : 'bg-danger-ink'}`}
               />
               <span className="font-body-sm-medium text-body-sm-medium text-on-surface">
@@ -753,13 +755,10 @@ function WorkspaceOption({
           : 'bg-surface-container-low text-on-surface'
       } ${disabled ? 'opacity-75' : ''}`}
     >
-      <input
-        type="radio"
-        checked={current}
-        disabled={!current}
-        readOnly
-        aria-label={label}
-        className="mt-1 accent-primary-container"
+      <Icon
+        name={current ? 'check_circle' : 'lock'}
+        size={18}
+        className="mt-0.5 shrink-0"
       />
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-center justify-between gap-2">

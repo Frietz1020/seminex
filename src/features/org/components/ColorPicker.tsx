@@ -240,7 +240,7 @@ export function ColorPicker({ value, disabled, onChange }: ColorPickerProps) {
             disabled={disabled}
             onChange={(event) => handleHexChange(event.target.value)}
             onBlur={() => setDraftHex(null)}
-            className="h-9 w-full rounded-lg border border-border-subtle bg-surface-container-low px-2.5 font-mono font-body-sm text-body-sm text-on-surface uppercase outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
+            className="h-9 w-full rounded-lg border border-border-subtle bg-surface-container-low px-2.5 font-mono font-body-sm text-body-sm text-on-surface uppercase focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
           />
         </label>
       </div>

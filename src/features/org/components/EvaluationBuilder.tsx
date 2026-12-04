@@ -363,7 +363,7 @@ export function EvaluationBuilder({ survey, onChange }: EvaluationBuilderProps) 
             value={survey.title}
             onChange={(event) => onChange({ ...survey, title: event.target.value })}
             placeholder="Untitled form"
-            className="mt-4 w-full border-b border-transparent bg-transparent pb-1.5 font-headline-sm text-headline-sm text-on-surface outline-none transition-colors placeholder:text-text-subtle hover:border-border-subtle focus:border-primary"
+            className="mt-4 w-full border-b border-transparent bg-transparent pb-1.5 font-headline-sm text-headline-sm text-on-surface transition-colors placeholder:text-text-subtle hover:border-border-subtle focus:border-primary"
           />
           <textarea
             aria-label="Form description"
@@ -371,7 +371,7 @@ export function EvaluationBuilder({ survey, onChange }: EvaluationBuilderProps) 
             value={survey.instructions}
             onChange={(event) => onChange({ ...survey, instructions: event.target.value })}
             placeholder="Form description"
-            className="mt-2 w-full resize-none border-b border-transparent bg-transparent py-1 font-body-sm text-body-sm text-text-secondary outline-none transition-colors placeholder:text-text-subtle hover:border-border-subtle focus:border-primary"
+            className="mt-2 w-full resize-none border-b border-transparent bg-transparent py-1 font-body-sm text-body-sm text-text-secondary transition-colors placeholder:text-text-subtle hover:border-border-subtle focus:border-primary"
           />
         </article>
         {activeId === 'form-header' ? renderFloatingRail(0) : <div aria-hidden="true" className="hidden md:block" />}
@@ -405,14 +405,14 @@ export function EvaluationBuilder({ survey, onChange }: EvaluationBuilderProps) 
                         value={section.title}
                         onChange={(event) => updateSection(sectionIndex, { title: event.target.value })}
                         placeholder="Untitled section"
-                        className="w-full border-b border-transparent bg-transparent pb-1 font-title-md text-title-md text-on-surface outline-none transition-colors placeholder:text-text-subtle hover:border-border-subtle focus:border-primary"
+                        className="w-full border-b border-transparent bg-transparent pb-1 font-title-md text-title-md text-on-surface transition-colors placeholder:text-text-subtle hover:border-border-subtle focus:border-primary"
                       />
                       <input
                         aria-label={`Section ${sectionIndex + 1} description`}
                         value={section.description ?? ''}
                         onChange={(event) => updateSection(sectionIndex, { description: event.target.value })}
                         placeholder="Description (optional)"
-                        className="mt-1.5 w-full border-b border-transparent bg-transparent py-1 font-body-sm text-body-sm text-text-secondary outline-none transition-colors placeholder:text-text-subtle hover:border-border-subtle focus:border-primary"
+                        className="mt-1.5 w-full border-b border-transparent bg-transparent py-1 font-body-sm text-body-sm text-text-secondary transition-colors placeholder:text-text-subtle hover:border-border-subtle focus:border-primary"
                       />
                     </div>
                     <div className="flex shrink-0 items-center gap-0.5">
@@ -669,7 +669,7 @@ function QuestionCard({
             onInput={onPromptInput}
             onPaste={onPromptPaste}
             data-placeholder="Question"
-            className="min-h-11 min-w-0 flex-1 rounded-t-lg border-b-2 border-border-subtle bg-surface-container-low/80 px-3.5 py-2.5 font-body-base text-body-base text-on-surface outline-none transition-colors focus:border-primary focus:bg-surface-container-low empty:before:pointer-events-none empty:before:content-[attr(data-placeholder)] empty:before:text-text-subtle"
+            className="min-h-11 min-w-0 flex-1 rounded-t-lg border-b-2 border-border-subtle bg-surface-container-low/80 px-3.5 py-2.5 font-body-base text-body-base text-on-surface transition-colors focus:border-primary focus:bg-surface-container-low empty:before:pointer-events-none empty:before:content-[attr(data-placeholder)] empty:before:text-text-subtle"
           />
           <SelectMenu
             ariaLabel="Question type"
@@ -722,7 +722,7 @@ function QuestionCard({
                     }
                   }}
                   placeholder={`Option ${optionIndex + 1}`}
-                  className="h-9 min-w-0 flex-1 border-b border-transparent bg-transparent font-body-sm text-body-sm text-on-surface outline-none transition-colors hover:border-border-subtle focus:border-primary"
+                  className="h-9 min-w-0 flex-1 border-b border-transparent bg-transparent font-body-sm text-body-sm text-on-surface transition-colors hover:border-border-subtle focus:border-primary"
                 />
                 <button
                   type="button"
@@ -799,7 +799,7 @@ function QuestionCard({
                   value={question.startLabel}
                   onChange={(event) => onChange({ ...question, startLabel: event.target.value })}
                   placeholder="Label (optional)"
-                  className="h-9 min-w-0 flex-1 border-b border-border-subtle bg-transparent px-1 font-body-sm text-body-sm text-on-surface outline-none focus:border-primary"
+                  className="h-9 min-w-0 flex-1 border-b border-border-subtle bg-transparent px-1 font-body-sm text-body-sm text-on-surface focus:border-primary"
                 />
               </label>
               <label className="flex items-center gap-2 font-caption text-caption text-text-secondary">
@@ -810,7 +810,7 @@ function QuestionCard({
                   value={question.endLabel}
                   onChange={(event) => onChange({ ...question, endLabel: event.target.value })}
                   placeholder="Label (optional)"
-                  className="h-9 min-w-0 flex-1 border-b border-border-subtle bg-transparent px-1 font-body-sm text-body-sm text-on-surface outline-none focus:border-primary"
+                  className="h-9 min-w-0 flex-1 border-b border-border-subtle bg-transparent px-1 font-body-sm text-body-sm text-on-surface focus:border-primary"
                 />
               </label>
             </div>
@@ -821,7 +821,7 @@ function QuestionCard({
               value={question.description ?? ''}
               onChange={(event) => onChange({ ...question, description: event.target.value })}
               placeholder="Helper description (optional)"
-              className="h-8 border-b border-transparent bg-transparent px-1 font-caption text-caption text-text-secondary outline-none hover:border-border-subtle focus:border-primary"
+              className="h-8 border-b border-transparent bg-transparent px-1 font-caption text-caption text-text-secondary hover:border-border-subtle focus:border-primary"
             />
           </div>
         )}

@@ -64,7 +64,9 @@ export function SelectMenu({
   triggerButtonRef,
 }: SelectMenuProps) {
   const generatedId = useId();
-  const listboxId = `${id ?? generatedId}-listbox`;
+  const baseId = id ?? generatedId;
+  const listboxId = `${baseId}-listbox`;
+  const optionId = (index: number) => `${baseId}-option-${index}`;
   const [open, setOpen] = useState(false);
   const [openUp, setOpenUp] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
@@ -160,6 +162,7 @@ export function SelectMenu({
     return (
       <button
         key={opt.value}
+        id={optionId(flatIndex)}
         ref={(el) => {
           optionRefs.current[flatIndex] = el;
         }}
@@ -184,6 +187,11 @@ export function SelectMenu({
     );
   }
 
+  const activeDescendantId =
+    open && highlightedIndex >= 0 && highlightedIndex < flatOptions.length
+      ? optionId(highlightedIndex)
+      : undefined;
+
   let runningIndex = 0;
 
   return (
@@ -204,18 +212,19 @@ export function SelectMenu({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
+        aria-activedescendant={activeDescendantId}
         aria-invalid={ariaInvalid}
         aria-describedby={ariaDescribedBy}
         disabled={disabled}
         onClick={() => (open ? setOpen(false) : openMenu())}
         className={cx(
-          'flex w-full items-center justify-between gap-2 border text-left shadow-card outline-none transition-[border-color,background-color,box-shadow,transform] duration-150 ease-out motion-safe:active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50',
+          'flex w-full items-center justify-between gap-2 border text-left shadow-card transition-[border-color,background-color,box-shadow,transform] duration-150 ease-out focus:outline-none motion-safe:active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50',
           SIZE_CLASSES[size],
           error
-            ? 'border-danger-border bg-danger-surface/50 ring-2 ring-danger-border/20 focus-visible:ring-danger-border/40'
+            ? 'border-danger-border bg-danger-surface/50 ring-2 ring-danger-border/20 focus-visible:ring-danger-border'
             : open
-              ? 'border-primary bg-surface-card ring-2 ring-primary/20'
-              : 'border-outline-variant/80 bg-surface-card hover:border-outline focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20',
+              ? 'border-primary bg-surface-card ring-2 ring-primary/20 focus-visible:ring-primary'
+              : 'border-outline-variant/80 bg-surface-card hover:border-outline focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary',
           selectedOption ? 'text-on-surface' : 'text-text-subtle',
         )}
       >

@@ -18,8 +18,8 @@ import { legacyCoverDataUrlToFile } from '../coverImage';
 import { CERTIFICATE_RENDER_LIMITS, clampCertificateBox, isCertificateCanvasWithinLimits } from '../../../../supabase/functions/_shared/certificateConstraints';
 
 const STEPS = ['Details', 'Certificate', 'Evaluation', 'Review & Publish'] as const;
-const inputClass = 'h-11 w-full rounded-xl border border-outline-variant/80 bg-surface-card px-3.5 font-body-sm text-base text-on-surface shadow-card outline-none transition-[border-color,background-color,box-shadow] duration-150 ease-out placeholder:text-text-subtle hover:border-outline focus:border-primary focus:ring-2 focus:ring-primary/20 md:text-body-sm';
-const textareaClass = 'w-full rounded-lg border border-border-subtle bg-surface-light px-3.5 py-3 font-body-sm text-base text-on-surface outline-none placeholder:text-text-subtle focus:border-primary focus:bg-surface-card focus:ring-2 focus:ring-primary/20 md:text-body-sm';
+const inputClass = 'h-11 w-full rounded-xl border border-outline-variant/80 bg-surface-card px-3.5 font-body-sm text-base text-on-surface shadow-card transition-[border-color,background-color,box-shadow] duration-150 ease-out placeholder:text-text-subtle hover:border-outline focus:border-primary focus:ring-2 focus:ring-primary/20 md:text-body-sm';
+const textareaClass = 'w-full rounded-lg border border-border-subtle bg-surface-light px-3.5 py-3 font-body-sm text-base text-on-surface placeholder:text-text-subtle focus:border-primary focus:bg-surface-card focus:ring-2 focus:ring-primary/20 md:text-body-sm';
 
 function localDateTime(value?: string) {
   if (!value) return '';
@@ -151,6 +151,8 @@ function SeminarEditorContent({ draftId }: { draftId: string }) {
   const [message, setMessage] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [scheduleErrors, setScheduleErrors] = useState<{ startsAt?: string; endsAt?: string }>({});
+  const [touchedFields, setTouchedFields] = useState<Record<string, boolean>>({});
+  const markTouched = (field: string) => setTouchedFields((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
   const [editingCoverUrl, setEditingCoverUrl] = useState<string | null>(null);
   const coverEditorRef = useRef<CoverImageEditorHandle>(null);
   const savedCoverUrl = useRef<string | undefined>(undefined);
@@ -346,11 +348,35 @@ function SeminarEditorContent({ draftId }: { draftId: string }) {
   }
 
   if (loaded.state.status === 'loading' || (!draft && source)) return <PageContainer><LoadingRegion label="Loading seminar draft"><Skeleton className="h-24 rounded-xl" /><Skeleton className="h-[34rem] rounded-xl" /></LoadingRegion></PageContainer>;
-  if (loaded.state.status === 'error') return <PageContainer><StateMessage role="alert" icon="info" title="Draft could not be loaded" action={<RetryButton onClick={loaded.reload} />}>Check your connection and try again.</StateMessage></PageContainer>;
-  if (!draft) return <PageContainer><StateMessage role="status" icon="draft" title="Draft not found" action={<Link to="/org/my-seminars" className={actionPrimary}>Back to My Seminars</Link>}>This draft may have been published or removed.</StateMessage></PageContainer>;
+  if (loaded.state.status === 'error') return <PageContainer><StateMessage headingLevel="h1" role="alert" icon="info" title="Draft could not be loaded" action={<RetryButton onClick={loaded.reload} />}>Check your connection and try again.</StateMessage></PageContainer>;
+  if (!draft) return <PageContainer><StateMessage headingLevel="h1" role="status" icon="draft" title="Draft not found" action={<Link to="/org/my-seminars" className={actionPrimary}>Back to My Seminars</Link>}>This draft may have been published or removed.</StateMessage></PageContainer>;
 
   const details = draft.details;
   const datesOutOfOrder = Boolean(details.startsAt && details.endsAt && Date.parse(details.endsAt) <= Date.parse(details.startsAt));
+  const titleError = touchedFields.title && !details.title?.trim() ? 'Enter a seminar title.' : undefined;
+  const descriptionError = touchedFields.description && !details.description?.trim() ? 'Enter a seminar description.' : undefined;
+  const trimmedJoinUrl = details.joinUrl?.trim() ?? '';
+  const joinUrlError =
+    details.seminarType === 'webinar' &&
+    ((touchedFields.joinUrl && !trimmedJoinUrl) ||
+      (Boolean(trimmedJoinUrl) && !/^https:\/\//i.test(trimmedJoinUrl)))
+      ? 'Enter a valid HTTPS join link.'
+      : undefined;
+  const venueError =
+    details.seminarType !== 'webinar' && touchedFields.venue && !details.venue?.trim()
+      ? 'Enter a venue or hall.'
+      : undefined;
+  const minCapacity = Math.max(1, activeCount);
+  const capacityError =
+    (touchedFields.capacity && !details.capacity) ||
+    (details.capacity !== undefined && details.capacity < minCapacity)
+      ? `Capacity must be at least ${minCapacity}.`
+      : undefined;
+  const speakerError = touchedFields.speakerName && !details.speakerName?.trim() ? 'Enter the lead speaker name.' : undefined;
+  const opensMin = details.confirmationOpensMinutesBefore ?? 1440;
+  const closesMin = details.confirmationClosesMinutesBefore ?? 60;
+  const confirmationWindowError =
+    closesMin >= opensMin ? 'Confirmation must close after it opens.' : undefined;
 
   return (
     <PageContainer>
@@ -460,7 +486,17 @@ function SeminarEditorContent({ draftId }: { draftId: string }) {
               <div className="grid grid-cols-1 gap-space-md md:grid-cols-12">
                 <label className="flex flex-col gap-2 font-body-sm-medium text-body-sm-medium text-on-surface md:col-span-8">
                   Seminar title
-                  <input required value={details.title ?? ''} onChange={(e) => updateDetails('title', e.target.value)} className={inputClass} placeholder="Enter seminar title" />
+                  <input
+                    required
+                    value={details.title ?? ''}
+                    onChange={(e) => updateDetails('title', e.target.value)}
+                    onBlur={() => markTouched('title')}
+                    aria-invalid={Boolean(titleError) || undefined}
+                    aria-describedby={titleError ? 'seminar-title-error' : undefined}
+                    className={inputClass}
+                    placeholder="Enter seminar title"
+                  />
+                  {titleError && <span id="seminar-title-error" role="alert" className="font-caption text-caption text-danger">{titleError}</span>}
                 </label>
                 <div className="flex flex-col gap-2 font-body-sm-medium text-body-sm-medium text-on-surface md:col-span-4">
                   <label htmlFor="seminar-type-select">Seminar type</label>
@@ -478,7 +514,18 @@ function SeminarEditorContent({ draftId }: { draftId: string }) {
 
                 <label className="flex flex-col gap-2 font-body-sm-medium text-body-sm-medium text-on-surface md:col-span-12">
                   Seminar description
-                  <textarea required rows={4} value={details.description ?? ''} onChange={(e) => updateDetails('description', e.target.value)} className={textareaClass} placeholder="Describe the seminar, its topics, and who should attend." />
+                  <textarea
+                    required
+                    rows={4}
+                    value={details.description ?? ''}
+                    onChange={(e) => updateDetails('description', e.target.value)}
+                    onBlur={() => markTouched('description')}
+                    aria-invalid={Boolean(descriptionError) || undefined}
+                    aria-describedby={descriptionError ? 'seminar-description-error' : undefined}
+                    className={textareaClass}
+                    placeholder="Describe the seminar, its topics, and who should attend."
+                  />
+                  {descriptionError && <span id="seminar-description-error" role="alert" className="font-caption text-caption text-danger">{descriptionError}</span>}
                 </label>
 
                 <div className="flex flex-col gap-2 font-body-sm-medium text-body-sm-medium text-on-surface md:col-span-6 xl:col-span-3">
@@ -508,31 +555,98 @@ function SeminarEditorContent({ draftId }: { draftId: string }) {
                 {details.seminarType === 'webinar' ? (
                   <label className="flex flex-col gap-2 font-body-sm-medium text-on-surface md:col-span-8 xl:col-span-4">
                     HTTPS join link
-                    <input required type="url" inputMode="url" value={details.joinUrl ?? ''} onChange={(e) => updateDetails('joinUrl', e.target.value)} className={inputClass} placeholder="https://…" />
+                    <input
+                      required
+                      type="url"
+                      inputMode="url"
+                      value={details.joinUrl ?? ''}
+                      onChange={(e) => updateDetails('joinUrl', e.target.value)}
+                      onBlur={() => markTouched('joinUrl')}
+                      aria-invalid={Boolean(joinUrlError) || undefined}
+                      aria-describedby={joinUrlError ? 'seminar-join-url-error' : undefined}
+                      className={inputClass}
+                      placeholder="https://…"
+                    />
+                    {joinUrlError && <span id="seminar-join-url-error" role="alert" className="font-caption text-caption text-danger">{joinUrlError}</span>}
                   </label>
                 ) : (
                   <label className="flex flex-col gap-2 font-body-sm-medium text-on-surface md:col-span-8 xl:col-span-4">
                     Venue / hall
-                    <input required value={details.venue ?? ''} onChange={(e) => updateDetails('venue', e.target.value)} className={inputClass} placeholder="Room or venue" />
+                    <input
+                      required
+                      value={details.venue ?? ''}
+                      onChange={(e) => updateDetails('venue', e.target.value)}
+                      onBlur={() => markTouched('venue')}
+                      aria-invalid={Boolean(venueError) || undefined}
+                      aria-describedby={venueError ? 'seminar-venue-error' : undefined}
+                      className={inputClass}
+                      placeholder="Room or venue"
+                    />
+                    {venueError && <span id="seminar-venue-error" role="alert" className="font-caption text-caption text-danger">{venueError}</span>}
                   </label>
                 )}
                 <label className="flex flex-col gap-2 font-body-sm-medium text-on-surface md:col-span-4 xl:col-span-2">
                   Target capacity
-                  <input required type="number" min={Math.max(1, activeCount)} value={details.capacity ?? ''} onChange={(e) => updateDetails('capacity', e.target.value ? Number(e.target.value) : undefined)} className={inputClass} placeholder="Seats" />
-                  {activeCount > 0 && <span className="font-caption text-caption text-text-secondary">At least {activeCount} active registrations.</span>}
+                  <input
+                    required
+                    type="number"
+                    min={minCapacity}
+                    value={details.capacity ?? ''}
+                    onChange={(e) => updateDetails('capacity', e.target.value ? Number(e.target.value) : undefined)}
+                    onBlur={() => markTouched('capacity')}
+                    aria-invalid={Boolean(capacityError) || undefined}
+                    aria-describedby={
+                      [capacityError ? 'seminar-capacity-error' : null, activeCount > 0 ? 'seminar-capacity-hint' : null]
+                        .filter(Boolean)
+                        .join(' ') || undefined
+                    }
+                    className={inputClass}
+                    placeholder="Seats"
+                  />
+                  {capacityError && <span id="seminar-capacity-error" role="alert" className="font-caption text-caption text-danger">{capacityError}</span>}
+                  {activeCount > 0 && <span id="seminar-capacity-hint" className="font-caption text-caption text-text-secondary">At least {activeCount} active registrations.</span>}
                 </label>
 
                 <label className="flex flex-col gap-2 font-body-sm-medium text-on-surface md:col-span-6">
                   Lead speaker name
-                  <input required value={details.speakerName ?? ''} onChange={(e) => updateDetails('speakerName', e.target.value)} className={inputClass} placeholder="Full name" />
+                  <input
+                    required
+                    value={details.speakerName ?? ''}
+                    onChange={(e) => updateDetails('speakerName', e.target.value)}
+                    onBlur={() => markTouched('speakerName')}
+                    aria-invalid={Boolean(speakerError) || undefined}
+                    aria-describedby={speakerError ? 'seminar-speaker-error' : undefined}
+                    className={inputClass}
+                    placeholder="Full name"
+                  />
+                  {speakerError && <span id="seminar-speaker-error" role="alert" className="font-caption text-caption text-danger">{speakerError}</span>}
                 </label>
                 <label className="flex flex-col gap-2 font-body-sm-medium text-on-surface md:col-span-3">
                   Confirmation opens (minutes before)
-                  <input type="number" min="1" max="10080" value={details.confirmationOpensMinutesBefore ?? 1440} onChange={(e) => updateDetails('confirmationOpensMinutesBefore', Number(e.target.value))} className={inputClass} />
+                  <input
+                    type="number"
+                    min="1"
+                    max="10080"
+                    value={opensMin}
+                    onChange={(e) => updateDetails('confirmationOpensMinutesBefore', Number(e.target.value))}
+                    aria-invalid={Boolean(confirmationWindowError) || undefined}
+                    aria-describedby={confirmationWindowError ? 'confirmation-window-error' : undefined}
+                    className={inputClass}
+                  />
                 </label>
                 <label className="flex flex-col gap-2 font-body-sm-medium text-on-surface md:col-span-3">
                   Confirmation closes (minutes before)
-                  <input type="number" min="1" max="10080" value={details.confirmationClosesMinutesBefore ?? 60} onChange={(e) => updateDetails('confirmationClosesMinutesBefore', Number(e.target.value))} className={inputClass} />
+                  <input
+                    type="number"
+                    min="1"
+                    max="10080"
+                    value={closesMin}
+                    onChange={(e) => updateDetails('confirmationClosesMinutesBefore', Number(e.target.value))}
+                    aria-invalid={Boolean(confirmationWindowError) || undefined}
+                    aria-describedby={confirmationWindowError ? 'confirmation-window-error' : undefined}
+                    className={inputClass}
+                  />
+                  {confirmationWindowError && <span id="confirmation-window-error" role="alert" className="font-caption text-caption text-danger">{confirmationWindowError}</span>}
                 </label>
               </div>
             </div>

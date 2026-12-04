@@ -52,7 +52,7 @@ function StatusPill({ status }: { status: OrgRequestStatus }) {
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-label-sm text-label-sm capitalize ${style}`}
     >
-      <span className="h-1.5 w-1.5 rounded-full bg-current" />
+      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
       {status}
     </span>
   );
@@ -198,7 +198,7 @@ export default function OrganizationApprovalsPage() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search applicant, student ID, or role…"
-            className="h-11 w-full rounded-lg border border-border-subtle bg-surface-container-lowest pl-10 pr-3 font-body-sm text-body-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+            className="h-11 w-full rounded-lg border border-border-subtle bg-surface-container-lowest pl-10 pr-3 font-body-sm text-body-sm focus:border-primary focus:ring-2 focus:ring-primary/20"
           />
         </label>
 
@@ -534,7 +534,7 @@ export default function OrganizationApprovalsPage() {
                       value={note}
                       onChange={(event) => setNote(event.target.value)}
                       placeholder="Provide constructive guidance or explain next steps…"
-                      className="resize-y rounded-xl border border-border-subtle bg-surface-container-low p-space-md font-body-sm text-body-sm font-normal text-on-surface outline-none placeholder:text-text-subtle focus:border-primary"
+                      className="resize-y rounded-xl border border-border-subtle bg-surface-container-low p-space-md font-body-sm text-body-sm font-normal text-on-surface placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary/20"
                     />
                   </label>
 

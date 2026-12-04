@@ -159,6 +159,7 @@ export default function AdminAuditLogPage() {
             </div>
             <div className="flex shrink-0 items-center gap-space-xs">
               <span
+                aria-hidden="true"
                 className={`h-2 w-2 rounded-full ${
                   online ? 'bg-status-available' : 'bg-status-warning'
                 }`}
@@ -258,7 +259,7 @@ export default function AdminAuditLogPage() {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search by actor, target student, or event ID…"
-              className="h-11 w-full rounded-xl bg-surface pl-10 pr-4 font-body-sm text-body-sm text-on-surface outline-none placeholder:text-text-subtle focus:ring-2 focus:ring-primary/20"
+              className="h-11 w-full rounded-xl bg-surface pl-10 pr-4 font-body-sm text-body-sm text-on-surface placeholder:text-text-subtle focus:ring-2 focus:ring-primary/20"
             />
           </label>
 
@@ -396,7 +397,7 @@ export default function AdminAuditLogPage() {
                               : 'bg-surface-container-highest text-on-surface'
                         }`}
                       >
-                        <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                        <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
                         {event.action}
                       </span>
                     </td>

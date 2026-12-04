@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { api } from '../../../api/client';
 import { Icon } from '../../../components/ui/Icon';
 import { LoadingRegion, RetryButton, Skeleton } from '../../../components/ui/StateMessage';
@@ -26,6 +27,9 @@ function Fact({ label, value }: { label: string; value: string }) {
   );
 }
 
+const FOCUSABLE_SELECTOR =
+  'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+
 export function AdminSeminarDrawer({
   record,
   now,
@@ -37,6 +41,54 @@ export function AdminSeminarDrawer({
 }) {
   const rate = attendanceRate(record);
   const threshold = attendanceThreshold(record.seminar.requiredAttendancePercent);
+  const drawerRef = useRef<HTMLElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    closeButtonRef.current?.focus();
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const drawer = drawerRef.current;
+      if (!drawer) return;
+      const focusable = Array.from(drawer.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+        (el) => el.offsetParent !== null || el.getClientRects().length > 0,
+      );
+      if (focusable.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      if (event.shiftKey) {
+        if (document.activeElement === first || !drawer.contains(document.activeElement)) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (document.activeElement === last || !drawer.contains(document.activeElement)) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+      opener?.focus();
+    };
+  }, []);
+
   const ledger = useResource(
     () => api.listLedger(record.seminar.id),
     `admin-drawer-ledger-${record.seminar.id}`,
@@ -52,10 +104,11 @@ export function AdminSeminarDrawer({
       }}
     >
       <aside
+        ref={drawerRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="seminar-drawer-title"
-        className="fixed inset-y-0 right-0 flex w-full max-w-xl flex-col overflow-y-auto bg-surface-card shadow-overlay"
+        className="fixed inset-y-0 right-0 flex w-full max-w-xl flex-col overflow-y-auto overscroll-contain bg-surface-card shadow-overlay"
       >
         <header className="flex items-start justify-between gap-space-md bg-surface-container-low p-space-lg">
           <div>
@@ -79,6 +132,7 @@ export function AdminSeminarDrawer({
             </h2>
           </div>
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={onClose}
             aria-label="Close seminar overview"

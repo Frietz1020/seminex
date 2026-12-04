@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, type OrgSeminar, type SeminarDraft } from '../../../api/client';
 import { PageContainer } from '../../../components/shell/PageContainer';
 import { orgActionPrimary as actionPrimary, orgActionTonal as actionTonal } from '../orgActionStyles';
+import { Dialog } from '../../../components/ui/Dialog';
 import { Icon } from '../../../components/ui/Icon';
 import { SelectMenu } from '../../../components/ui/SelectMenu';
 import { LoadingRegion, RetryButton, Skeleton, StateMessage } from '../../../components/ui/StateMessage';
@@ -241,6 +242,7 @@ export default function OrgSeminarsPage() {
   const [pendingDraftDelete, setPendingDraftDelete] = useState<SeminarDraft | null>(null);
   const [deletingDraft, setDeletingDraft] = useState(false);
   const [deleteError, setDeleteError] = useState(false);
+  const keepDraftRef = useRef<HTMLButtonElement>(null);
   const query = params.get('q') ?? '';
   const listing = useResource(() => api.listOrgSeminars({
     seminars: { pageSize: 50, search: query },
@@ -406,7 +408,7 @@ export default function OrgSeminarsPage() {
                 );
               }}
               placeholder="Search seminar title, speaker, or venue…"
-              className="h-12 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest pl-10 pr-3 font-body-sm text-base outline-none transition-[border-color,box-shadow] duration-150 focus:border-primary focus:ring-2 focus:ring-primary/20 md:text-body-sm"
+              className="h-12 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest pl-10 pr-3 font-body-sm text-base transition-[border-color,box-shadow] duration-150 focus:border-primary focus:ring-2 focus:ring-primary/20 md:text-body-sm"
             />
           </form>
           <div className="flex flex-wrap items-center gap-space-sm">
@@ -508,7 +510,7 @@ export default function OrgSeminarsPage() {
             <section className="flex flex-col gap-space-md" aria-labelledby="ongoing-heading">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-space-sm">
-                  <span className="h-3 w-3 rounded-full bg-secondary" />
+                  <span aria-hidden="true" className="h-3 w-3 rounded-full bg-secondary" />
                   <h2 id="ongoing-heading" className="font-headline-sm text-headline-sm text-on-surface">
                     Ongoing today
                   </h2>
@@ -613,37 +615,41 @@ export default function OrgSeminarsPage() {
         </div>
       )}
 
-      {pendingDraftDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" role="presentation">
-          <section
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="delete-draft-title"
-            aria-describedby="delete-draft-copy"
-            className="w-full max-w-md rounded-2xl bg-surface-card p-space-lg shadow-overlay"
+      <Dialog
+        open={Boolean(pendingDraftDelete)}
+        onClose={() => {
+          if (!deletingDraft) setPendingDraftDelete(null);
+        }}
+        title={`Delete ${pendingDraftDelete?.details.title || 'Untitled seminar'}?`}
+        role="alertdialog"
+        ariaDescribedBy="delete-draft-copy"
+        hideCloseButton
+        initialFocusRef={keepDraftRef}
+        className="max-w-md rounded-2xl"
+      >
+        <p id="delete-draft-copy" className="mt-space-sm font-body-sm text-body-sm text-text-secondary">
+          This permanently removes the unpublished draft and its cover images. It does not affect published seminar records.
+        </p>
+        <div className="mt-space-lg flex justify-end gap-space-sm">
+          <button
+            ref={keepDraftRef}
+            type="button"
+            disabled={deletingDraft}
+            onClick={() => setPendingDraftDelete(null)}
+            className={actionTonal}
           >
-            <h2 id="delete-draft-title" className="font-title-md text-title-md text-on-surface">
-              Delete {pendingDraftDelete.details.title || 'Untitled seminar'}?
-            </h2>
-            <p id="delete-draft-copy" className="mt-space-sm font-body-sm text-body-sm text-text-secondary">
-              This permanently removes the unpublished draft and its cover images. It does not affect published seminar records.
-            </p>
-            <div className="mt-space-lg flex justify-end gap-space-sm">
-              <button type="button" autoFocus disabled={deletingDraft} onClick={() => setPendingDraftDelete(null)} className={actionTonal}>
-                Keep draft
-              </button>
-              <button
-                type="button"
-                disabled={deletingDraft}
-                onClick={() => void deleteDraft()}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-danger px-4 font-body-sm-medium text-body-sm-medium text-white disabled:opacity-60"
-              >
-                {deletingDraft ? 'Deleting…' : 'Delete draft'}
-              </button>
-            </div>
-          </section>
+            Keep draft
+          </button>
+          <button
+            type="button"
+            disabled={deletingDraft}
+            onClick={() => void deleteDraft()}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-danger px-4 font-body-sm-medium text-body-sm-medium text-white disabled:opacity-60"
+          >
+            {deletingDraft ? 'Deleting…' : 'Delete draft'}
+          </button>
         </div>
-      )}
+      </Dialog>
     </PageContainer>
   );
 }

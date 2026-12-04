@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { AdviserDirectoryMember } from '../../../api/client';
 import { api } from '../../../api/client';
 import { PageContainer } from '../../../components/shell/PageContainer';
@@ -59,6 +59,7 @@ function StatusPill({ status }: { status: AdviserDirectoryMember['status'] }) {
       }`}
     >
       <span
+        aria-hidden="true"
         className={`h-1.5 w-1.5 rounded-full ${
           status === 'active' ? 'bg-status-available' : 'bg-text-subtle'
         }`}
@@ -87,7 +88,32 @@ export default function AdminMembersPage() {
   const [working, setWorking] = useState(false);
   const [failure, setFailure] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersMenuId = useId();
+  const filtersContainerRef = useRef<HTMLDivElement>(null);
+  const filtersButtonRef = useRef<HTMLButtonElement>(null);
   const online = useOnlineStatus();
+
+  useEffect(() => {
+    if (!filtersOpen) return;
+    function onPointerDown(event: PointerEvent) {
+      if (!filtersContainerRef.current?.contains(event.target as Node)) {
+        setFiltersOpen(false);
+      }
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setFiltersOpen(false);
+        filtersButtonRef.current?.focus();
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [filtersOpen]);
 
   const members = useMemo(() => (state.status === 'success' ? state.data : []), [state]);
   const activeMembers = members.filter((member) => member.status === 'active');
@@ -235,7 +261,7 @@ export default function AdminMembersPage() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search by student number, name, or role…"
-            className="h-11 w-full rounded-xl border border-border-subtle bg-surface-container-lowest pl-11 pr-4 font-body-sm text-base text-on-surface outline-none placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary/20 md:text-body-sm"
+            className="h-11 w-full rounded-xl border border-border-subtle bg-surface-container-lowest pl-11 pr-4 font-body-sm text-base text-on-surface placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary/20 md:text-body-sm"
           />
         </label>
 
@@ -274,10 +300,13 @@ export default function AdminMembersPage() {
             ))}
           </div>
 
-          <div className="relative">
+          <div ref={filtersContainerRef} className="relative">
             <button
+              ref={filtersButtonRef}
               type="button"
+              aria-haspopup="menu"
               aria-expanded={filtersOpen}
+              aria-controls={filtersOpen ? filtersMenuId : undefined}
               onClick={() => setFiltersOpen((open) => !open)}
               className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-surface-container-low px-space-md font-body-sm-medium text-body-sm-medium text-on-surface-variant transition-colors duration-150 hover:bg-surface-container-high"
             >
@@ -285,7 +314,12 @@ export default function AdminMembersPage() {
               <span>Filters</span>
             </button>
             {filtersOpen && (
-              <div className="absolute right-0 z-20 mt-2 w-48 rounded-xl border border-border-subtle bg-surface-card p-2 shadow-overlay tabular-nums">
+              <div
+                id={filtersMenuId}
+                role="menu"
+                aria-label="Roster status"
+                className="absolute right-0 z-20 mt-2 w-48 rounded-xl border border-border-subtle bg-surface-card p-2 shadow-overlay tabular-nums"
+              >
                 <p className="px-2 py-1 font-caption text-caption font-semibold text-text-secondary">
                   Roster status
                 </p>
@@ -298,9 +332,12 @@ export default function AdminMembersPage() {
                   <button
                     key={value}
                     type="button"
+                    role="menuitemradio"
+                    aria-checked={status === value}
                     onClick={() => {
                       setStatus(value);
                       setFiltersOpen(false);
+                      filtersButtonRef.current?.focus();
                     }}
                     className={`flex min-h-11 w-full items-center justify-between rounded-lg px-2 font-body-sm text-body-sm ${
                       status === value

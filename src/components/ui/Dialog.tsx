@@ -9,6 +9,10 @@ interface DialogProps {
   title: string;
   children: ReactNode;
   className?: string;
+  /** Use "alertdialog" for destructive or urgent confirmation dialogs. */
+  role?: 'dialog' | 'alertdialog';
+  /** Associates descriptive body copy with the dialog for assistive technology. */
+  ariaDescribedBy?: string;
   /** Hides the top-right close button when the dialog already provides an explicit Cancel action. */
   hideCloseButton?: boolean;
   /** Element to focus when the dialog opens. Without it, the first focusable element gets focus. */
@@ -25,6 +29,8 @@ export function Dialog({
   title,
   children,
   className,
+  role,
+  ariaDescribedBy,
   hideCloseButton = false,
   initialFocusRef,
 }: DialogProps) {
@@ -37,10 +43,18 @@ export function Dialog({
     if (!dialog) return;
     if (open && !dialog.open) {
       openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      dialog.showModal();
+      if (typeof dialog.showModal === 'function') {
+        dialog.showModal();
+      } else {
+        dialog.setAttribute('open', '');
+      }
       initialFocusRef?.current?.focus();
     } else if (!open && dialog.open) {
-      dialog.close();
+      if (typeof dialog.close === 'function') {
+        dialog.close();
+      } else {
+        dialog.removeAttribute('open');
+      }
     }
     // Only the open state should re-run this; the ref object is stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -64,7 +78,9 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
+      role={open ? role : undefined}
       aria-labelledby={titleId}
+      aria-describedby={ariaDescribedBy}
       onClose={handleClose}
       onClick={(event) => {
         if (event.target === event.currentTarget) ref.current?.close();

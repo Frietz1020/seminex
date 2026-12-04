@@ -62,7 +62,7 @@ const CORNER_HANDLES: Array<{ direction: CornerDirection; position: string }> = 
 ];
 
 const inputClass =
-  'h-10 w-full rounded-xl border border-outline-variant/80 bg-surface-card px-3 font-body-sm text-body-sm text-on-surface shadow-card outline-none transition-[border-color,background-color,box-shadow] duration-150 ease-out hover:border-outline focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-50';
+  'h-10 w-full rounded-xl border border-outline-variant/80 bg-surface-card px-3 font-body-sm text-body-sm text-on-surface shadow-card transition-[border-color,background-color,box-shadow] duration-150 ease-out hover:border-outline focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-50';
 
 interface Props {
   certificate: CertificateTemplate | null;
@@ -390,7 +390,7 @@ export function CertificateDesigner({
                 onPointerUp={(event) => finish(event, 'name')}
                 onPointerCancel={(event) => finish(event, 'name')}
                 onKeyDown={moveByKeys}
-                className="absolute z-20 flex touch-none cursor-move items-center justify-center rounded border-2 border-dashed border-primary-container bg-primary-container/5 outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="absolute z-20 flex touch-none cursor-move items-center justify-center rounded border-2 border-dashed border-primary-container bg-primary-container/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 style={{
                   left: `${(nameBox.x / width) * 100}%`,
                   top: `${(nameBox.y / height) * 100}%`,

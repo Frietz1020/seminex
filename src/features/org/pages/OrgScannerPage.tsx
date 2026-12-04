@@ -258,9 +258,9 @@ export default function OrgScannerPage() {
   }
 
   if (listing.state.status === 'loading') return <PageContainer><LoadingRegion label="Loading scanner"><Skeleton className="h-32 rounded-xl" /><Skeleton className="h-96 rounded-xl" /></LoadingRegion></PageContainer>;
-  if (listing.state.status === 'error') return <PageContainer><StateMessage role="alert" icon="info" title="Scanner could not load seminar details" action={<RetryButton onClick={listing.reload} />}>Try again when connected.</StateMessage></PageContainer>;
-  if (!seminar) return <PageContainer><StateMessage role="status" icon="event_busy" title="Seminar not found" action={<Link to="/org/my-seminars" className={actionPrimary}>Back to My Seminars</Link>}>This seminar is not available in your workspace.</StateMessage></PageContainer>;
-  if (seminar.seminarType === 'webinar') return <PageContainer><StateMessage icon="fact_check" title="Webinars use attendance proof review" action={<Link to={`/org/my-seminars/${seminar.id}#attendance`} className={actionPrimary}>Open attendance proof review</Link>}>The in-person scanner is unavailable for webinars.</StateMessage></PageContainer>;
+  if (listing.state.status === 'error') return <PageContainer><StateMessage headingLevel="h1" role="alert" icon="info" title="Scanner could not load seminar details" action={<RetryButton onClick={listing.reload} />}>Try again when connected.</StateMessage></PageContainer>;
+  if (!seminar) return <PageContainer><StateMessage headingLevel="h1" role="status" icon="event_busy" title="Seminar not found" action={<Link to="/org/my-seminars" className={actionPrimary}>Back to My Seminars</Link>}>This seminar is not available in your workspace.</StateMessage></PageContainer>;
+  if (seminar.seminarType === 'webinar') return <PageContainer><StateMessage headingLevel="h1" icon="fact_check" title="Webinars use attendance proof review" action={<Link to={`/org/my-seminars/${seminar.id}#attendance`} className={actionPrimary}>Open attendance proof review</Link>}>The in-person scanner is unavailable for webinars.</StateMessage></PageContainer>;
   if (now === null) {
     return (
       <PageContainer>
@@ -301,7 +301,7 @@ export default function OrgScannerPage() {
         subtitle={`${seminar.reference} · ${lifecycle[0]!.toUpperCase() + lifecycle.slice(1)} · Scan live attendance QR codes or enter Student IDs.`}
         meta={
           <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-label-sm text-label-sm ${online ? 'bg-status-available-container text-status-available' : 'bg-status-ongoing-container text-status-ongoing'}`}>
-            <span className={`h-2 w-2 rounded-full ${online ? 'bg-status-available' : 'bg-status-ongoing'}`} />
+            <span aria-hidden="true" className={`h-2 w-2 rounded-full ${online ? 'bg-status-available' : 'bg-status-ongoing'}`} />
             {online ? 'Online' : 'Offline'}
           </span>
         }
@@ -503,7 +503,7 @@ export default function OrgScannerPage() {
                   onChange={(event) => setCode(event.target.value)}
                   placeholder="9-digit Student ID (e.g. 202410770)"
                   disabled={!online || feedback !== null || working}
-                  className="h-11 w-full rounded-lg border border-border-subtle bg-surface-light px-3.5 font-body-sm text-base tabular-nums text-on-surface outline-none focus:border-primary focus:bg-surface-card focus:ring-2 focus:ring-primary/20 disabled:opacity-50 md:text-body-sm"
+                  className="h-11 w-full rounded-lg border border-border-subtle bg-surface-light px-3.5 font-body-sm text-base tabular-nums text-on-surface focus:border-primary focus:bg-surface-card focus:ring-2 focus:ring-primary/20 disabled:opacity-50 md:text-body-sm"
                 />
                 <button
                   type="submit"
@@ -523,7 +523,7 @@ export default function OrgScannerPage() {
                 maxLength={500}
                 disabled={!online || feedback !== null || working}
                 placeholder="Optional reason (e.g. damaged QR screen)"
-                className="h-11 w-full rounded-lg border border-border-subtle bg-surface-light px-3.5 font-caption text-base text-on-surface outline-none focus:border-primary focus:bg-surface-card focus:ring-2 focus:ring-primary/20 disabled:opacity-50 md:text-caption"
+                className="h-11 w-full rounded-lg border border-border-subtle bg-surface-light px-3.5 font-caption text-base text-on-surface focus:border-primary focus:bg-surface-card focus:ring-2 focus:ring-primary/20 disabled:opacity-50 md:text-caption"
               />
             </form>
           </section>

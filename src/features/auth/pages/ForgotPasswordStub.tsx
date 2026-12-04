@@ -39,8 +39,8 @@ export default function ForgotPasswordPage() {
     navigate(returnTo, { replace: true, state: { message: 'Password reset. Sign in with your new password.' } });
   }
 
-  const showIdentifierError = (touched.identifier || submitted) && Boolean(identifier);
-  const showPasswordError = (touched.password || submitted) && Boolean(password);
+  const showIdentifierError = submitted || (touched.identifier && Boolean(identifier));
+  const showPasswordError = submitted || (touched.password && Boolean(password));
 
   return (
     <AuthLayout brandMessage="Reset your password" brandSupportingText="Verify your Student ID or faculty email, then choose a new password.">
@@ -50,7 +50,7 @@ export default function ForgotPasswordPage() {
           Verify your Student ID or faculty email, then choose a new password.
         </p>
       </div>
-      <form onSubmit={(event) => void submit(event)} className="space-y-5">
+      <form noValidate aria-busy={busy} onSubmit={(event) => void submit(event)} className="space-y-5">
         <TextField id="reset-account-identifier" label="Student ID or faculty email" required autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="Student ID or name@gordoncollege.edu.ph" value={identifier} onChange={(value) => { setIdentifier(value); setVerified(false); }} onBlur={() => setTouched((current) => ({ ...current, identifier: true }))} error={showIdentifierError ? validatePasswordResetIdentifier(identifier) : undefined} />
         <OtpField key={identifier} id="reset-otp" studentId={identifier} verified={verified} onVerifiedChange={setVerified} purpose="password-reset" />
         <div><PasswordField id="reset-password" label="New password" required autoComplete="new-password" value={password} onChange={setPassword} onBlur={() => setTouched((current) => ({ ...current, password: true }))} error={showPasswordError ? validateNewPassword(password) : undefined} /><PasswordRules password={password} /></div>

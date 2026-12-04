@@ -252,7 +252,7 @@ export default function OrgHomePage() {
             >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-space-lg py-space-md">
                 <div className="flex items-center gap-space-sm">
-                  <span className="h-2.5 w-2.5 rounded-full bg-secondary" />
+                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-secondary" />
                   <h2 id="attention-heading" className="font-headline-sm text-headline-sm text-on-surface">
                     Drafts needing attention
                   </h2>

@@ -52,7 +52,7 @@ export function HistoryToolbar({
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
           placeholder="Search title, speaker, or venue…"
-          className="h-12 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest pl-10 pr-3 font-body-sm text-base text-on-surface outline-none placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary/20 md:text-body-sm"
+          className="h-12 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest pl-10 pr-3 font-body-sm text-base text-on-surface placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary/20 md:text-body-sm"
         />
       </form>
 

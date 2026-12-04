@@ -39,7 +39,7 @@ export function SeminarToolbar({
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
           placeholder="Search title, speaker, topic, department, or venue"
-          className="h-11 w-full rounded-lg border border-charcoal-300 bg-surface-light pl-10 pr-11 font-body-sm text-base text-on-surface outline-none transition-[border-color,background-color,box-shadow] duration-150 placeholder:text-text-subtle focus:border-primary-container focus:bg-surface-card focus:ring-2 focus:ring-primary-container/30 md:text-body-sm"
+          className="h-11 w-full rounded-lg border border-charcoal-300 bg-surface-light pl-10 pr-11 font-body-sm text-base text-on-surface transition-[border-color,background-color,box-shadow] duration-150 placeholder:text-text-subtle focus:border-primary-container focus:bg-surface-card focus:ring-2 focus:ring-primary-container/30 md:text-body-sm"
         />
         {query && (
           <button type="button" aria-label="Clear search" onClick={() => { onQueryChange(''); inputRef.current?.focus(); }} className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-lg text-text-subtle transition-colors hover:text-on-surface">

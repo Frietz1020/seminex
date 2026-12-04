@@ -10,10 +10,13 @@ interface StateMessageProps {
   action?: ReactNode;
   /** Use "alert" for errors so they are announced. */
   role?: 'alert' | 'status';
+  /** Heading level matching the surrounding document outline. Defaults to "h2". */
+  headingLevel?: 'h1' | 'h2' | 'h3';
 }
 
 /** Panel for an empty or error state. Empty states should pass an action that names the next step. */
-export function StateMessage({ icon, title, children, action, role }: StateMessageProps) {
+export function StateMessage({ icon, title, children, action, role, headingLevel = 'h2' }: StateMessageProps) {
+  const Heading = headingLevel;
   return (
     <div
       role={role}
@@ -25,7 +28,7 @@ export function StateMessage({ icon, title, children, action, role }: StateMessa
       >
         <Icon name={icon} size={26} />
       </div>
-      <h3 className="font-headline-sm text-headline-sm text-on-surface">{title}</h3>
+      <Heading className="font-headline-sm text-headline-sm text-on-surface">{title}</Heading>
       <p className="mt-2 max-w-md font-body-sm text-body-sm text-text-secondary">{children}</p>
       {action && <div className="mt-space-lg">{action}</div>}
     </div>

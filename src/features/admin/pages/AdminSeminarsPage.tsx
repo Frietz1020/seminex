@@ -194,6 +194,7 @@ export default function AdminSeminarsPage() {
         </div>
         <span className="inline-flex items-center gap-2 rounded-lg bg-surface-container-highest px-space-sm py-1.5 font-label-sm text-label-sm text-text-secondary">
           <span
+            aria-hidden="true"
             className={`h-2 w-2 rounded-full ${
               online ? 'bg-status-available' : 'bg-status-warning'
             }`}
@@ -212,9 +213,9 @@ export default function AdminSeminarsPage() {
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-space-sm">
-            <h2 className="font-title-md text-title-md text-primary">
+            <p className="font-title-md text-title-md text-primary">
               Adviser Read-Only Protocol Active
-            </h2>
+            </p>
             <span className="rounded-full bg-secondary-fixed px-2 py-0.5 font-label-sm text-label-sm text-on-secondary-fixed">
               Oversight access
             </span>
@@ -353,7 +354,7 @@ export default function AdminSeminarsPage() {
                   : 'bg-surface-container text-on-surface hover:bg-surface-container-high'
               }`}
             >
-              {id === 'ongoing' && <span className="h-2 w-2 rounded-full bg-secondary" />}
+              {id === 'ongoing' && <span aria-hidden="true" className="h-2 w-2 rounded-full bg-secondary" />}
               {label}
               <span
                 className={`rounded-full px-1.5 py-0.5 font-caption text-caption ${
@@ -382,7 +383,7 @@ export default function AdminSeminarsPage() {
                 setPage(1);
               }}
               placeholder="Search seminars by title, code, or speaker…"
-              className="min-h-11 w-full rounded-xl bg-surface-container-low py-2.5 pl-10 pr-4 font-body-sm text-base text-on-surface outline-none focus:ring-2 focus:ring-primary/20 md:text-body-sm"
+              className="min-h-11 w-full rounded-xl bg-surface-container-low py-2.5 pl-10 pr-4 font-body-sm text-base text-on-surface focus:ring-2 focus:ring-primary/20 md:text-body-sm"
             />
           </label>
           <button
@@ -526,6 +527,7 @@ export default function AdminSeminarsPage() {
                           className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-label-sm text-label-sm ${statusClass[status]}`}
                         >
                           <span
+                            aria-hidden="true"
                             className={`h-1.5 w-1.5 rounded-full ${
                               status === 'ongoing' ? 'bg-secondary' : 'bg-current'
                             }`}
@@ -668,10 +670,21 @@ export default function AdminSeminarsPage() {
           </div>
 
           {chartRecords.length ? (
-            <div className="relative flex h-48 items-end justify-between gap-2 border-b border-border-subtle px-2 pb-1 pt-5">
+            <div
+              role="img"
+              aria-label={`Attendance turnout across ${chartRecords.length} recent seminars: ${chartRecords
+                .map((record) => {
+                  const rate = attendanceRate(record) ?? 0;
+                  const threshold = attendanceThreshold(record.seminar.requiredAttendancePercent);
+                  return `${record.seminar.reference} ${rate}% (required ${threshold}%, ${attendanceStatus(rate, threshold)})`;
+                })
+                .join('; ')}`}
+              className="relative flex h-48 items-end justify-between gap-2 border-b border-border-subtle px-2 pb-1 pt-5"
+            >
               {[25, 50, 75].map((mark) => (
                 <span
                   key={mark}
+                  aria-hidden="true"
                   className="absolute inset-x-0 border-t border-surface-container-high"
                   style={{ bottom: `${mark}%` }}
                 />
@@ -683,6 +696,7 @@ export default function AdminSeminarsPage() {
                 return (
                   <div
                     key={record.seminar.id}
+                    aria-hidden="true"
                     title={`${record.seminar.reference}: ${rate}% attendance; required ${threshold}%, ${attendanceStatus(rate, threshold)}`}
                     className="z-10 flex w-1/5 flex-col items-center gap-2"
                   >
@@ -729,7 +743,7 @@ export default function AdminSeminarsPage() {
                 Faculty desk
               </span>
               <span className="flex items-center gap-1.5 font-label-sm text-label-sm text-status-available">
-                <span className="h-2 w-2 rounded-full bg-status-available" />
+                <span aria-hidden="true" className="h-2 w-2 rounded-full bg-status-available" />
                 Signed in
               </span>
             </div>
