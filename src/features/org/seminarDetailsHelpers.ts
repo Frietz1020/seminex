@@ -8,13 +8,12 @@ import type {
   ScanLedgerEntry,
 } from '../../api/client';
 import { exportTable, type ExportFormat } from '../../shared/exportTable';
+import { formatLongDateTime, formatMediumDate } from '../../shared/format';
 import { richTextToPlainText } from '../evaluation/richText';
 
-export const dateTime = (value: string) =>
-  new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeStyle: 'short' }).format(new Date(value));
+export const dateTime = formatLongDateTime;
 
-export const registrationDate = (value: string) =>
-  new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value));
+export const registrationDate = formatMediumDate;
 
 export function getAttendance(roster: OrgRegistration[], ledger: ScanLedgerEntry[], seminar: OrgSeminar, now: number) {
   const minutes = (studentId: string) => {

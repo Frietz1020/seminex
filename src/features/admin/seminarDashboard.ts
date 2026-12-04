@@ -3,6 +3,7 @@ import type {
   AdviserSeminarDashboardItem,
   ApiResult,
 } from '../../api/client';
+import { formatMediumDate, formatMediumDateTime } from '../../shared/format';
 import type { OrgLifecycle } from '../org/seminarStatus';
 
 export type SeminarRecord = AdviserSeminarDashboardItem;
@@ -23,13 +24,9 @@ export const statusClass: Record<OrgLifecycle, string> = {
   cancelled: 'bg-danger-surface text-danger-ink',
 };
 
-export const fmtDate = (value: string) =>
-  new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value));
+export const fmtDate = formatMediumDate;
 
-export const fmtDateTime = (value: string) =>
-  new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
-    new Date(value),
-  );
+export const fmtDateTime = formatMediumDateTime;
 
 export async function loadSeminarDashboard(): Promise<ApiResult<SeminarDashboard>> {
   const result = await api.getAdviserSeminarDashboard();

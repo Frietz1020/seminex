@@ -45,8 +45,114 @@ function makeBlankSection(index: number): AuthoredSection {
   };
 }
 
+const PROMPT_FORMAT_TAGS = {
+  bold: 'strong',
+  italic: 'em',
+  underline: 'u',
+} as const;
+
+function findAncestorTag(node: Node, tagName: string, root: HTMLElement): HTMLElement | null {
+  let current: Node | null = node;
+  while (current && current !== root) {
+    if (current instanceof HTMLElement && current.tagName.toLowerCase() === tagName) {
+      return current;
+    }
+    current = current.parentNode;
+  }
+  return null;
+}
+
+function collectIntermediateTags(node: Node, stopAt: HTMLElement): string[] {
+  const tags: string[] = [];
+  let current: Node | null = node instanceof Element ? node : node.parentElement;
+  while (current && current !== stopAt) {
+    if (current instanceof HTMLElement) tags.push(current.tagName.toLowerCase());
+    current = current.parentElement;
+  }
+  return tags;
+}
+
+function wrapFragmentWithTags(fragment: DocumentFragment, tags: string[]): DocumentFragment {
+  if (tags.length === 0) return fragment;
+  let inner: Node = fragment;
+  for (const tag of tags) {
+    const el = document.createElement(tag);
+    el.appendChild(inner);
+    inner = el;
+  }
+  const wrapped = document.createDocumentFragment();
+  wrapped.appendChild(inner);
+  return wrapped;
+}
+
+function selectNodes(selection: Selection, first: Node, last: Node) {
+  const nextRange = document.createRange();
+  nextRange.setStartBefore(first);
+  nextRange.setEndAfter(last);
+  selection.removeAllRanges();
+  selection.addRange(nextRange);
+}
+
 function applyPromptFormat(command: 'bold' | 'italic' | 'underline') {
-  document.execCommand(command, false);
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0) return;
+
+  const range = selection.getRangeAt(0);
+  const anchor = range.commonAncestorContainer;
+  const element = anchor instanceof Element ? anchor : anchor.parentElement;
+  const editor = element?.closest<HTMLElement>('[data-prompt-editor]');
+  if (!editor || range.collapsed) return;
+
+  const tagName = PROMPT_FORMAT_TAGS[command];
+  const existingTag = findAncestorTag(anchor, tagName, editor);
+
+  if (existingTag) {
+    const intermediateTags = collectIntermediateTags(anchor, existingTag);
+    const afterRange = document.createRange();
+    afterRange.setStart(range.endContainer, range.endOffset);
+    afterRange.setEnd(existingTag, existingTag.childNodes.length);
+    const afterFragment = afterRange.extractContents();
+    const selectedFragment = wrapFragmentWithTags(range.extractContents(), intermediateTags);
+    const selectedNodes = Array.from(selectedFragment.childNodes);
+
+    const parent = existingTag.parentNode;
+    if (!parent) return;
+
+    const anchorNode = document.createComment('');
+    parent.insertBefore(anchorNode, existingTag.nextSibling);
+
+    if (!existingTag.textContent && !existingTag.querySelector('br')) {
+      existingTag.remove();
+    }
+
+    if (selectedNodes.length > 0) {
+      for (const node of selectedNodes) {
+        parent.insertBefore(node, anchorNode);
+      }
+      selectNodes(selection, selectedNodes[0], selectedNodes[selectedNodes.length - 1]);
+    }
+
+    if (afterFragment.textContent || afterFragment.querySelector('br')) {
+      const trailingTag = document.createElement(tagName);
+      trailingTag.appendChild(afterFragment);
+      parent.insertBefore(trailingTag, anchorNode);
+    }
+
+    anchorNode.remove();
+  } else {
+    const wrapper = document.createElement(tagName);
+    wrapper.appendChild(range.extractContents());
+    wrapper.querySelectorAll(tagName).forEach((nested) => {
+      nested.replaceWith(...nested.childNodes);
+    });
+    range.insertNode(wrapper);
+    const nextRange = document.createRange();
+    nextRange.selectNodeContents(wrapper);
+    selection.removeAllRanges();
+    selection.addRange(nextRange);
+  }
+
+  editor.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 interface EvaluationBuilderProps {
@@ -509,7 +615,26 @@ function QuestionCard({
 
   function onPromptPaste(event: ClipboardEvent<HTMLDivElement>) {
     event.preventDefault();
-    document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
+    const text = event.clipboardData.getData('text/plain');
+    const editor = promptRef.current;
+    if (!editor) return;
+    const selection = window.getSelection();
+    if (!selection || selection.rangeCount === 0) {
+      editor.appendChild(document.createTextNode(text));
+      onPromptInput();
+      return;
+    }
+    const range = selection.getRangeAt(0);
+    if (!editor.contains(range.commonAncestorContainer)) return;
+    range.deleteContents();
+    const textNode = document.createTextNode(text);
+    range.insertNode(textNode);
+    const nextRange = document.createRange();
+    nextRange.setStartAfter(textNode);
+    nextRange.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(nextRange);
+    onPromptInput();
   }
 
   function addOption() {

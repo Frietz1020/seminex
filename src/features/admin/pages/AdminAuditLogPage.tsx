@@ -8,6 +8,12 @@ import { DateTimePicker } from '../../../components/ui/DateTimePicker';
 import { SelectMenu } from '../../../components/ui/SelectMenu';
 import { exportTable, type ExportFormat } from '../../../shared/exportTable';
 import {
+  formatMediumDate,
+  formatMediumDateTime,
+  formatShortTime,
+  getInitials,
+} from '../../../shared/format';
+import {
   LoadingRegion,
   RetryButton,
   Skeleton,
@@ -38,20 +44,6 @@ const actions: { id: ActionKey; label: string }[] = [
   { id: 'approved', label: 'Approved Member' },
   { id: 'rejected', label: 'Rejected Access' },
 ];
-
-const dateTime = (value: string) =>
-  new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
-    new Date(value),
-  );
-
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase();
 
 async function loadAuditEvents(): Promise<ApiResult<AuditEvent[]>> {
   const result = await api.listAdviserAuditEvents();
@@ -101,11 +93,7 @@ export default function AdminAuditLogPage() {
     from || through
       ? `${from || 'Any date'} – ${through || 'Any date'}`
       : firstAt
-        ? `${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(
-            new Date(firstAt),
-          )} – ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(
-            new Date(lastAt),
-          )}`
+        ? `${formatMediumDate(firstAt)} – ${formatMediumDate(lastAt)}`
         : 'All recorded dates';
 
   function exportRows(rows: AuditEvent[], baseFilename: string, format: ExportFormat) {
@@ -369,12 +357,10 @@ export default function AdminAuditLogPage() {
                   <tr key={event.id} className="transition-colors hover:bg-surface-container-low/60">
                     <td className="whitespace-nowrap px-space-lg py-space-md align-top">
                       <span className="block font-body-sm-medium text-body-sm-medium text-on-surface">
-                        {dateTime(event.at).split(',').slice(0, 2).join(',')}
+                        {formatMediumDateTime(event.at).split(',').slice(0, 2).join(',')}
                       </span>
                       <span className="font-label-sm text-label-sm text-text-secondary">
-                        {new Intl.DateTimeFormat(undefined, { timeStyle: 'short' }).format(
-                          new Date(event.at),
-                        )}
+                        {formatShortTime(event.at)}
                       </span>
                     </td>
                     <td className="px-space-md py-space-md align-top">
@@ -388,7 +374,7 @@ export default function AdminAuditLogPage() {
                                 : 'bg-primary-container text-on-primary'
                           }`}
                         >
-                          {initials(event.actor)}
+                          {getInitials(event.actor)}
                         </span>
                         <span className="flex min-w-0 flex-col">
                           <span className="truncate font-body-sm-medium text-body-sm-medium text-on-surface">
@@ -451,7 +437,7 @@ export default function AdminAuditLogPage() {
                       {event.action}
                     </p>
                     <p className="font-caption text-caption text-text-secondary">
-                      {dateTime(event.at)} · {event.actor}
+                      {formatMediumDateTime(event.at)} · {event.actor}
                     </p>
                   </div>
                   <span className="rounded-md bg-surface-container-highest px-2.5 py-1 font-label-sm text-label-sm text-on-surface">

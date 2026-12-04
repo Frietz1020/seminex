@@ -8,6 +8,7 @@ import { Icon } from '../../../components/ui/Icon';
 import { ProgressBar } from '../../../components/ui/ProgressBar';
 import { LoadingRegion, RetryButton, Skeleton, StateMessage } from '../../../components/ui/StateMessage';
 import { useResource } from '../../../hooks/useResource';
+import { formatMediumDate } from '../../../shared/format';
 import { saveBlob } from '../../history/saveBlob';
 import { loadCertificateFonts } from '../certificateFonts';
 import { orgActionPrimary as actionPrimary, orgActionTonal as actionTonal } from '../orgActionStyles';
@@ -175,8 +176,7 @@ export function OrgCertificatesTab({ seminar, now }: OrgCertificatesTabProps) {
                         </span>
                       </div>
                       <p className="font-caption text-caption tabular-nums text-text-secondary">
-                        Last updated{' '}
-                        {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(tpl.updatedAt))}. The student
+                        Last updated {formatMediumDate(tpl.updatedAt)}. The student
                         name uses the saved template position.
                       </p>
                     </div>

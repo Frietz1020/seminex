@@ -14,6 +14,7 @@ import {
 } from '../../../components/ui/StateMessage';
 import { useOnlineStatus } from '../../../hooks/useOnlineStatus';
 import { useResource } from '../../../hooks/useResource';
+import { formatMediumDate, getInitials } from '../../../shared/format';
 
 type DirectoryFilter = 'all' | 'member' | 'adviser';
 type StatusFilter = 'active' | 'removed';
@@ -29,20 +30,8 @@ const POSITIONS = [
   'General Member',
 ];
 
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase();
-}
-
 function date(value: string) {
-  return value
-    ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value))
-    : 'Faculty adviser';
+  return value ? formatMediumDate(value) : 'Faculty adviser';
 }
 
 function MemberAvatar({ member }: { member: AdviserDirectoryMember }) {
@@ -55,7 +44,7 @@ function MemberAvatar({ member }: { member: AdviserDirectoryMember }) {
           : 'bg-primary-fixed text-on-primary-fixed'
       }`}
     >
-      {initials(member.fullName)}
+      {getInitials(member.fullName)}
     </span>
   );
 }

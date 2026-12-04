@@ -8,14 +8,11 @@ import { ProgressBar } from '../../../components/ui/ProgressBar';
 import { LoadingRegion, RetryButton, Skeleton, StateMessage } from '../../../components/ui/StateMessage';
 import { useNow } from '../../../hooks/useNow';
 import { useResource } from '../../../hooks/useResource';
+import { formatMediumDateTime } from '../../../shared/format';
 import { useOrgIdentity } from '../../../session/OrgIdentityProvider';
 import { OrgStatusBadge } from '../components/OrgStatusBadge';
 import { getDraftReadiness } from '../readiness';
 import { getOrgLifecycle, isOrgRecentlyFinished } from '../seminarStatus';
-
-function dateTime(value: string) {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
-}
 
 function SeminarCard({ seminar, now }: { seminar: OrgSeminar; now: number }) {
   const status = getOrgLifecycle(seminar, now);
@@ -39,7 +36,7 @@ function SeminarCard({ seminar, now }: { seminar: OrgSeminar; now: number }) {
           <div className="mt-space-sm flex flex-col gap-1.5 font-body-sm text-body-sm text-text-secondary">
             <p className="flex items-start gap-2 tabular-nums">
               <Icon name="schedule" size={16} className="mt-0.5 shrink-0" />
-              {dateTime(seminar.startsAt)}
+              {formatMediumDateTime(seminar.startsAt)}
             </p>
             <p className="flex items-start gap-2">
               <Icon name="location_on" size={16} className="mt-0.5 shrink-0" />
@@ -363,7 +360,7 @@ export default function OrgHomePage() {
                         {seminar.title}
                       </span>
                       <span className="mt-1 block font-caption text-caption tabular-nums text-text-secondary">
-                        Finished {dateTime(seminar.endsAt)}
+                        Finished {formatMediumDateTime(seminar.endsAt)}
                       </span>
                     </span>
                     <Icon name="arrow_forward" size={18} className="shrink-0 text-primary" />

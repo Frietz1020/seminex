@@ -11,6 +11,7 @@ import {
 } from '../../../components/ui/StateMessage';
 import { useOnlineStatus } from '../../../hooks/useOnlineStatus';
 import { useResource } from '../../../hooks/useResource';
+import { formatMediumDateTime, getInitials } from '../../../shared/format';
 import { orgActionTonal as actionTonal } from '../orgActionStyles';
 
 type RequestFilter = 'all' | OrgRequestStatus;
@@ -29,26 +30,13 @@ const REJECTION_REASONS = [
   'Other (custom note)',
 ];
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
-    new Date(value),
-  );
-}
-
 function ApplicantAvatar({ name }: { name: string }) {
-  const initials = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase();
   return (
     <span
       aria-hidden="true"
       className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-surface-container-high font-title-md text-title-md font-semibold text-primary"
     >
-      {initials}
+      {getInitials(name)}
     </span>
   );
 }
@@ -385,10 +373,10 @@ export default function OrganizationApprovalsPage() {
                 <div className="flex flex-wrap items-center justify-between gap-space-sm font-caption text-caption text-text-secondary">
                   <span className="inline-flex items-center gap-1.5">
                     <Icon name="schedule" size={16} />
-                    Submitted {formatDate(request.requestedAt)}
+                    Submitted {formatMediumDateTime(request.requestedAt)}
                   </span>
                   {request.decidedAt && (
-                    <span>Decision recorded {formatDate(request.decidedAt)}</span>
+                    <span>Decision recorded {formatMediumDateTime(request.decidedAt)}</span>
                   )}
                 </div>
 
