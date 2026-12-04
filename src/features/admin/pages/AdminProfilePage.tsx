@@ -11,7 +11,6 @@ import { useResource } from '../../../hooks/useResource';
 import { useOrgIdentity } from '../../../session/OrgIdentityProvider';
 import { useSession } from '../../../session/useSession';
 import { safeExternalHref } from '../../../lib/safeUrl';
-import { DataPrivacyCard } from '../../legal/DataPrivacyCard';
 import { AvatarUpload } from '../../profile/components/AvatarUpload';
 
 type OversightSummary = {
@@ -441,7 +440,6 @@ function AdminProfileContent({
           </span>
         </section>
 
-        <DataPrivacyCard headingId="adviser-data-privacy-heading" />
       </div>
     </div>
   );

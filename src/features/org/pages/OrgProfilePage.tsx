@@ -21,7 +21,6 @@ import { expireSession } from '../../../session/storage';
 import { sanitizeMiddleInitial } from '../../auth/validation';
 import { AvatarUpload } from '../../profile/components/AvatarUpload';
 import { ReadOnlyField } from '../../profile/components/ReadOnlyField';
-import { DataPrivacyCard } from '../../legal/DataPrivacyCard';
 import {
   PROFILE_FIELD_ORDER,
   toEditableProfile,
@@ -528,7 +527,6 @@ export default function OrgProfilePage() {
               </button>
             </section>
 
-            <DataPrivacyCard headingId="org-data-privacy-heading" />
           </div>
 
           <div>
