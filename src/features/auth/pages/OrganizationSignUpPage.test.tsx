@@ -217,12 +217,19 @@ describe('organization signup with an incomplete profile', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Personal information' })).toBeTruthy());
     completePersonalAndOrganizationDetails();
     const consent = screen.getByRole('checkbox', { name: /terms of use/i }) as HTMLInputElement;
+    const submitButton = screen.getByRole('button', { name: 'Create account and send request' }) as HTMLButtonElement;
     expect(consent.checked).toBe(false);
+    expect(submitButton.disabled).toBe(true);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create account and send request' }));
+    fireEvent.click(submitButton);
+    expect(state.orgSignUp).not.toHaveBeenCalled();
 
+    fireEvent.submit(submitButton.closest('form')!);
     expect(state.orgSignUp).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toMatch(/terms of use and privacy policy/i);
+
+    fireEvent.click(consent);
+    expect(submitButton.disabled).toBe(false);
   });
 
   it('does not advance to organization selection while personal details are missing', async () => {

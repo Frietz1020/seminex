@@ -711,7 +711,7 @@ export default function OrganizationSignUpPage() {
                   </p>
                 )}
               </div>
-              <Button type="submit" loading={pending} loadingLabel="Creating request...">{usingExistingApplicant ? 'Send organization access request' : 'Create account and send request'}</Button>
+              <Button type="submit" disabled={!acceptedTerms || pending} loading={pending} loadingLabel="Creating request...">{usingExistingApplicant ? 'Send organization access request' : 'Create account and send request'}</Button>
               {usingExistingApplicant && candidateAccounts.length >= 2 && (
                 <Button
                   variant="secondary"
