@@ -842,7 +842,7 @@ function NumberField({
               event.currentTarget.blur();
             }
           }}
-          className="h-full w-full min-w-0 rounded bg-transparent text-center font-body-sm text-body-sm text-on-surface tabular-nums focus-visible:outline-2 focus-visible:outline-primary [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          className="h-full w-full min-w-0 rounded bg-transparent text-center font-body-sm text-base md:text-body-sm text-on-surface tabular-nums focus-visible:outline-2 focus-visible:outline-primary [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
         <button
           type="button"
