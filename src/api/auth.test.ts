@@ -15,6 +15,7 @@ import {
   getMyOrgAccessStatus,
   getOrgIdentity,
   getProfile,
+  listOrganizations,
   orgSignIn,
   resetPassword,
   sendPasswordResetOtp,
@@ -435,5 +436,49 @@ describe('Supabase Auth adapter', () => {
       program: 'CS', yearLevel: 2, block: 'A',
     });
     expect(harness.auth.getUser).toHaveBeenCalledTimes(1);
+  });
+
+  it('filters active organizations in listOrganizations', async () => {
+    harness.organizations.then = (resolve) => Promise.resolve(resolve({
+      data: [
+        { id: 'org-1', name: 'CCS-SC - College of Computer Studies Student Council', department: 'CCS' },
+        { id: 'org-2', name: 'SPECS - Society of Programming Enthusiasts in Computer Science', department: 'CCS' },
+      ],
+      error: null,
+    }));
+
+    const result = await listOrganizations();
+
+    expect(harness.organizations.eq).toHaveBeenCalledWith('is_active', true);
+    expect(harness.organizations.order).toHaveBeenCalledWith('name');
+    expect(result).toEqual({
+      ok: true,
+      data: [
+        { id: 'org-1', name: 'CCS-SC - College of Computer Studies Student Council', department: 'CCS', adviserId: '' },
+        { id: 'org-2', name: 'SPECS - Society of Programming Enthusiasts in Computer Science', department: 'CCS', adviserId: '' },
+      ],
+    });
+  });
+
+  it('returns the real faculty position from membership in getOrgIdentity for advisers', async () => {
+    harness.memberships.then = (resolve) => Promise.resolve(resolve({ data: [
+      { organization_id: 'org-1', role: 'adviser', status: 'active' },
+    ], error: null }));
+    harness.memberships.maybeSingle.mockResolvedValue({ data: {
+      id: 'membership-adv', organization_id: 'org-1', user_id: 'user-1', role: 'adviser', status: 'active',
+      created_at: '2026-08-01T00:00:00.000Z',
+      position: 'College Dean', appointed_at: '2026-09-01T00:00:00.000Z', endorsed_by: null,
+    }, error: null });
+
+    const result = await getOrgIdentity();
+
+    expect(result).toMatchObject({
+      ok: true,
+      data: {
+        role: 'adviser',
+        position: 'College Dean',
+        adviser: { title: 'College Dean' },
+      },
+    });
   });
 });

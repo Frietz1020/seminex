@@ -155,7 +155,8 @@ function AdminProfileContent({
 }) {
   const summary = useResource(loadOversightSummary, `admin-profile-summary-${identity.accountId}`);
   const session = useSession();
-  const fullName = `${identity.adviser.title} ${identity.firstName} ${identity.lastName}`.trim();
+  const facultyPosition = identity.position?.trim() || 'Org. Adviser';
+  const fullName = `${identity.firstName} ${identity.lastName}`.trim() || identity.email;
 
   const summaryData = summary.state.status === 'success' ? summary.state.data : null;
   const letterUrl: string | undefined = undefined;
@@ -181,7 +182,7 @@ function AdminProfileContent({
                 {fullName}
               </h3>
               <p className="mt-0.5 font-body-sm text-body-sm text-text-secondary">
-                Faculty adviser for {identity.organization.name}
+                {facultyPosition} for {identity.organization.name}
               </p>
             </div>
           </div>
@@ -307,7 +308,7 @@ function AdminProfileContent({
             <CharterFact label="Governed entity" value={identity.organization.name} />
             <CharterFact
               label="Designated capacity"
-              value={identity.position || 'Faculty adviser'}
+              value={facultyPosition}
             />
             <div className="grid grid-cols-2 gap-space-sm pt-space-xs">
               <CharterFact label="Appointment date" value="Not provided" />
@@ -317,7 +318,7 @@ function AdminProfileContent({
           </div>
 
           <p className="mb-space-md font-body-sm text-body-sm leading-relaxed text-text-secondary">
-            The current account record identifies you as the faculty adviser for this organization.
+            The current account record identifies you as {facultyPosition} for this organization.
             Appointment dates and charter documents are not included in the available profile data.
           </p>
 

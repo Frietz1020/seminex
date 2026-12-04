@@ -13,6 +13,8 @@ import { CoverImageEditor, type CoverImageEditorHandle } from '../components/Cov
 import { EvaluationBuilder } from '../components/EvaluationBuilder';
 import { LoadingRegion, RetryButton, Skeleton, StateMessage } from '../../../components/ui/StateMessage';
 import { useResource } from '../../../hooks/useResource';
+import { canOrgMemberWrite } from '../../../data/positions';
+import { useOptionalOrgIdentity } from '../../../session/OrgIdentityProvider';
 import { getDraftReadiness } from '../readiness';
 import { legacyCoverDataUrlToFile } from '../coverImage';
 import { CERTIFICATE_RENDER_LIMITS, clampCertificateBox, isCertificateCanvasWithinLimits } from '../../../../supabase/functions/_shared/certificateConstraints';
@@ -115,6 +117,25 @@ function seminarCoverObjectPath(publicUrl: string | undefined, draftId: string):
 
 export default function SeminarEditorPage() {
   const { draftId = '' } = useParams();
+  const identity = useOptionalOrgIdentity();
+  if (!canOrgMemberWrite(identity?.position)) {
+    return (
+      <PageContainer>
+        <StateMessage
+          role="status"
+          icon="lock"
+          title="Read-only officer access"
+          action={
+            <Link to="/org/my-seminars" className={actionPrimary}>
+              Back to My Seminars
+            </Link>
+          }
+        >
+          Your officer position can view organization seminars and records, but cannot create or edit seminar drafts.
+        </StateMessage>
+      </PageContainer>
+    );
+  }
   return <SeminarEditorContent key={draftId || 'new'} draftId={draftId} />;
 }
 

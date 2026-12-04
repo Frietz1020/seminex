@@ -10,11 +10,12 @@ import { useNow } from '../../../hooks/useNow';
 import { useResource } from '../../../hooks/useResource';
 import { formatMediumDateTime } from '../../../shared/format';
 import { useOrgIdentity } from '../../../session/OrgIdentityProvider';
+import { canOrgMemberWrite } from '../../../data/positions';
 import { OrgStatusBadge } from '../components/OrgStatusBadge';
 import { getDraftReadiness } from '../readiness';
 import { getOrgLifecycle, isOrgRecentlyFinished } from '../seminarStatus';
 
-function SeminarCard({ seminar, now }: { seminar: OrgSeminar; now: number }) {
+function SeminarCard({ seminar, now, canWrite }: { seminar: OrgSeminar; now: number; canWrite: boolean }) {
   const status = getOrgLifecycle(seminar, now);
   const remaining = Math.max(0, seminar.capacity - seminar.registeredCount);
   return (
@@ -68,7 +69,7 @@ function SeminarCard({ seminar, now }: { seminar: OrgSeminar; now: number }) {
             Open seminar
             <Icon name="arrow_forward" size={16} />
           </Link>
-          {status === 'ongoing' && (
+          {canWrite && status === 'ongoing' && (
             <Link
               aria-label={`Open scanner for ${seminar.title}`}
               to={`/org/my-seminars/${seminar.id}/scanner`}
@@ -83,13 +84,10 @@ function SeminarCard({ seminar, now }: { seminar: OrgSeminar; now: number }) {
   );
 }
 
-function AttentionDraft({ draft }: { draft: SeminarDraft }) {
+function AttentionDraft({ draft, canWrite }: { draft: SeminarDraft; canWrite: boolean }) {
   const readiness = getDraftReadiness(draft);
-  return (
-    <Link
-      to={`/org/seminars/${draft.id}/edit`}
-      className="flex flex-col justify-between gap-space-md px-space-lg py-space-md transition-colors duration-150 hover:bg-surface-container-low sm:flex-row sm:items-center"
-    >
+  const content = (
+    <>
       <div className="flex min-w-0 items-start gap-space-md">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface-container-low text-primary">
           <Icon name={readiness.ready ? 'publish' : 'edit'} size={20} />
@@ -108,10 +106,27 @@ function AttentionDraft({ draft }: { draft: SeminarDraft }) {
           </span>
         </span>
       </div>
-      <span className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-surface-container-low px-4 font-body-sm-medium text-body-sm-medium text-primary">
-        {readiness.ready ? 'Review draft' : 'Continue editing'}
-        <Icon name="arrow_forward" size={16} />
-      </span>
+      {canWrite && (
+        <span className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-surface-container-low px-4 font-body-sm-medium text-body-sm-medium text-primary">
+          {readiness.ready ? 'Review draft' : 'Continue editing'}
+          <Icon name="arrow_forward" size={16} />
+        </span>
+      )}
+    </>
+  );
+  if (!canWrite) {
+    return (
+      <div className="flex flex-col justify-between gap-space-md px-space-lg py-space-md sm:flex-row sm:items-center">
+        {content}
+      </div>
+    );
+  }
+  return (
+    <Link
+      to={`/org/seminars/${draft.id}/edit`}
+      className="flex flex-col justify-between gap-space-md px-space-lg py-space-md transition-colors duration-150 hover:bg-surface-container-low sm:flex-row sm:items-center"
+    >
+      {content}
     </Link>
   );
 }
@@ -126,6 +141,7 @@ export default function OrgHomePage() {
   const [createError, setCreateError] = useState(false);
   const now = useNow();
   const { state: identity } = useOrgIdentity();
+  const canWrite = identity.status === 'success' ? canOrgMemberWrite(identity.data.position) : true;
   const listing = useResource(() => api.listOrgSeminars({ seminars: { pageSize: 999 }, drafts: { pageSize: 999 } }), 'org-home');
   if (now === null) {
     return (
@@ -180,11 +196,25 @@ export default function OrgHomePage() {
             Welcome back{identity.status === 'success' ? `, ${identity.data.firstName}` : ''}
           </h1>
         </div>
-        <button type="button" onClick={() => void createSeminar()} disabled={creating} className={actionPrimary}>
-          <Icon name="add" size={20} />
-          {creating ? 'Creating draft…' : 'Create seminar'}
-        </button>
+        {canWrite && (
+          <button type="button" onClick={() => void createSeminar()} disabled={creating} className={actionPrimary}>
+            <Icon name="add" size={20} />
+            {creating ? 'Creating draft…' : 'Create seminar'}
+          </button>
+        )}
       </header>
+
+      {!canWrite && (
+        <aside
+          role="status"
+          className="flex items-start gap-space-sm rounded-xl border border-border-subtle bg-surface-container-low p-space-md"
+        >
+          <Icon name="lock" size={20} className="mt-0.5 shrink-0 text-primary" />
+          <p className="font-body-sm text-body-sm text-text-secondary">
+            Your officer position has read-only access to organization seminars and attendance records.
+          </p>
+        </aside>
+      )}
 
       {createError && (
         <p role="alert" className="rounded-lg border border-danger-soft bg-danger-surface p-space-md text-danger-ink">
@@ -214,13 +244,17 @@ export default function OrgHomePage() {
           icon="event_note"
           title="Your organization workspace is ready"
           action={
-            <button type="button" onClick={() => void createSeminar()} className={actionPrimary}>
-              <Icon name="add" size={18} />
-              Create your first seminar
-            </button>
+            canWrite ? (
+              <button type="button" onClick={() => void createSeminar()} className={actionPrimary}>
+                <Icon name="add" size={18} />
+                Create your first seminar
+              </button>
+            ) : undefined
           }
         >
-          Create a seminar to start managing registrations and attendance.
+          {canWrite
+            ? 'Create a seminar to start managing registrations and attendance.'
+            : 'Published seminars and drafts from your organization will appear here.'}
         </StateMessage>
       )}
 
@@ -264,7 +298,7 @@ export default function OrgHomePage() {
               </div>
               <div className="divide-y divide-border-subtle">
                 {drafts.map((draft) => (
-                  <AttentionDraft key={draft.id} draft={draft} />
+                  <AttentionDraft key={draft.id} draft={draft} canWrite={canWrite} />
                 ))}
               </div>
             </section>
@@ -300,13 +334,23 @@ export default function OrgHomePage() {
                         {seminar.registeredCount} of {seminar.capacity} registered, {seminar.venue}
                       </p>
                     </div>
-                    <Link
-                      to={`/org/my-seminars/${seminar.id}/scanner`}
-                      className={actionPrimary}
-                    >
-                      <Icon name="qr_code_scanner" size={18} />
-                      <span>Open scanner</span>
-                    </Link>
+                    {canWrite ? (
+                      <Link
+                        to={`/org/my-seminars/${seminar.id}/scanner`}
+                        className={actionPrimary}
+                      >
+                        <Icon name="qr_code_scanner" size={18} />
+                        <span>Open scanner</span>
+                      </Link>
+                    ) : (
+                      <Link
+                        to={`/org/my-seminars/${seminar.id}`}
+                        className={actionTonal}
+                      >
+                        <span>View seminar</span>
+                        <Icon name="arrow_forward" size={16} />
+                      </Link>
+                    )}
                   </article>
                 ))}
               </div>
@@ -331,7 +375,7 @@ export default function OrgHomePage() {
             {active.length ? (
               <div className="grid gap-space-md sm:grid-cols-2 xl:grid-cols-3">
                 {active.slice(0, 3).map((seminar) => (
-                  <SeminarCard key={seminar.id} seminar={seminar} now={now} />
+                  <SeminarCard key={seminar.id} seminar={seminar} now={now} canWrite={canWrite} />
                 ))}
               </div>
             ) : (

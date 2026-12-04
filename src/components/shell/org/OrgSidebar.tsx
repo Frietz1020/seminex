@@ -93,7 +93,9 @@ export function OrgSidebar({
               <span className="font-body-sm-medium text-body-sm-medium text-on-surface">
                 {identity?.organization.department ?? 'Gordon College, CCS'}
               </span>
-              <span className="font-caption text-caption text-text-secondary">Faculty adviser</span>
+              <span className="font-caption text-caption text-text-secondary">
+                {identity?.position || 'Org. Adviser'}
+              </span>
             </div>
           ) : (
             <WorkspaceSwitcher identity={identity} variant="menu" />

@@ -187,12 +187,16 @@ export async function getOrgIdentity(): Promise<ApiResult<OrgIdentity>> {
   const firstName = names[0] ?? '';
   const lastName = names.slice(1).join(' ');
   const adviserId = membershipRow.role === 'adviser' ? userId : membershipRow.endorsed_by ?? '';
+  const adviserPosition =
+    membershipRow.role === 'adviser'
+      ? membershipRow.position?.trim() || 'Org. Adviser'
+      : 'Org. Adviser';
   const adviser: Adviser = {
     id: adviserId,
     email: membershipRow.role === 'adviser' ? profile.email : '',
     firstName: membershipRow.role === 'adviser' ? firstName : '',
     lastName: membershipRow.role === 'adviser' ? lastName : '',
-    title: 'Faculty adviser',
+    title: adviserPosition,
     organizationIds: [organizationId],
   };
   const organization = {
@@ -212,7 +216,7 @@ export async function getOrgIdentity(): Promise<ApiResult<OrgIdentity>> {
       ok: true,
       data: {
         role: 'adviser', accountId: userId, firstName, lastName, email: profile.email,
-        position: 'Faculty adviser', organization, adviser,
+        position: adviserPosition, organization, adviser,
         ...(avatarUrl ? { avatarUrl } : {}),
       },
     };
@@ -369,7 +373,11 @@ export async function orgSignIn(input: OrgSignInInput): Promise<ApiResult<OrgSig
 export async function listOrganizations(): Promise<ApiResult<Organization[]>> {
   const client = clientOrError();
   if (isApiFailure(client)) return client;
-  const { data, error } = await client.from('organizations').select('id,name,department').order('name');
+  const { data, error } = await client
+    .from('organizations')
+    .select('id,name,department')
+    .eq('is_active', true)
+    .order('name');
   if (error) return mapError(error);
   return {
     ok: true,

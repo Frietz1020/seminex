@@ -9,6 +9,8 @@ import { SelectMenu } from '../../../components/ui/SelectMenu';
 import { LoadingRegion, RetryButton, Skeleton, StateMessage } from '../../../components/ui/StateMessage';
 import { useNow } from '../../../hooks/useNow';
 import { useResource } from '../../../hooks/useResource';
+import { canOrgMemberWrite } from '../../../data/positions';
+import { useOptionalOrgIdentity } from '../../../session/OrgIdentityProvider';
 import { getDraftReadiness } from '../readiness';
 import { getOrgLifecycle } from '../seminarStatus';
 import { OrgStatusBadge } from '../components/OrgStatusBadge';
@@ -105,7 +107,7 @@ function LiveAttendanceWidget({ seminar }: { seminar: OrgSeminar }) {
   );
 }
 
-function SeminarCard({ seminar, now, ongoing = false }: { seminar: OrgSeminar; now: number; ongoing?: boolean }) {
+function SeminarCard({ seminar, now, ongoing = false, canWrite }: { seminar: OrgSeminar; now: number; ongoing?: boolean; canWrite: boolean }) {
   const status = getOrgLifecycle(seminar, now);
   const percent = seminar.capacity ? Math.min(100, Math.round(seminar.registeredCount / seminar.capacity * 100)) : 0;
   return (
@@ -167,7 +169,7 @@ function SeminarCard({ seminar, now, ongoing = false }: { seminar: OrgSeminar; n
               {ongoing ? 'Open live console' : 'Open seminar'}
               <Icon name="arrow_forward" size={16} />
             </Link>
-            {ongoing && (
+            {canWrite && ongoing && (
               <Link to={`/org/my-seminars/${seminar.id}/scanner`} aria-label={`Open scanner for ${seminar.title}`} className={actionTonal}>
                 <Icon name="qr_code_scanner" size={18} />
               </Link>
@@ -180,7 +182,7 @@ function SeminarCard({ seminar, now, ongoing = false }: { seminar: OrgSeminar; n
   );
 }
 
-function DraftCard({ draft, onDelete }: { draft: SeminarDraft; onDelete: (draft: SeminarDraft) => void }) {
+function DraftCard({ draft, canWrite, onDelete }: { draft: SeminarDraft; canWrite: boolean; onDelete: (draft: SeminarDraft) => void }) {
   const readiness = getDraftReadiness(draft);
   return (
     <article className="flex flex-col justify-between gap-space-md rounded-xl border border-border-subtle bg-surface-card p-space-lg sm:flex-row sm:items-center">
@@ -207,22 +209,24 @@ function DraftCard({ draft, onDelete }: { draft: SeminarDraft; onDelete: (draft:
           </p>
         )}
       </div>
-      <div className="flex shrink-0 flex-col gap-space-sm sm:flex-row">
-        {!draft.deletionRequestedAt && (
-          <Link to={`/org/seminars/${draft.id}/edit`} className={actionTonal}>
-            Continue editing
-            <Icon name="edit" size={16} />
-          </Link>
-        )}
-        <button
-          type="button"
-          onClick={() => onDelete(draft)}
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-danger/30 px-4 font-body-sm-medium text-body-sm-medium text-danger hover:bg-danger-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger"
-        >
-          <Icon name="delete" size={18} />
-          {draft.deletionRequestedAt ? 'Retry deletion' : 'Delete draft'}
-        </button>
-      </div>
+      {canWrite && (
+        <div className="flex shrink-0 flex-col gap-space-sm sm:flex-row">
+          {!draft.deletionRequestedAt && (
+            <Link to={`/org/seminars/${draft.id}/edit`} className={actionTonal}>
+              Continue editing
+              <Icon name="edit" size={16} />
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={() => onDelete(draft)}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-danger/30 px-4 font-body-sm-medium text-body-sm-medium text-danger hover:bg-danger-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger"
+          >
+            <Icon name="delete" size={18} />
+            {draft.deletionRequestedAt ? 'Retry deletion' : 'Delete draft'}
+          </button>
+        </div>
+      )}
     </article>
   );
 }
@@ -234,6 +238,8 @@ export default function OrgSeminarsPage() {
 
   const now = useNow();
   const navigate = useNavigate();
+  const identity = useOptionalOrgIdentity();
+  const canWrite = canOrgMemberWrite(identity?.position);
   const [params, setParams] = useSearchParams();
   const [filter, setFilter] = useState<View>('all');
   const [sort, setSort] = useState<Sort>('nearest');
@@ -367,11 +373,25 @@ export default function OrgSeminarsPage() {
         <div className="max-w-3xl">
           <h1 className="font-headline-xl text-headline-xl-mobile text-on-surface md:text-headline-xl">My seminars</h1>
         </div>
-        <button type="button" onClick={() => void createDraft()} disabled={creating} className={actionPrimary}>
-          <Icon name="add" size={20} />
-          {creating ? 'Creating draft…' : 'Create seminar'}
-        </button>
+        {canWrite && (
+          <button type="button" onClick={() => void createDraft()} disabled={creating} className={actionPrimary}>
+            <Icon name="add" size={20} />
+            {creating ? 'Creating draft…' : 'Create seminar'}
+          </button>
+        )}
       </header>
+
+      {!canWrite && (
+        <aside
+          role="status"
+          className="flex items-start gap-space-sm rounded-xl border border-border-subtle bg-surface-container-low p-space-md"
+        >
+          <Icon name="lock" size={20} className="mt-0.5 shrink-0 text-primary" />
+          <p className="font-body-sm text-body-sm text-text-secondary">
+            Your officer position has read-only access. Creating, editing, or deleting seminars is disabled.
+          </p>
+        </aside>
+      )}
 
       {createError && (
         <p role="alert" className="rounded-lg border border-danger-soft bg-danger-surface p-space-md text-danger-ink">
@@ -494,13 +514,17 @@ export default function OrgSeminarsPage() {
           icon="event_note"
           title="No seminars or drafts yet"
           action={
-            <button type="button" onClick={() => void createDraft()} className={actionPrimary}>
-              <Icon name="add" size={18} />
-              Create a seminar
-            </button>
+            canWrite ? (
+              <button type="button" onClick={() => void createDraft()} className={actionPrimary}>
+                <Icon name="add" size={18} />
+                Create a seminar
+              </button>
+            ) : undefined
           }
         >
-          Start a seminar draft to add its details, certificate, and evaluation.
+          {canWrite
+            ? 'Start a seminar draft to add its details, certificate, and evaluation.'
+            : 'Published seminars and drafts from your organization will appear here.'}
         </StateMessage>
       )}
 
@@ -523,7 +547,7 @@ export default function OrgSeminarsPage() {
               {ongoing.length ? (
                 <div className="grid gap-space-md">
                   {ongoing.map((seminar) => (
-                    <SeminarCard key={seminar.id} seminar={seminar} now={now} ongoing />
+                    <SeminarCard key={seminar.id} seminar={seminar} now={now} ongoing canWrite={canWrite} />
                   ))}
                 </div>
               ) : (
@@ -549,7 +573,7 @@ export default function OrgSeminarsPage() {
               {orderedUpcoming.length ? (
                 <div className="grid gap-space-md md:grid-cols-2 xl:grid-cols-3">
                   {orderedUpcoming.map((seminar) => (
-                    <SeminarCard key={seminar.id} seminar={seminar} now={now} />
+                    <SeminarCard key={seminar.id} seminar={seminar} now={now} canWrite={canWrite} />
                   ))}
                 </div>
               ) : (
@@ -576,7 +600,7 @@ export default function OrgSeminarsPage() {
               {visibleDrafts.length ? (
                 <div className="grid gap-space-md">
                   {visibleDrafts.map((draft) => (
-                    <DraftCard key={draft.id} draft={draft} onDelete={setPendingDraftDelete} />
+                    <DraftCard key={draft.id} draft={draft} canWrite={canWrite} onDelete={setPendingDraftDelete} />
                   ))}
                 </div>
               ) : (
@@ -599,7 +623,7 @@ export default function OrgSeminarsPage() {
               </h2>
               <div className="grid gap-space-md md:grid-cols-2 xl:grid-cols-3">
                 {cancelled.map((seminar) => (
-                  <SeminarCard key={seminar.id} seminar={seminar} now={now} />
+                  <SeminarCard key={seminar.id} seminar={seminar} now={now} canWrite={canWrite} />
                 ))}
               </div>
             </section>

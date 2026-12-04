@@ -41,3 +41,8 @@ export function useOrgIdentity(): OrgIdentityContextValue {
   if (!context) throw new Error('useOrgIdentity must be used inside OrgIdentityProvider.');
   return context;
 }
+
+export function useOptionalOrgIdentity(): OrgIdentity | null {
+  const context = useContext(OrgIdentityContext);
+  return context?.state.status === 'success' ? context.state.data : null;
+}

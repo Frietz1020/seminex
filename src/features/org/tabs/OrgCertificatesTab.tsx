@@ -18,9 +18,10 @@ import { dateTime, exportCertificateRecords, getAttendance } from '../seminarDet
 interface OrgCertificatesTabProps {
   seminar: OrgSeminar;
   now: number;
+  canWrite?: boolean;
 }
 
-export function OrgCertificatesTab({ seminar, now }: OrgCertificatesTabProps) {
+export function OrgCertificatesTab({ seminar, now, canWrite = true }: OrgCertificatesTabProps) {
   const id = seminar.id;
   const [downloadingCertificateId, setDownloadingCertificateId] = useState<string | null>(null);
   const [certificateDownloadError, setCertificateDownloadError] = useState(false);
@@ -315,7 +316,7 @@ export function OrgCertificatesTab({ seminar, now }: OrgCertificatesTabProps) {
                                 <Icon name="download" size={16} />
                                 {downloadingCertificateId === record.id ? 'Downloading…' : 'Download certificate'}
                               </button>
-                              {record.state === 'issued' && (
+                              {canWrite && record.state === 'issued' && (
                                 <button
                                   type="button"
                                   disabled={regeneratingCertificateId !== null || downloadingCertificateId !== null}

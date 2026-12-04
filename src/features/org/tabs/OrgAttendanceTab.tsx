@@ -12,9 +12,10 @@ import { dateTime, getAttendance } from '../seminarDetailsHelpers';
 interface OrgAttendanceTabProps {
   seminar: OrgSeminar;
   now: number;
+  canWrite?: boolean;
 }
 
-export function OrgAttendanceTab({ seminar, now }: OrgAttendanceTabProps) {
+export function OrgAttendanceTab({ seminar, now, canWrite = true }: OrgAttendanceTabProps) {
   const roster = useResource(() => api.listOrgRoster(seminar.id), `org-roster-${seminar.id}`, (items) => items.length === 0);
   const ledger = useResource(() => api.listLedger(seminar.id), `org-ledger-${seminar.id}`, (items) => items.length === 0);
 
@@ -34,7 +35,7 @@ export function OrgAttendanceTab({ seminar, now }: OrgAttendanceTabProps) {
               Attendance &amp; scanner
             </h2>
           </div>
-          {seminar.seminarType !== 'webinar' && (
+          {canWrite && seminar.seminarType !== 'webinar' && (
             <Link to={`/org/my-seminars/${seminar.id}/scanner`} className={actionPrimary}>
               <Icon name="qr_code_scanner" size={18} />
               Open scanner
@@ -73,7 +74,7 @@ export function OrgAttendanceTab({ seminar, now }: OrgAttendanceTabProps) {
       </section>
 
       {seminar.seminarType === 'webinar' && (
-        <WebinarProofReview seminarId={seminar.id} roster={attendees} onReviewed={() => ledger.reload()} />
+        <WebinarProofReview seminarId={seminar.id} roster={attendees} readOnly={!canWrite} onReviewed={() => ledger.reload()} />
       )}
 
       <div className="grid grid-cols-1 items-start gap-space-lg xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
@@ -188,7 +189,7 @@ export function OrgAttendanceTab({ seminar, now }: OrgAttendanceTabProps) {
                 Saved check-in, check-out, correction, and sync details for this seminar.
               </p>
             </div>
-            {seminar.seminarType !== 'webinar' && (
+            {canWrite && seminar.seminarType !== 'webinar' && (
               <Link to={`/org/my-seminars/${seminar.id}/scanner`} className={actionTonal}>
                 <Icon name="qr_code_scanner" size={18} />
                 Launch scanner
