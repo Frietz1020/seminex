@@ -2,7 +2,7 @@
 title: Schema & Tables
 aliases: [Database Schema, Tables, Storage Buckets, ER Diagram]
 tags: [schema, database]
-updated: 2026-11-27
+updated: 2026-12-04
 status: active
 ---
 
@@ -51,6 +51,19 @@ erDiagram
 | `public.certificate_issuances` | Issued/pending certificates (`serial` `SNX-...`, `template_snapshot`, `status`, `object_path`, `issued_at`) | Finalized by `issue-certificate` Edge Function |
 | `private.registration_scan_challenges` | Opaque 64-hex attendance QR tokens (`challenge`, `expires_at`, used state per mode) | Private schema — inaccessible to client queries |
 | `public.certificate_regeneration_audit` | Audit trail for regenerated PDFs (`actor_user_id`, `request_id`, `previous_object_path`, `new_object_path`) | Service-role write only |
+
+## Performance & Keyset Pagination Indexes (`20261204010000`)
+
+Six composite/lookup indexes added in `20261204010000_optimize_queries_indexes_and_pagination.sql`:
+
+| Index Name | Table & Columns | Purpose |
+| --- | --- | --- |
+| `evaluation_responses_seminar_id_id_idx` | `public.evaluation_responses (seminar_id, id)` | Keyset pagination in `get_org_seminar_evaluation` |
+| `attendance_ledger_seminar_event_at_id_desc_idx` | `public.attendance_ledger (seminar_id, event_at desc, id desc)` | Keyset pagination in `list_attendance_ledger` and adviser audit feed |
+| `webinar_proofs_student_seminar_submitted_idx` | `public.webinar_proofs (student_user_id, seminar_id, submitted_at)` | Fast student proof lookup and pre-checks |
+| `certificate_regeneration_audit_issuance_id_idx` | `public.certificate_regeneration_audit (issuance_id)` | Join lookup by issuance |
+| `certificate_regeneration_audit_registration_id_idx` | `public.certificate_regeneration_audit (registration_id)` | Join lookup in `list_adviser_audit_events` |
+| `seminar_drafts_editing_seminar_id_idx` | `public.seminar_drafts (editing_seminar_id)` | Lookup of in-progress edit drafts for a published seminar |
 
 ## Views (1 Total)
 - `public.registration_read_model` (`security_invoker = true`): Projects student registrations with computed confirmation window state and attendance/evaluation timestamps.

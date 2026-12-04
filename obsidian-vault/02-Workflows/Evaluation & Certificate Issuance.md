@@ -2,7 +2,7 @@
 title: Evaluation & Certificate Issuance
 aliases: [Evaluations, Certificates, PDF Generation]
 tags: [workflow, edge-function]
-updated: 2026-11-27
+updated: 2026-12-04
 status: active
 ---
 
@@ -44,4 +44,8 @@ sequenceDiagram
 - **Viewing & Downloading (`HistorySummaryPage.tsx`, `src/api/certificates.ts`):**
   - `getCertificate(seminarId)` ensures issuance via `issue-certificate`, reads `object_path` via `get_my_certificate`, creates a 60s signed URL from the private `certificates` bucket, and returns the PDF `Blob` for inline preview and download.
 - **Regeneration (`regenerate-certificate` Edge Function):**
-  - Org officers can regenerate an issued certificate after updating a seminar's template; writes a new path `<seminarId>/<registrationId>/<requestId>.pdf` and records an audit row in `certificate_regeneration_audit`.
+  - Org officers (`role = 'org_member'`, advisers excluded) can regenerate an issued certificate repeatedly after updating a seminar's template; `isValidCertificateObjectPath` accepts both the initial `<seminarId>/<registrationId>.pdf` and versioned `<seminarId>/<registrationId>/<requestId>.pdf` paths with lowercase UUID normalization (`normalizeRegistrationId`), writes a new versioned PDF, and records an audit row in `certificate_regeneration_audit`.
+- **Set-Based Evaluation Aggregation (`private.evaluation_question_aggregates`):**
+  - Org evaluation analytics (`get_org_seminar_evaluation`) compute per-question counts, means, distributions, and top-3 paragraph comments in a single set-based SQL CTE query rather than per-question loops.
+- **Webinar Proof Prerequisite (`upload-webinar-proof`):**
+  - Before uploading up to 5 MB to `webinar-proofs`, the Edge Function pre-checks caller-provided `idempotencyKey` replay, seminar publication/time window, confirmed registration, and active proof conflicts so ineligible uploads fail fast without writing orphan files.

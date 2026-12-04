@@ -2,11 +2,11 @@
 title: Migrations Timeline
 aliases: [SQL Migrations, Database History]
 tags: [schema, database]
-updated: 2026-11-27
+updated: 2026-12-04
 status: active
 ---
 
-# Supabase Migrations Timeline (21 Migrations)
+# Supabase Migrations Timeline (23 Migrations)
 
 Back to [[Home]] | See also: [[Schema & Tables]], [[RPC Functions & Triggers]].
 
@@ -33,3 +33,5 @@ Back to [[Home]] | See also: [[Schema & Tables]], [[RPC Functions & Triggers]].
 | 19 | `20261116130000_attendance_qr_lifecycle_and_per_mode_once.sql` | Per-mode once-only QR enforcement + `endsAt + 60m` lifecycle |
 | 20 | `20261117100000_certificate_regeneration.sql` | `certificate_regeneration_audit` + regeneration input/finalize RPCs |
 | 21 | `20261122100000_restore_adviser_read_only_seminar_drafts.sql` | Restores adviser read-only policy on `seminar_drafts` |
+| 22 | `20261204000000_enforce_org_member_on_draft_delete_and_cert_regen.sql` | Restricts `seminar_drafts` DELETE policy and certificate regeneration RPCs (`get_certificate_regeneration_input`, `finalize_certificate_regeneration`) to active `org_member` role |
+| 23 | `20261204010000_optimize_queries_indexes_and_pagination.sql` | Adds 6 indexes, rewrites `private.evaluation_question_aggregates` as set-based SQL, adds keyset pagination on roster/ledger/proof/certificate/adviser RPCs, and adds `get_adviser_seminar_dashboard` and `list_adviser_audit_events` |

@@ -2,7 +2,7 @@
 title: Routing & Portals
 aliases: [Routes, Pages, AppRoutes]
 tags: [frontend, architecture]
-updated: 2026-11-27
+updated: 2026-12-04
 status: active
 ---
 
@@ -14,7 +14,7 @@ Back to [[Home]] | See also: [[System Overview]], [[Security & Access Control]],
 | Path | Page Component | Purpose |
 | --- | --- | --- |
 | `/` | `LandingPage` | Portal selection landing page |
-| `/terms`, `/security` | `TermsOfUsePage`, `SecurityPolicyPage` | Editorial policy pages |
+| `/terms`, `/privacy`, `/security` | `TermsOfUsePage`, `PrivacyPolicyPage`, `SecurityPolicyPage` | Editorial policy pages (linked from auth consent checkboxes and legal cards) |
 | `/sign-in`, `/sign-up` | `SignInPage`, `SignUpPage` | Student Portal auth (Student ID + 3-step OTP sign-up) |
 | `/organization/sign-in`, `/organization/sign-up` | `OrganizationSignInPage`, `OrganizationSignUpPage` | Org Officer auth (uniform Student ID sign-in) |
 | `/admin/sign-in` | `AdminSignInPage` | Faculty Adviser email sign-in |
@@ -38,7 +38,7 @@ Back to [[Home]] | See also: [[System Overview]], [[Security & Access Control]],
 | --- | --- | --- |
 | `/org` | `OrgHomePage` | 4-KPI strip, Drafts needing attention, Live attendance check-in strip, Active & upcoming seminars |
 | `/org/my-seminars` | `OrgSeminarsPage` | Active seminars & drafts management |
-| `/org/my-seminars/:id` | `OrgSeminarDetailsPage` | 16:9 hero, live sample certificate preview, side-by-side Attendance verification & ledger, Evaluation overview, Certificates tab, multi-format export |
+| `/org/my-seminars/:id` | `OrgSeminarDetailsPage` | 16:9 hero and 5 lazy-fetching hash-synced tabs (`OrgDetailsTab`, `OrgRegistrationsTab`, `OrgAttendanceTab`, `OrgEvaluationTab`, `OrgCertificatesTab`), live sample certificate preview, multi-format export |
 | `/org/my-seminars/:id/scanner` | `OrgScannerPage` | 2-column live QR + manual check-in console with structured verification modal |
 | `/org/seminars/:draftId/edit` | `SeminarEditorPage` | 4-step editor (16:9 `CoverImageEditor`, `CertificateDesigner`, `EvaluationBuilder`, Publish) |
 | `/org/history`, `/org/profile` | `OrgHistoryPage`, `OrgProfilePage` | Archived seminars with `.csv`/`.md`/`.xlsx` export; locked org fields + editable officer details |
@@ -52,3 +52,7 @@ Back to [[Home]] | See also: [[System Overview]], [[Security & Access Control]],
 | `/org/adviser/seminars` | `AdminSeminarsPage` | Read-only seminar oversight + multi-format export |
 | `/org/adviser/audit-log` | `AdminAuditLogPage` | Activity audit log + multi-format export |
 | `/org/adviser/profile` | `AdminProfilePage` | Adviser profile & sign-out |
+
+## Fallback Routing
+- `*` renders `NotFoundPage` (`src/app/NotFoundPage.tsx`), which is role-aware and routes signed-in users back to their portal home (`/home`, `/org`, or `/org/adviser/requests`) or `/` when signed out.
+- Unused/unbuilt stub routes have been removed; all active routes map to implemented lazy-loaded pages.

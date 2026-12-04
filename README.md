@@ -74,13 +74,16 @@ npx supabase test db
 
 ### Deploying Edge Functions
 
-Seminex uses three Deno Edge Functions (`issue-certificate`, `regenerate-certificate`, `upload-webinar-proof`):
+Seminex uses four Deno Edge Functions (`issue-certificate`, `regenerate-certificate`, `upload-webinar-proof`, `upload-seminar-cover`):
 
 ```bash
 npx supabase functions deploy issue-certificate --project-ref <project-ref> --yes
 npx supabase functions deploy regenerate-certificate --project-ref <project-ref> --yes
 npx supabase functions deploy upload-webinar-proof --project-ref <project-ref> --yes
+npx supabase functions deploy upload-seminar-cover --project-ref <project-ref> --yes
 ```
+
+Set the `ALLOWED_ORIGINS` Supabase Edge Function secret (comma-separated origin allowlist, no `*` wildcards) when deploying to custom or preview domains. Default origins are `https://seminex.vercel.app`, `http://localhost:5173`, and `http://127.0.0.1:5173`.
 
 ## Scripts
 
@@ -92,27 +95,29 @@ npx supabase functions deploy upload-webinar-proof --project-ref <project-ref> -
 | `npm run build` | Type-check and build `dist/` for production |
 | `npm run preview` | Preview the built bundle locally |
 | `npm run lint` | Run ESLint across `src/` |
-| `npm test` | Run Vitest unit tests |
+| `npm test` | Run Vitest unit test suites across `src/` (44 test files) |
+
+Database authorization and query tests run via `npx supabase test db` (13 pgTAP `.test.sql` suites plus 2 `.mjs` concurrency scripts in `supabase/tests/`), and Edge Function logic has Deno test suites under `supabase/functions/`.
 
 ## Project Structure
 
-- `src/app` — App entry, lazy-loaded portal routes, session & role guards
-- `src/api` — Supabase API adapters, offline read caches, shared domain types
-- `src/components` — Shared UI primitives, Student & Org shells, auth layouts
-- `src/features` — Feature screens (`home`, `seminars`, `evaluation`, `history`, `profile`, `org`, `admin`, `auth`, `guidelines`, `legal`)
-- `src/hooks` — Shared monotonic `serverClock`, `useNow`, `useResource`, `useOnlineStatus`, `useSidebarCollapsed`
-- `src/session` — Session storage, `ProfileProvider`, `OrgIdentityProvider`
-- `src/shared` — Multi-format table export utility (`.csv`, `.md`, `.xlsx`)
-- `supabase/` — 21 SQL migrations, RLS policies, triggers, and 3 Deno Edge Functions
-- `obsidian-vault/` — Complete Obsidian documentation vault (architecture, workflows, schemas, RPCs, APIs)
-- `public/` — Static assets and PWA icons
+- `src/app`: App entry, lazy-loaded portal routes, `ErrorBoundary`, role-aware `NotFoundPage`, session and role guards
+- `src/api`: Supabase API adapters, offline read caches, shared domain types
+- `src/components`: Shared UI primitives, Student and Org shells, auth layouts
+- `src/features`: Feature screens (`home`, `seminars`, `evaluation`, `history`, `profile`, `org`, `admin`, `auth`, `guidelines`, `legal`)
+- `src/hooks`: Shared monotonic `serverClock`, `useNow`, `useResource`, `useOnlineStatus`, `useSidebarCollapsed`
+- `src/session`: Session storage, `ProfileProvider`, `OrgIdentityProvider`, sign-out private data cleanup
+- `src/shared`: Formatting (`format.ts`), file download helper (`saveBlob.ts`), certificate render limits (`certificateConstraints.ts`), and zero-dependency table export (`exportTable.ts` for `.csv`, `.md`, `.xlsx`)
+- `supabase/`: 23 SQL migrations, RLS policies, triggers, pgTAP/concurrency tests, and 4 Deno Edge Functions
+- `obsidian-vault/`: Complete Obsidian documentation vault (architecture, workflows, schemas, RPCs, APIs)
+- `public/`: Static assets (`favicon.ico`, `og-image.png`, `sitemap.xml`, `robots.txt`, `llms.txt`)
 
 ## Core Architecture & Data Guarantees
 
-- **Authoritative Server Time:** Lifecycle transitions, confirmation windows, scan windows, and QR expiry are anchored to Postgres `get_server_time` via a shared monotonic clock (`src/hooks/serverClock.ts`) with sleep/resume recovery and zero local wall-clock fallback.
+- **Authoritative Server Time:** Writes, QR challenges, confirmation windows, scan windows, and evaluations rely strictly on authoritative Postgres `get_server_time` via a shared monotonic clock (`getEstimatedServerNow` in `src/hooks/serverClock.ts`) with sleep/resume recovery. Read-only offline cold-start views can use `getProvisionalNow()`, which applies the last persisted server offset until connectivity returns.
 - **Role-Scoped Portals:** Student Portal (`participant`, `org_member`), Organization Portal (`org_member`, Student ID sign-in), and Faculty Adviser Portal (`adviser`, institutional email sign-in) are enforced both in routing and Postgres RLS.
 - **Verifiable Certificates:** Submitting an evaluation creates an idempotent `SNX-...` issuance record and immediately invokes `issue-certificate` to render and store a private PDF (downloaded via 60-second signed URLs).
-- **Offline Support:** The PWA shell is precached and read-only caches keep saved seminars, tickets, and profiles accessible offline; state-changing actions require connectivity and are never silently queued.
+- **Offline Support:** The PWA shell is precached (`workbox-precache-*` caches are preserved on sign-out while account-scoped caches are cleared). Non-destructive merge caching (`mergeRegisteredItems`) preserves registered seminars across paginated/filtered listings, and `listHistory` maintains a read-only offline cache; state-changing actions require connectivity and are never silently queued.
 
 ## Contributing
 

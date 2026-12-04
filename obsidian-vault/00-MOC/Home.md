@@ -2,7 +2,7 @@
 title: Seminex Vault Home
 aliases: [Index, Seminex Home, MOC]
 tags: [moc, seminex]
-updated: 2026-11-27
+updated: 2026-12-04
 status: active
 ---
 
@@ -29,8 +29,8 @@ status: active
 ### 3. Database & Backend
 - [[Schema & Tables]] — All 14 Postgres tables, `registration_read_model` view, ER diagram, and 4 Storage buckets
 - [[RPC Functions & Triggers]] — Complete catalog of `public.*` and `private.*` SQL functions and triggers
-- [[Migrations Timeline]] — Chronological index of all 21 Supabase migrations
-- [[Edge Functions]] — `issue-certificate`, `regenerate-certificate`, `upload-webinar-proof`, and `_shared` helpers
+- [[Migrations Timeline]]: Chronological index of all 23 Supabase migrations
+- [[Edge Functions]]: `issue-certificate`, `regenerate-certificate`, `upload-webinar-proof`, `upload-seminar-cover`, and `_shared` helpers
 
 ### 4. Frontend Reference
 - [[Routing & Portals]] — All routes across Public, Student, Organization, and Adviser portals
@@ -55,7 +55,7 @@ flowchart LR
     AUTH["Supabase Auth (OTP + JWT)"]
     PG["Postgres 17 (14 tables, RLS, 30+ RPCs)"]
     ST["Storage (4 buckets)"]
-    EF["Deno Edge Functions (3)"]
+    EF["Deno Edge Functions (4)"]
   end
 
   API -->|Auth| AUTH

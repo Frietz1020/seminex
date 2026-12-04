@@ -2,7 +2,7 @@
 title: RPC Functions & Triggers
 aliases: [SQL Functions, RPCs, Triggers]
 tags: [schema, database, api]
-updated: 2026-11-27
+updated: 2026-12-04
 status: active
 ---
 
@@ -32,23 +32,25 @@ Back to [[Home]] | See also: [[Schema & Tables]], [[API Client Reference]], [[Ed
 - `public.issue_attendance_challenge(p_seminar_id)` — Issues opaque 64-hex QR challenge valid until `endsAt + 60m`.
 - `public.record_org_challenge_scan(...)` — Validates QR challenge, enforces `time_in` / `time_out` transition & scan window, writes `attendance_ledger`.
 - `public.record_org_scan(...)` — Records manual 9-digit Student ID attendance with optional reason and idempotency key.
-- `public.list_org_roster(p_seminar_id)` / `public.list_attendance_ledger(p_seminar_id)` — Org attendance inspection.
-- `public.register_webinar_proof(...)` / `public.review_webinar_proof(...)` / `public.list_webinar_proofs(p_seminar_id)` — Webinar screenshot workflow.
+- `public.list_org_roster(p_seminar_id, p_cursor, p_page_size)` / `public.list_attendance_ledger(p_seminar_id, p_cursor, p_page_size)`: Org attendance inspection with optional keyset pagination (`p_page_size` up to 500).
+- `public.register_webinar_proof(...)` / `public.review_webinar_proof(...)` / `public.list_webinar_proofs(p_seminar_id, p_cursor, p_page_size)`: Webinar screenshot workflow with optional keyset pagination.
 
 ### Evaluations & Certificates
 - `public.list_evaluations_due()` — Lists seminars where attendance is met and evaluation is pending.
 - `public.get_evaluation_survey(p_seminar_id)` — Returns active survey version for eligible participant.
 - `public.submit_evaluation(p_seminar_id, p_survey_id, p_survey_version, p_answers)` — Validates answers, inserts response, triggers pending `certificate_issuances` row, returns `{ submittedAt, certificateSerial }`.
-- `public.get_org_seminar_evaluation(p_seminar_id, p_cursor, p_page_size)` — Anonymous aggregates & paginated responses.
-- `public.get_my_certificate(p_seminar_id)` — Returns student's certificate issuance row (`status`, `object_path`, `serial`).
-- `public.get_certificate_generation_input(p_seminar_id)` — Supplies template snapshot + student/seminar metadata to `issue-certificate`.
-- `public.finalize_certificate_issuance(p_registration_id, p_object_path)` — Service-role RPC marking certificate `issued`.
-- `public.get_org_seminar_certificates(p_seminar_id)` — Returns seminar template + participant certificate states.
-- `public.get_certificate_regeneration_input(p_registration_id)` / `public.finalize_certificate_regeneration(...)` — Org PDF regeneration + audit logging.
+- `public.get_org_seminar_evaluation(p_seminar_id, p_cursor, p_page_size)`: Anonymous aggregates (via set-based `private.evaluation_question_aggregates`) & keyset-paginated responses.
+- `public.get_my_certificate(p_seminar_id)`: Returns student's certificate issuance row (`status`, `object_path`, `serial`).
+- `public.get_certificate_generation_input(p_seminar_id)`: Supplies template snapshot + student/seminar metadata to `issue-certificate`.
+- `public.finalize_certificate_issuance(p_registration_id, p_object_path)`: Service-role RPC marking certificate `issued`.
+- `public.get_org_seminar_certificates(p_seminar_id [, p_cursor, p_page_size])`: Returns seminar template, participant certificate states, and `nextCursor` (1-arg overload retained for backward compatibility; 3-arg overload supports keyset pagination).
+- `public.get_certificate_regeneration_input(p_registration_id)` / `public.finalize_certificate_regeneration(...)`: Org PDF regeneration + audit logging, restricted to active `org_member` role (`20261204000000`).
 
 ### Adviser Governance
-- `public.list_adviser_org_requests()` / `public.decide_adviser_org_request(...)`
-- `public.list_adviser_org_members()` / `public.update_adviser_member_position(...)` / `public.remove_adviser_member(...)`
+- `public.list_adviser_org_requests([p_cursor, p_page_size])` / `public.decide_adviser_org_request(...)`: Keyset-paginated 2-arg overload alongside 0-arg compatibility wrapper.
+- `public.list_adviser_org_members([p_cursor, p_page_size])` / `public.update_adviser_member_position(...)` / `public.remove_adviser_member(...)`: Keyset-paginated 2-arg overload alongside 0-arg compatibility wrapper.
+- `public.get_adviser_seminar_dashboard(p_cursor, p_page_size)`: Batched adviser seminar list with pre-aggregated registration, time-in, completion, evaluation, and issued certificate metrics.
+- `public.list_adviser_audit_events(p_cursor, p_page_size, p_action_key, p_from, p_through)`: Unified, keyset-paginated adviser audit feed across access requests, decisions, appointments, drafts, attendance ledger, certificate regenerations, and cancelled seminars.
 
 ## Private Helper Functions & Triggers (12 Triggers)
 

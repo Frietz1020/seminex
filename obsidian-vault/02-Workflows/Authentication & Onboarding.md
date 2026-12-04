@@ -2,7 +2,7 @@
 title: Authentication & Onboarding
 aliases: [Auth Flow, Sign In, Sign Up]
 tags: [workflow, security, frontend]
-updated: 2026-11-27
+updated: 2026-12-04
 status: active
 ---
 
@@ -14,14 +14,15 @@ Back to [[Home]] | See also: [[Security & Access Control]], [[Routing & Portals]
 
 1. **Student Portal (`/sign-in`, `/sign-up`):**
    - Students sign in with their 9-digit Student ID (`20XXXXXXX`, mapped internally to `<studentId>@gordoncollege.edu.ph` in `src/api/auth.ts`) and password.
-   - Sign-up is a 3-step horizontal flow (`StepProgress`): Institutional Email OTP verification (`OtpField`) → Student Details (Student ID, Name, Program CS/IT/EMC, Year 1–4, Block A–F) → Password setup (`PasswordRules`).
+   - Sign-up is a 3-step horizontal flow (`StepProgress`): Institutional Email OTP verification (`OtpField`) → Student Details (Student ID, Name, Program CS/IT/EMC, Year 1–4, Block A–F) → Password setup (`PasswordRules`) with required Terms of Use (`/terms`) and Privacy Policy (`/privacy`) consent checkboxes.
    - Database trigger `on_auth_user_created_or_email_changed` (`private.sync_auth_user_profile()`) creates/syncs `public.profiles`.
+   - Unmapped or unexpected auth errors display fallback error alerts rather than failing silently.
 
 2. **Organization Portal (`/organization/sign-in`, `/organization/sign-up`):**
    - Strictly Student ID sign-in (`OrganizationSignInPage.tsx`, uniform with `SignInPage.tsx`).
-   - `api.orgSignIn()` checks active membership in `public.organization_memberships`.
+   - `api.orgSignIn()` checks active membership in `public.organization_memberships`, caches the resolved `SessionIdentity` (`saveCachedIdentity`) on success, and broadcasts `seminex:session-changed`.
    - If the student has no active membership (`none` / `pending` / `rejected`), the UI offers direct links to `/home`, `/organization/request-access`, or `/organization/request-status`.
-   - Officers requesting access call `public.complete_org_signup(...)` or submit an `organization_access_requests` row for [[Adviser Governance Workflow|Adviser approval]].
+   - Organization sign-up (`OrganizationSignUpPage.tsx`) also requires explicit Terms of Use and Privacy Policy consent checkboxes and calls `public.complete_org_signup(...)` or submits an `organization_access_requests` row for [[Adviser Governance Workflow|Adviser approval]].
 
 3. **Faculty Adviser Portal (`/admin/sign-in`):**
    - Faculty advisers sign in with their institutional email address and land directly on `/org/adviser/requests`.

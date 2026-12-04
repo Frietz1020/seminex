@@ -2,7 +2,7 @@
 title: System Overview
 aliases: [Architecture, Tech Stack]
 tags: [architecture, seminex]
-updated: 2026-11-27
+updated: 2026-12-04
 status: active
 ---
 
@@ -15,12 +15,12 @@ Back to [[Home]].
 | Layer | Technology | Version / Notes |
 | --- | --- | --- |
 | Frontend | React + TypeScript + Vite | React 19.3, TS 5.9, Vite 8.3 |
-| Styling | Tailwind CSS v4 + `@tailwindcss/vite` | Warm maroon-and-cream academic theme (`#7A1C1C` / `#FAF8F5`) |
-| Routing | `react-router-dom` | v7.18, route-level `React.lazy` code splitting |
+| Styling | Tailwind CSS v4 + `@tailwindcss/vite` | Warm maroon-and-cream academic theme with OKLCH color tokens |
+| Routing | `react-router-dom` | v7.18, route-level `React.lazy` code splitting, `ErrorBoundary`, role-aware `NotFoundPage` |
 | Icons & Fonts | `@material-symbols/svg-400`, `@fontsource/outfit`, `@fontsource/dm-sans` | 16 Google Fonts loaded for Certificate Designer |
 | PWA & QR | `vite-plugin-pwa`, `qrcode.react`, `jsqr`, `jspdf` | Pre-cached app shell, client-side QR rendering & fallback decoding |
 | Backend / DB | Supabase (PostgreSQL 17, PostgREST, GoTrue, Storage) | Row-Level Security + `SECURITY DEFINER` RPCs |
-| Edge Runtime | Supabase Edge Functions (Deno) | `resvg-wasm`, `pdf-lib`, `@jsquash/webp`, `pngjs` |
+| Edge Runtime | Supabase Edge Functions (Deno, 4 functions) | `resvg-wasm`, `pdf-lib`, `@jsquash/webp`, `pngjs`, `_shared/cors.ts` |
 | Hosting | Vercel (SPA) + Supabase Cloud | Project ref: `davqbdrwsmgwpezqnaoy` |
 
 ## Three Portals, One Application
