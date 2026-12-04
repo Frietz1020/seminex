@@ -161,7 +161,7 @@ function AdminProfileContent({
             <div className="flex items-center gap-space-sm">
               <Icon name="badge" size={22} className="text-primary" />
               <h2 className="font-title-md text-title-md text-on-surface">
-                Adviser Identity &amp; Accreditation
+                Adviser identity &amp; accreditation
               </h2>
             </div>
           </div>
@@ -232,7 +232,7 @@ function AdminProfileContent({
             <div className="flex items-center gap-space-sm">
               <Icon name="fact_check" size={22} className="text-primary" />
               <h2 className="font-title-md text-title-md text-on-surface">
-                Advisory Term Oversight Summary
+                Advisory term oversight summary
               </h2>
             </div>
             <span className="font-label-sm text-label-sm text-text-secondary">
@@ -304,7 +304,7 @@ function AdminProfileContent({
                 <Icon name="verified_user" size={18} />
               </span>
               <h2 className="whitespace-nowrap font-title-md text-title-md font-semibold text-on-surface">
-                Appointment Charter
+                Appointment charter
               </h2>
             </div>
           </div>
