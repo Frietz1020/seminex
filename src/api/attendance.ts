@@ -53,7 +53,9 @@ function failure<T>(code: ApiErrorCode): ApiResult<T> {
 }
 
 function program(value: unknown): OrgRegistration['program'] {
-  return value === 'CS' || value === 'IT' || value === 'EMC' ? value : null;
+  return value === 'CS' || value === 'IT' || value === 'EMC-DAT' || value === 'EMC-GD' || value === 'EMC'
+    ? value
+    : null;
 }
 
 function yearLevel(value: unknown): OrgRegistration['yearLevel'] {

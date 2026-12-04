@@ -14,11 +14,12 @@ import type { getOrgLifecycle } from '../seminarStatus';
 interface OrgEvaluationTabProps {
   seminar: OrgSeminar;
   status: ReturnType<typeof getOrgLifecycle>;
+  canWrite?: boolean;
   editing: boolean;
   onOpenEditor: () => Promise<void>;
 }
 
-export function OrgEvaluationTab({ seminar, status, editing, onOpenEditor }: OrgEvaluationTabProps) {
+export function OrgEvaluationTab({ seminar, status, canWrite = true, editing, onOpenEditor }: OrgEvaluationTabProps) {
   const id = seminar.id;
   const [evaluationView, setEvaluationView] = useState<'overview' | 'responses'>('overview');
   const [additionalEvaluationResponses, setAdditionalEvaluationResponses] = useState<{
@@ -95,15 +96,17 @@ export function OrgEvaluationTab({ seminar, status, editing, onOpenEditor }: Org
                 });
               }}
             />
-            <button
-              type="button"
-              disabled={editing || status === 'finished' || status === 'cancelled'}
-              onClick={() => void onOpenEditor()}
-              className={actionPrimary}
-            >
-              <Icon name="edit" size={18} />
-              Edit evaluation
-            </button>
+            {canWrite && (
+              <button
+                type="button"
+                disabled={editing || status === 'finished' || status === 'cancelled'}
+                onClick={() => void onOpenEditor()}
+                className={actionPrimary}
+              >
+                <Icon name="edit" size={18} />
+                Edit evaluation
+              </button>
+            )}
           </div>
         </div>
         {evaluationExportError && (

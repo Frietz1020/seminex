@@ -50,7 +50,7 @@ export type ApiResult<T> =
   | { ok: true; data: T; fromCache?: boolean }
   | { ok: false; error: ApiError };
 
-export type Program = 'CS' | 'IT' | 'EMC';
+export type Program = 'CS' | 'IT' | 'EMC-DAT' | 'EMC-GD' | 'EMC';
 export type YearLevel = 1 | 2 | 3 | 4;
 export type Block = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
 

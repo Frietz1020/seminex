@@ -6,6 +6,8 @@ import { Icon } from '../../../components/ui/Icon';
 import { LoadingRegion, RetryButton, Skeleton, StateMessage } from '../../../components/ui/StateMessage';
 import { useNow } from '../../../hooks/useNow';
 import { useResource } from '../../../hooks/useResource';
+import { canOrgMemberWrite } from '../../../data/positions';
+import { useOptionalOrgIdentity } from '../../../session/OrgIdentityProvider';
 import { OrgSeminarHeader } from '../components/OrgSeminarHeader';
 import { orgActionPrimary as actionPrimary } from '../orgActionStyles';
 import { getOrgLifecycle } from '../seminarStatus';
@@ -24,6 +26,8 @@ function initialTab(): SeminarTab {
 export default function OrgSeminarDetailsPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const identity = useOptionalOrgIdentity();
+  const canWrite = canOrgMemberWrite(identity?.position);
   const [editing, setEditing] = useState(false);
   const [editError, setEditError] = useState(false);
   const [activeTab, setActiveTab] = useState<SeminarTab>(initialTab);
@@ -125,6 +129,7 @@ export default function OrgSeminarDetailsPage() {
       <OrgSeminarHeader
         seminar={seminar}
         status={status}
+        canWrite={canWrite}
         editing={editing}
         editError={editError}
         archiving={archiving}
@@ -174,11 +179,11 @@ export default function OrgSeminarDetailsPage() {
 
       {activeTab === 'details' && <OrgDetailsTab seminar={seminar} onSelectTab={selectTab} />}
       {activeTab === 'registrations' && <OrgRegistrationsTab seminar={seminar} now={now} />}
-      {activeTab === 'attendance' && <OrgAttendanceTab seminar={seminar} now={now} />}
+      {activeTab === 'attendance' && <OrgAttendanceTab seminar={seminar} now={now} canWrite={canWrite} />}
       {activeTab === 'evaluation' && (
-        <OrgEvaluationTab seminar={seminar} status={status} editing={editing} onOpenEditor={openEditor} />
+        <OrgEvaluationTab seminar={seminar} status={status} canWrite={canWrite} editing={editing} onOpenEditor={openEditor} />
       )}
-      {activeTab === 'certificates' && <OrgCertificatesTab seminar={seminar} now={now} />}
+      {activeTab === 'certificates' && <OrgCertificatesTab seminar={seminar} now={now} canWrite={canWrite} />}
     </PageContainer>
   );
 }

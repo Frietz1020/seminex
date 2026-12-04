@@ -12,11 +12,18 @@ export interface AcademicOption {
 export const PROGRAMS: readonly AcademicOption[] = [
   { value: 'CS', label: 'Computer Science' },
   { value: 'IT', label: 'Information Technology' },
-  { value: 'EMC', label: 'Entertainment and Multimedia Computing' },
+  { value: 'EMC-DAT', label: 'Entertainment and Multimedia Computing - Digital Animation' },
+  { value: 'EMC-GD', label: 'Entertainment and Multimedia Computing - Game Development' },
 ];
 
-/** Short program codes for the top bar. ASSUMED: confirm the official codes with the college. */
-const PROGRAM_CODES: Record<Program, string> = { CS: 'BSCS', IT: 'BSIT', EMC: 'BSEMC' };
+/** Short program codes for the top bar and badges. */
+const PROGRAM_CODES: Record<Program, string> = {
+  CS: 'BSCS',
+  IT: 'BSIT',
+  'EMC-DAT': 'BSEMC - DAT',
+  'EMC-GD': 'BSEMC - GD',
+  EMC: 'BSEMC',
+};
 
 export function programCode(program: Program): string {
   return PROGRAM_CODES[program];
@@ -35,6 +42,7 @@ export const BLOCKS: readonly AcademicOption[] = ['A', 'B', 'C', 'D', 'E', 'F'].
 }));
 
 export function programLabel(program: Program): string {
+  if (program === 'EMC') return 'Entertainment and Multimedia Computing';
   return PROGRAMS.find((option) => option.value === program)?.label ?? program;
 }
 

@@ -9,7 +9,6 @@ import { ActivityCard } from '../components/ActivityCard';
 import { IdentityCard } from '../components/IdentityCard';
 import { ProfileForm } from '../components/ProfileForm';
 import { SignOutCard } from '../components/SignOutCard';
-import { DataPrivacyCard } from '../../legal/DataPrivacyCard';
 
 export default function ProfilePage() {
   const { state, reload, replace } = useProfile();
@@ -67,7 +66,6 @@ export default function ProfilePage() {
               />
               <ActivityCard />
               <SignOutCard />
-              <DataPrivacyCard />
             </div>
             <div>
               <ProfileForm profile={profile} onSaved={replace} />

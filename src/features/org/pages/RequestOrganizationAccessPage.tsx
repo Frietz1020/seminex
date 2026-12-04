@@ -12,12 +12,10 @@ import { useResource } from '../../../hooks/useResource';
 import { useNow } from '../../../hooks/useNow';
 import { useSession } from '../../../session/useSession';
 import { STUDENT_EMAIL_DOMAIN } from '../../../config';
+import { programCode, programLabel } from '../../../data/academic';
+import { OFFICER_POSITION_OPTIONS } from '../../../data/positions';
 import { getAcademicPeriod } from '../../seminars/academicPeriod';
 import { validateSelection } from '../../auth/validation';
-
-const POSITIONS = [
-  'Event Director / Committee Head', 'President', 'Vice President', 'Secretary', 'Treasurer', 'Auditor', 'Public Relations Officer',
-].map((label) => ({ value: label, label }));
 
 export default function RequestOrganizationAccessPage() {
   const navigate = useNavigate();
@@ -47,7 +45,7 @@ export default function RequestOrganizationAccessPage() {
 
   const profile = profileState.status === 'success' ? profileState.data : null;
   const fullName = profile ? [profile.firstName, profile.middleInitial && `${profile.middleInitial}.`, profile.lastName].filter(Boolean).join(' ') : '';
-  const academic = profile ? `${profile.program === 'CS' ? 'BS Computer Science' : profile.program === 'IT' ? 'BS Information Technology' : 'BS Entertainment and Multimedia Computing'} (${profile.program} ${profile.yearLevel}-${profile.block})` : '';
+  const academic = profile ? `${programLabel(profile.program)} (${programCode(profile.program)} ${profile.yearLevel}-${profile.block})` : '';
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -98,7 +96,7 @@ export default function RequestOrganizationAccessPage() {
 
             {orgState.status === 'error' && <InlineError onRetry={reloadOrgs}>Recognized organizations could not be loaded.</InlineError>}
             <SelectField id="request-organization" label="Recognized student organization" required placeholder={orgState.status === 'loading' ? 'Loading organizations…' : 'Select your organization'} options={organizations} value={organizationId} error={errors.organization} disabled={orgState.status !== 'success'} onChange={(value) => setOrganizationId(value)} />
-            <SelectField id="request-position" label="Officer position" required placeholder="Select your appointed position" options={POSITIONS} value={position} error={errors.position} onChange={(value) => setPosition(value)} />
+            <SelectField id="request-position" label="Officer position" required placeholder="Select your appointed position" options={OFFICER_POSITION_OPTIONS} value={position} error={errors.position} onChange={(value) => setPosition(value)} />
             <div><label htmlFor="request-statement" className="mb-2 block text-sm font-semibold text-charcoal-900">Brief statement / mandate note <span className="font-normal text-charcoal-500">(Optional)</span></label><textarea id="request-statement" maxLength={300} rows={3} value={statement} onChange={(event) => setStatement(event.target.value)} aria-invalid={Boolean(errors.statement) || undefined} aria-describedby={errors.statement ? 'statement-error statement-count' : 'statement-count'} className="w-full resize-y rounded-control border border-charcoal-300 bg-surface-card px-4 py-3 text-base text-charcoal-900 focus:border-maroon focus:ring-2 focus:ring-maroon/30 md:text-sm" placeholder="Briefly describe your appointment or mandate." /><div id="statement-count" className="mt-1 flex justify-between text-xs text-charcoal-500"><span>Maximum 300 characters</span><span>{statement.length} / 300</span></div>{errors.statement && <p id="statement-error" role="alert" className="mt-1 text-sm text-danger">{errors.statement}</p>}</div>
             <div className="rounded-xl bg-surface-container-low p-4"><p className="font-caption text-caption font-semibold text-text-subtle">Appointment academic term</p><p className="mt-2 flex items-center gap-2 font-semibold text-charcoal-900"><Icon name="calendar_today" size={16} className="text-maroon" />{period ? `Academic Year ${period.academicYear}` : 'Checking academic calendar…'}</p><p className="mt-1 text-xs text-success">Active cycle, set by the Seminex academic calendar</p></div>
             <div className="rounded-xl border border-maroon/15 bg-maroon/5 p-4 text-sm leading-relaxed text-charcoal-700"><strong className="mb-1 flex items-center gap-2 text-charcoal-900"><Icon name="verified_user" size={16} className="text-maroon" />Advisory verification notice</strong>An appointed faculty adviser reviews your request. You can continue using your participant privileges while officer access is pending.</div>

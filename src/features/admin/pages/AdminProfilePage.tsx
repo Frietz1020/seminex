@@ -11,7 +11,7 @@ import { useResource } from '../../../hooks/useResource';
 import { useOrgIdentity } from '../../../session/OrgIdentityProvider';
 import { useSession } from '../../../session/useSession';
 import { safeExternalHref } from '../../../lib/safeUrl';
-import { DataPrivacyCard } from '../../legal/DataPrivacyCard';
+import { AvatarUpload } from '../../profile/components/AvatarUpload';
 
 type OversightSummary = {
   seminarCount: number;
@@ -46,7 +46,7 @@ async function loadOversightSummary(): Promise<ApiResult<OversightSummary>> {
 }
 
 export default function AdminProfilePage() {
-  const { state, reload } = useOrgIdentity();
+  const { state, reload, replace } = useOrgIdentity();
   const identity = state.status === 'success' ? state.data : null;
   const session = useSession();
   const online = useOnlineStatus();
@@ -56,6 +56,11 @@ export default function AdminProfilePage() {
   useEffect(() => {
     document.title = 'Faculty adviser profile - Seminex';
   }, []);
+
+  function handleAvatarUploaded(avatarUrl: string) {
+    if (identity) replace({ ...identity, avatarUrl });
+    reload();
+  }
 
   async function signOut() {
     if (signingOut) return;
@@ -125,6 +130,7 @@ export default function AdminProfilePage() {
       ) : identity ? (
         <AdminProfileContent
           identity={identity}
+          onAvatarUploaded={handleAvatarUploaded}
           onSignOut={signOut}
           signingOut={signingOut}
         />
@@ -137,18 +143,19 @@ export default function AdminProfilePage() {
 
 function AdminProfileContent({
   identity,
+  onAvatarUploaded,
   onSignOut,
   signingOut,
 }: {
   identity: OrgIdentity;
+  onAvatarUploaded: (avatarUrl: string) => void;
   onSignOut: () => void;
   signingOut: boolean;
 }) {
   const summary = useResource(loadOversightSummary, `admin-profile-summary-${identity.accountId}`);
   const session = useSession();
-  const fullName = `${identity.adviser.title} ${identity.firstName} ${identity.lastName}`.trim();
-  const initials = `${identity.firstName[0] ?? ''}${identity.lastName[0] ?? ''}`.toUpperCase();
-  const photo = identity.avatarUrl ?? '';
+  const facultyPosition = identity.position?.trim() || 'Org. Adviser';
+  const fullName = `${identity.firstName} ${identity.lastName}`.trim() || identity.email;
 
   const summaryData = summary.state.status === 'success' ? summary.state.data : null;
   const letterUrl: string | undefined = undefined;
@@ -166,28 +173,15 @@ function AdminProfileContent({
             </div>
           </div>
 
-          <div className="mb-space-lg flex flex-col gap-space-lg border-b border-border-subtle pb-space-lg sm:flex-row sm:items-start">
-            <div className="relative h-28 w-28 shrink-0 overflow-visible">
-              <div className="h-28 w-28 overflow-hidden rounded-2xl bg-surface-container">
-                {photo ? (
-                  <img src={photo} alt="Adviser profile" className="h-full w-full object-cover" />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center bg-primary-container font-headline-md text-headline-md text-on-primary">
-                    {initials}
-                  </div>
-                )}
-              </div>
-              <span className="absolute -bottom-2 -right-2 flex h-8 w-8 items-center justify-center rounded-lg bg-primary-container text-on-primary">
-                <Icon name="verified_user" size={16} />
-              </span>
-            </div>
+          <div className="mb-space-lg flex flex-col items-center gap-space-lg border-b border-border-subtle pb-space-lg sm:flex-row sm:items-start">
+            <AvatarUpload profile={identity} onUploaded={onAvatarUploaded} />
 
-            <div className="flex min-w-0 flex-1 flex-col justify-center">
+            <div className="flex min-w-0 flex-1 flex-col justify-center text-center sm:text-left">
               <h3 className="font-headline-md text-headline-md font-bold leading-tight text-on-surface">
                 {fullName}
               </h3>
               <p className="mt-0.5 font-body-sm text-body-sm text-text-secondary">
-                Faculty adviser for {identity.organization.name}
+                {facultyPosition} for {identity.organization.name}
               </p>
             </div>
           </div>
@@ -313,7 +307,7 @@ function AdminProfileContent({
             <CharterFact label="Governed entity" value={identity.organization.name} />
             <CharterFact
               label="Designated capacity"
-              value={identity.position || 'Faculty adviser'}
+              value={facultyPosition}
             />
             <div className="grid grid-cols-2 gap-space-sm pt-space-xs">
               <CharterFact label="Appointment date" value="Not provided" />
@@ -323,7 +317,7 @@ function AdminProfileContent({
           </div>
 
           <p className="mb-space-md font-body-sm text-body-sm leading-relaxed text-text-secondary">
-            The current account record identifies you as the faculty adviser for this organization.
+            The current account record identifies you as {facultyPosition} for this organization.
             Appointment dates and charter documents are not included in the available profile data.
           </p>
 
@@ -446,7 +440,6 @@ function AdminProfileContent({
           </span>
         </section>
 
-        <DataPrivacyCard headingId="adviser-data-privacy-heading" />
       </div>
     </div>
   );

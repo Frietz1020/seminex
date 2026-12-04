@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, type Profile } from '../api/client';
 import { useResource, type ResourceState } from '../hooks/useResource';
+import { recordKnownApplicant } from './knownApplicants';
 import { useSession } from './useSession';
 
 interface ProfileContextValue {
@@ -32,6 +33,23 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     },
     [loaded],
   );
+
+  useEffect(() => {
+    if (state.status !== 'success') return;
+    if (!session || session.role !== 'participant' || session.onboardingComplete === false) return;
+    const profile = state.data;
+    const fullName = [
+      profile.firstName.trim(),
+      profile.middleInitial.trim() && `${profile.middleInitial.trim()}.`,
+      profile.lastName.trim(),
+    ]
+      .filter(Boolean)
+      .join(' ');
+    recordKnownApplicant({
+      studentId: profile.studentId || session.studentId,
+      fullName,
+    });
+  }, [session, state]);
 
   const value = useMemo(() => ({ state, reload, replace }), [state, reload, replace]);
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;

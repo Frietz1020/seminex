@@ -35,6 +35,32 @@ export function detectCoverImageFormat(bytes: Uint8Array): DetectedCoverFormat |
   return null;
 }
 
+const READ_ONLY_ORG_POSITIONS = new Set([
+  'treasurer',
+  'treasurer - main',
+  'auditor',
+  'auditor - main',
+  'public information officer',
+  'public information officer - main',
+  'pio',
+  'pio - main',
+]);
+
+const ASSISTANT_POSITION_PATTERN = /(^|[^a-z])(asst\.?|assistant)([^a-z]|$)/;
+
+/**
+ * Mirrors `private.can_org_member_write(p_position)` in PostgreSQL:
+ * assistant officers and finance/audit/PIO roles are read-only.
+ */
+export function canOrgMemberWrite(position: string | null | undefined): boolean {
+  if (position == null) return true;
+  const normalized = position.trim().toLowerCase();
+  if (normalized === '') return true;
+  if (ASSISTANT_POSITION_PATTERN.test(normalized)) return false;
+  if (READ_ONLY_ORG_POSITIONS.has(normalized)) return false;
+  return true;
+}
+
 export function validateCoverBytes(
   bytes: Uint8Array,
   maxBytes = MAX_SEMINAR_COVER_BYTES,

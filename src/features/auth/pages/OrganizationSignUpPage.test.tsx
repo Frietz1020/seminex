@@ -3,23 +3,48 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 
-const state = vi.hoisted(() => ({
-  session: null as unknown,
-  getProfile: vi.fn(),
-  listOrganizations: vi.fn(),
-  orgSignUp: vi.fn(),
-  submitOrgAccessRequest: vi.fn(),
-}));
+import { recordKnownApplicant } from '../../../session/knownApplicants';
 
-vi.mock('../../../session/useSession', () => ({ useSession: () => state.session }));
+const state = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  return {
+    session: null as unknown,
+    notify: () => listeners.forEach((listener) => listener()),
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+    getSession: vi.fn(),
+    getProfile: vi.fn(),
+    listOrganizations: vi.fn(),
+    orgSignUp: vi.fn(),
+    submitOrgAccessRequest: vi.fn(),
+    signIn: vi.fn(),
+  };
+});
+
+vi.mock('../../../session/useSession', async () => {
+  const { useSyncExternalStore } = await import('react');
+  return {
+    useSession: () => useSyncExternalStore(state.subscribe, () => state.session, () => null),
+  };
+});
+vi.mock('../../../session/storage', () => ({
+  saveCachedIdentity: (identity: unknown) => {
+    state.session = identity;
+    state.notify();
+  },
+}));
 vi.mock('../../../hooks/useOnlineStatus', () => ({ useOnlineStatus: () => true }));
 vi.mock('../../../hooks/useNow', () => ({ useNow: () => null }));
 vi.mock('../../../api/client', () => ({
   api: {
+    getSession: state.getSession,
     getProfile: state.getProfile,
     listOrganizations: state.listOrganizations,
     orgSignUp: state.orgSignUp,
     submitOrgAccessRequest: state.submitOrgAccessRequest,
+    signIn: state.signIn,
   },
 }));
 vi.mock('../../../components/auth/BrandPanel', () => ({ BrandPanel: () => null }));
@@ -48,12 +73,13 @@ vi.mock('../../../components/ui/TextField', () => ({
   }) => <label htmlFor={id}>{label}<input id={id} value={value} onChange={(event) => onChange(event.target.value)} />{error && <span role="alert">{error}</span>}</label>,
 }));
 vi.mock('../../../components/ui/PasswordField', () => ({
-  PasswordField: ({ id, label, value, onChange }: {
+  PasswordField: ({ id, label, value, onChange, error }: {
     id: string;
     label: string;
     value: string;
     onChange: (value: string) => void;
-  }) => <label htmlFor={id}>{label}<input id={id} type="password" value={value} onChange={(event) => onChange(event.target.value)} /></label>,
+    error?: string;
+  }) => <label htmlFor={id}>{label}<input id={id} type="password" value={value} onChange={(event) => onChange(event.target.value)} />{error && <span role="alert">{error}</span>}</label>,
 }));
 vi.mock('../../../components/auth/StudentIdField', () => ({
   StudentIdField: ({ id, value, onChange }: {
@@ -123,7 +149,9 @@ afterEach(cleanup);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  window.localStorage.clear();
   state.session = null;
+  state.getSession.mockResolvedValue({ ok: true, data: null });
   state.getProfile.mockResolvedValue({ ok: false, error: { code: 'not_available' } });
   state.listOrganizations.mockResolvedValue({
     ok: true,
@@ -131,6 +159,10 @@ beforeEach(() => {
   });
   state.orgSignUp.mockResolvedValue({ ok: true, data: { email: '209999901@gordoncollege.edu.ph' } });
   state.submitOrgAccessRequest.mockResolvedValue({ ok: true, data: {} });
+  state.signIn.mockResolvedValue({
+    ok: true,
+    data: { studentId: '209999902', expiresAt: Date.now() + 60_000, role: 'participant', organizationIds: [], onboardingComplete: true },
+  });
 });
 
 describe('organization signup with an incomplete profile', () => {
@@ -185,12 +217,19 @@ describe('organization signup with an incomplete profile', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Personal information' })).toBeTruthy());
     completePersonalAndOrganizationDetails();
     const consent = screen.getByRole('checkbox', { name: /terms of use/i }) as HTMLInputElement;
+    const submitButton = screen.getByRole('button', { name: 'Create account and send request' }) as HTMLButtonElement;
     expect(consent.checked).toBe(false);
+    expect(submitButton.disabled).toBe(true);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create account and send request' }));
+    fireEvent.click(submitButton);
+    expect(state.orgSignUp).not.toHaveBeenCalled();
 
+    fireEvent.submit(submitButton.closest('form')!);
     expect(state.orgSignUp).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toMatch(/terms of use and privacy policy/i);
+
+    fireEvent.click(consent);
+    expect(submitButton.disabled).toBe(false);
   });
 
   it('does not advance to organization selection while personal details are missing', async () => {
@@ -213,5 +252,199 @@ describe('organization signup with an incomplete profile', () => {
     await waitFor(() => expect(screen.getByText(/Test Student.*209999901/)).toBeTruthy());
     expect(screen.getByRole('button', { name: 'Send organization access request' })).toBeTruthy();
     expect(state.orgSignUp).not.toHaveBeenCalled();
+  });
+});
+
+describe('organization signup multi-account chooser', () => {
+  const secondProfile = {
+    studentId: '209999902',
+    firstName: 'Maria',
+    lastName: 'Santos',
+    middleInitial: '',
+    program: 'IT',
+    yearLevel: 3,
+    block: 'B',
+    college: null,
+  };
+
+  it('skips straight to Step 3 when only one applicant account is active on the device', async () => {
+    recordKnownApplicant({ studentId: '209999901', fullName: 'Test Student', lastUsedAt: 1000 });
+    state.session = { studentId: '209999901', role: 'participant', onboardingComplete: true };
+    state.getProfile.mockResolvedValue({ ok: true, data: completedProfile });
+
+    renderPage();
+
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Organization details' })).toBeTruthy());
+    expect(screen.queryByRole('heading', { name: 'Choose an account' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Send organization access request' })).toBeTruthy();
+  });
+
+  it('shows the account chooser when multiple applicant accounts exist on the device', async () => {
+    recordKnownApplicant({ studentId: '209999901', fullName: 'Test Student', lastUsedAt: 2000 });
+    recordKnownApplicant({ studentId: '209999902', fullName: 'Maria Santos', lastUsedAt: 1000 });
+    state.session = { studentId: '209999901', role: 'participant', onboardingComplete: true };
+    state.getProfile.mockResolvedValue({ ok: true, data: completedProfile });
+
+    renderPage();
+
+    expect(screen.getByRole('heading', { name: 'Choose an account' })).toBeTruthy();
+    expect(screen.getByText('Test Student')).toBeTruthy();
+    expect(screen.getByText('Maria Santos')).toBeTruthy();
+    expect(screen.getByText('Signed in')).toBeTruthy();
+  });
+
+  it('skips straight to Step 3 when choosing the currently signed-in account and lets the user go back', async () => {
+    recordKnownApplicant({ studentId: '209999901', fullName: 'Test Student', lastUsedAt: 2000 });
+    recordKnownApplicant({ studentId: '209999902', fullName: 'Maria Santos', lastUsedAt: 1000 });
+    state.session = { studentId: '209999901', role: 'participant', onboardingComplete: true };
+    state.getProfile.mockResolvedValue({ ok: true, data: completedProfile });
+
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: /Test Student/i }));
+
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Organization details' })).toBeTruthy());
+    expect(screen.getByText(/Test Student.*209999901/)).toBeTruthy();
+    expect(state.signIn).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: /Back to account selection/i }));
+    expect(screen.getByRole('heading', { name: 'Choose an account' })).toBeTruthy();
+  });
+
+  it('prompts for password, calls api.signIn, and advances to Step 3 for another remembered account', async () => {
+    recordKnownApplicant({ studentId: '209999901', fullName: 'Test Student', lastUsedAt: 2000 });
+    recordKnownApplicant({ studentId: '209999902', fullName: 'Maria Santos', lastUsedAt: 1000 });
+    state.session = { studentId: '209999901', role: 'participant', onboardingComplete: true };
+    state.getProfile.mockResolvedValueOnce({ ok: true, data: completedProfile });
+    state.getProfile.mockResolvedValueOnce({ ok: true, data: secondProfile });
+
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Maria Santos/i }));
+    const passwordInput = screen.getByLabelText('Account password');
+    fireEvent.change(passwordInput, { target: { value: 'Secret123!' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to Step 3' }));
+
+    await waitFor(() => expect(state.signIn).toHaveBeenCalledWith({
+      studentId: '209999902',
+      password: 'Secret123!',
+    }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Organization details' })).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Maria Santos.*209999902/)).toBeTruthy());
+  });
+
+  it('shows an inline error when signing in to another remembered account fails with invalid credentials', async () => {
+    recordKnownApplicant({ studentId: '209999901', fullName: 'Test Student', lastUsedAt: 2000 });
+    recordKnownApplicant({ studentId: '209999902', fullName: 'Maria Santos', lastUsedAt: 1000 });
+    state.session = { studentId: '209999901', role: 'participant', onboardingComplete: true };
+    state.getProfile.mockResolvedValue({ ok: true, data: completedProfile });
+    state.signIn.mockResolvedValueOnce({ ok: false, error: { code: 'invalid_credentials' } });
+
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Maria Santos/i }));
+    fireEvent.change(screen.getByLabelText('Account password'), { target: { value: 'WrongPass!' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to Step 3' }));
+
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/incorrect password/i));
+    expect(screen.getByRole('heading', { name: 'Choose an account' })).toBeTruthy();
+  });
+
+  it('opens Step 1 cleanly when choosing to use a different or new account', () => {
+    recordKnownApplicant({ studentId: '209999901', fullName: 'Test Student', lastUsedAt: 2000 });
+    recordKnownApplicant({ studentId: '209999902', fullName: 'Maria Santos', lastUsedAt: 1000 });
+    state.session = { studentId: '209999901', role: 'participant', onboardingComplete: true };
+    state.getProfile.mockResolvedValue({ ok: true, data: completedProfile });
+
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Use a different or new account' }));
+
+    expect(screen.getByRole('heading', { name: 'Create officer account' })).toBeTruthy();
+    expect((screen.getByLabelText('Student ID') as HTMLInputElement).value).toBe('');
+  });
+
+  it('updates the chooser list when removing a non-active remembered account', () => {
+    recordKnownApplicant({ studentId: '209999901', fullName: 'Test Student', lastUsedAt: 2000 });
+    recordKnownApplicant({ studentId: '209999902', fullName: 'Maria Santos', lastUsedAt: 1000 });
+    state.session = { studentId: '209999901', role: 'participant', onboardingComplete: true };
+    state.getProfile.mockResolvedValue({ ok: true, data: completedProfile });
+
+    renderPage();
+
+    expect(screen.getByText('Maria Santos')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Maria Santos' }));
+
+    expect(screen.queryByText('Maria Santos')).toBeNull();
+    expect(screen.getByText('Test Student')).toBeTruthy();
+  });
+
+  it('hydrates an existing participant session asynchronously and skips straight to Step 3', async () => {
+    state.session = null;
+    state.getSession.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        studentId: '209999901',
+        expiresAt: Date.now() + 60_000,
+        role: 'participant',
+        organizationIds: [],
+        onboardingComplete: true,
+      },
+    });
+    state.getProfile.mockResolvedValue({ ok: true, data: completedProfile });
+
+    renderPage();
+
+    await waitFor(() => expect(state.getSession).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Organization details' })).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Test Student.*209999901/)).toBeTruthy());
+    expect(screen.queryByRole('heading', { name: 'Choose an account' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Send organization access request' })).toBeTruthy();
+  });
+
+  it('shows the account chooser when signed out with 1 remembered applicant account and skips to Step 3 after sign in', async () => {
+    recordKnownApplicant({ studentId: '209999902', fullName: 'Maria Santos', lastUsedAt: 1000 });
+    state.session = null;
+    state.getProfile.mockResolvedValue({ ok: true, data: secondProfile });
+
+    renderPage();
+
+    expect(screen.getByRole('heading', { name: 'Choose an account' })).toBeTruthy();
+    expect(screen.getByText('Maria Santos')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Maria Santos/i }));
+    fireEvent.change(screen.getByLabelText('Account password'), { target: { value: 'Secret123!' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to Step 3' }));
+
+    await waitFor(() => expect(state.signIn).toHaveBeenCalledWith({
+      studentId: '209999902',
+      password: 'Secret123!',
+    }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Organization details' })).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Maria Santos.*209999902/)).toBeTruthy());
+  });
+
+  it('lets a signed-out user with 0 remembered accounts sign in on Step 1 and skip straight to Step 3', async () => {
+    state.session = null;
+    state.getProfile.mockResolvedValue({ ok: true, data: secondProfile });
+
+    renderPage();
+
+    expect(screen.getByRole('heading', { name: 'Create officer account' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Already have a student account? Sign in to skip to Step 3' }));
+
+    expect(screen.getByRole('heading', { name: 'Sign in to student account' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Create a new student account instead' })).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Student ID'), { target: { value: '209999902' } });
+    fireEvent.change(screen.getByLabelText('Account password'), { target: { value: 'Secret123!' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in and continue to Step 3' }));
+
+    await waitFor(() => expect(state.signIn).toHaveBeenCalledWith({
+      studentId: '209999902',
+      password: 'Secret123!',
+    }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Organization details' })).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Maria Santos.*209999902/)).toBeTruthy());
   });
 });

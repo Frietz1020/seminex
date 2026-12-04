@@ -11,6 +11,7 @@ import { OrgStatusBadge } from './OrgStatusBadge';
 interface OrgSeminarHeaderProps {
   seminar: OrgSeminar;
   status: ReturnType<typeof getOrgLifecycle>;
+  canWrite?: boolean;
   editing: boolean;
   editError: boolean;
   archiving: boolean;
@@ -23,6 +24,7 @@ interface OrgSeminarHeaderProps {
 export function OrgSeminarHeader({
   seminar,
   status,
+  canWrite = true,
   editing,
   editError,
   archiving,
@@ -77,78 +79,80 @@ export function OrgSeminarHeader({
         <div>
           <h1 className="font-headline-xl text-headline-xl-mobile text-primary md:text-headline-xl">{seminar.title}</h1>
         </div>
-        <div ref={menuContainerRef} className="relative">
-          <button
-            ref={actionsButtonRef}
-            type="button"
-            aria-haspopup="menu"
-            aria-expanded={actionsOpen}
-            onClick={() => setActionsOpen((open) => !open)}
-            className={actionTonal}
-          >
-            <Icon name="more_vert" size={18} />
-            Actions
-            <Icon name="unfold_more" size={16} />
-          </button>
-          {actionsOpen && (
-            <div
-              role="menu"
-              className="absolute right-0 z-20 mt-2 flex w-60 flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-card p-1 shadow-overlay"
+        {canWrite && (
+          <div ref={menuContainerRef} className="relative">
+            <button
+              ref={actionsButtonRef}
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={actionsOpen}
+              onClick={() => setActionsOpen((open) => !open)}
+              className={actionTonal}
             >
-              <button
-                type="button"
-                role="menuitem"
-                disabled={editing || status === 'finished' || status === 'cancelled' || seminar.publicationStatus === 'archived'}
-                onClick={() => {
-                  setActionsOpen(false);
-                  void onOpenEditor();
-                }}
-                className="flex min-h-11 items-center gap-2 rounded-lg px-space-md text-left font-body-sm-medium text-body-sm-medium text-on-surface hover:bg-surface-container-low disabled:cursor-not-allowed disabled:opacity-50"
+              <Icon name="more_vert" size={18} />
+              Actions
+              <Icon name="unfold_more" size={16} />
+            </button>
+            {actionsOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 z-20 mt-2 flex w-60 flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-card p-1 shadow-overlay"
               >
-                <Icon name="edit" size={18} />
-                {editing ? 'Opening editor…' : 'Edit seminar'}
-              </button>
-              {seminar.publicationStatus === 'published' && (
-                <>
-                  <div className="my-1 border-t border-border-subtle" />
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setActionsOpen(false);
-                      setConfirmArchive(true);
-                      onClearArchiveError();
-                    }}
-                    className="flex min-h-11 items-center gap-2 rounded-lg px-space-md text-left font-body-sm-medium text-body-sm-medium text-danger hover:bg-danger-surface"
-                  >
-                    <Icon name="history" size={18} />
-                    Archive seminar
-                  </button>
-                </>
-              )}
-              <div className="my-1 border-t border-border-subtle" />
-              {[
-                { icon: 'event' as const, label: 'Duplicate seminar' },
-                { icon: 'lock' as const, label: 'Close registration' },
-                { icon: 'event_busy' as const, label: 'End seminar now' },
-                { icon: 'close' as const, label: 'Cancel seminar' },
-              ].map((item) => (
                 <button
-                  key={item.label}
                   type="button"
                   role="menuitem"
-                  disabled
-                  title="This action will be available when the organization backend supports it."
-                  className="flex min-h-11 items-center gap-2 rounded-lg px-space-md text-left font-body-sm text-body-sm text-text-subtle disabled:cursor-not-allowed"
+                  disabled={editing || status === 'finished' || status === 'cancelled' || seminar.publicationStatus === 'archived'}
+                  onClick={() => {
+                    setActionsOpen(false);
+                    void onOpenEditor();
+                  }}
+                  className="flex min-h-11 items-center gap-2 rounded-lg px-space-md text-left font-body-sm-medium text-body-sm-medium text-on-surface hover:bg-surface-container-low disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <Icon name={item.icon} size={18} />
-                  {item.label}
-                  <span className="ml-auto font-caption text-caption">Unavailable</span>
+                  <Icon name="edit" size={18} />
+                  {editing ? 'Opening editor…' : 'Edit seminar'}
                 </button>
-              ))}
-            </div>
-          )}
-        </div>
+                {seminar.publicationStatus === 'published' && (
+                  <>
+                    <div className="my-1 border-t border-border-subtle" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setActionsOpen(false);
+                        setConfirmArchive(true);
+                        onClearArchiveError();
+                      }}
+                      className="flex min-h-11 items-center gap-2 rounded-lg px-space-md text-left font-body-sm-medium text-body-sm-medium text-danger hover:bg-danger-surface"
+                    >
+                      <Icon name="history" size={18} />
+                      Archive seminar
+                    </button>
+                  </>
+                )}
+                <div className="my-1 border-t border-border-subtle" />
+                {[
+                  { icon: 'event' as const, label: 'Duplicate seminar' },
+                  { icon: 'lock' as const, label: 'Close registration' },
+                  { icon: 'event_busy' as const, label: 'End seminar now' },
+                  { icon: 'close' as const, label: 'Cancel seminar' },
+                ].map((item) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    role="menuitem"
+                    disabled
+                    title="This action will be available when the organization backend supports it."
+                    className="flex min-h-11 items-center gap-2 rounded-lg px-space-md text-left font-body-sm text-body-sm text-text-subtle disabled:cursor-not-allowed"
+                  >
+                    <Icon name={item.icon} size={18} />
+                    {item.label}
+                    <span className="ml-auto font-caption text-caption">Unavailable</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </header>
       {editError && (
         <p role="alert" className="rounded-xl border border-danger-soft bg-danger-surface p-space-md font-body-sm text-body-sm text-danger-ink">
@@ -196,7 +200,7 @@ export function OrgSeminarHeader({
               </div>
             )}
           </div>
-          {seminar.seminarType !== 'webinar' && (
+          {canWrite && seminar.seminarType !== 'webinar' && (
             <div className="flex flex-wrap items-center gap-space-sm pt-2">
               <Link to={`/org/my-seminars/${seminar.id}/scanner`} className={actionPrimary}>
                 <Icon name="qr_code_scanner" size={20} />

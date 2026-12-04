@@ -13,9 +13,9 @@ interface PageContainerProps {
 
 const WIDTHS = {
   full: 'max-w-none',
-  standard: 'max-w-[1280px]',
-  narrow: 'max-w-[1024px]',
-  reading: 'max-w-[720px]',
+  standard: 'max-w-none',
+  narrow: 'max-w-none',
+  reading: 'max-w-none',
 } as const;
 
 /** Shared page width and padding, using the Available Seminars values. */

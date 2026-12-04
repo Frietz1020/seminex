@@ -1,4 +1,5 @@
 import {
+  canOrgMemberWrite,
   detectCoverImageFormat,
   MAX_SEMINAR_COVER_BYTES,
   validateCoverBytes,
@@ -61,4 +62,53 @@ Deno.test('enforces non-empty and max cover size bounds', () => {
   overLimit.set(PNG_HEADER, 0);
   const rejectedOverLimit = validateCoverBytes(overLimit);
   assert(!rejectedOverLimit.ok && rejectedOverLimit.code === 'validation_failed', 'Expected oversized PNG to fail');
+});
+
+Deno.test('canOrgMemberWrite grants write access only to non-assistant executive/main-secretary/business-manager roles', () => {
+  const writeEnabledPositions: Array<string | null | undefined> = [
+    'President',
+    'Vice President - Internal',
+    'Vice President - External',
+    'Secretary - Main Internal',
+    'Secretary - Main External',
+    'Business Manager - Main',
+    'Secretary',
+    null,
+    undefined,
+    '',
+    '   ',
+  ];
+
+  for (const position of writeEnabledPositions) {
+    assert(
+      canOrgMemberWrite(position) === true,
+      `Expected position ${JSON.stringify(position)} to allow write access`,
+    );
+  }
+
+  const readOnlyPositions = [
+    'Secretary - Asst. Internal',
+    'Secretary - Asst. External',
+    'Treasurer - Main',
+    'Treasurer - Asst.',
+    'Auditor - Main',
+    'Auditor - Asst.',
+    'Public Information Officer - Main',
+    'Public Information Officer - Asst.',
+    'Business Manager - Asst.',
+    'Treasurer',
+    'Auditor',
+    'Public Information Officer',
+    'PIO',
+    'PIO - Main',
+    '  treasurer - main  ',
+    'Assistant Secretary',
+  ];
+
+  for (const position of readOnlyPositions) {
+    assert(
+      canOrgMemberWrite(position) === false,
+      `Expected position ${JSON.stringify(position)} to be read-only`,
+    );
+  }
 });

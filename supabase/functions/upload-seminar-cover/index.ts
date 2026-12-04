@@ -1,6 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { buildCorsHeaders } from '../_shared/cors.ts';
-import { isUuid, MAX_SEMINAR_COVER_BYTES, validateCoverBytes } from './validation.ts';
+import { canOrgMemberWrite, isUuid, MAX_SEMINAR_COVER_BYTES, validateCoverBytes } from './validation.ts';
 
 const SEMINAR_COVER_BUCKET = 'seminar-covers';
 
@@ -75,16 +75,16 @@ Deno.serve(async (request) => {
 
   const { data: membership, error: membershipError } = await adminClient
     .from('organization_memberships')
-    .select('organization_id')
+    .select('organization_id, position')
     .eq('organization_id', draft.organization_id)
     .eq('user_id', user.id)
     .eq('status', 'active')
     .eq('role', 'org_member')
     .maybeSingle();
   if (membershipError) return respond({ code: 'network' }, 502);
-  if (!membership) return respond({ code: 'forbidden' }, 403);
+  if (!membership || !canOrgMemberWrite(membership.position)) return respond({ code: 'forbidden' }, 403);
 
-  const objectPath = `${draft.organization_id}/${draftId}/${crypto.randomUUID()}.${validation.format.extension}`;
+  const objectPath = `${draft.organization_id}/${draft.id}/${crypto.randomUUID()}.${validation.format.extension}`;
   const storage = adminClient.storage.from(SEMINAR_COVER_BUCKET);
   const { error: uploadError } = await storage.upload(objectPath, bytes, {
     contentType: validation.format.contentType,

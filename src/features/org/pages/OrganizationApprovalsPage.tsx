@@ -11,6 +11,8 @@ import {
 } from '../../../components/ui/StateMessage';
 import { useOnlineStatus } from '../../../hooks/useOnlineStatus';
 import { useResource } from '../../../hooks/useResource';
+import { canFacultyManage } from '../../../data/positions';
+import { useOptionalOrgIdentity } from '../../../session/OrgIdentityProvider';
 import { formatMediumDateTime, getInitials } from '../../../shared/format';
 import { orgActionTonal as actionTonal } from '../orgActionStyles';
 
@@ -76,6 +78,8 @@ export default function OrganizationApprovalsPage() {
   const [workingId, setWorkingId] = useState<string | null>(null);
   const [failure, setFailure] = useState('');
   const online = useOnlineStatus();
+  const identity = useOptionalOrgIdentity();
+  const canManage = canFacultyManage(identity?.position);
 
   const requests = useMemo(() => (state.status === 'success' ? state.data : []), [state]);
   const pendingCount = requests.filter((request) => request.status === 'pending').length;
@@ -162,6 +166,18 @@ export default function OrganizationApprovalsPage() {
         >
           {failure}
         </p>
+      )}
+
+      {!canManage && (
+        <aside
+          role="status"
+          className="flex items-start gap-space-sm rounded-xl border border-border-subtle bg-surface-container-low p-space-md"
+        >
+          <Icon name="lock" size={20} className="mt-0.5 shrink-0 text-primary" />
+          <p className="font-body-sm text-body-sm text-text-secondary">
+            Your faculty position has read-only oversight access.
+          </p>
+        </aside>
       )}
 
       {!online && (
@@ -390,33 +406,35 @@ export default function OrganizationApprovalsPage() {
                 {request.status === 'pending' && (
                   <div className="flex flex-wrap items-center justify-between gap-space-sm border-t border-border-subtle pt-space-md">
                     <span className="font-caption text-caption text-text-secondary">
-                      Pending adviser decision
+                      {canManage ? 'Pending adviser decision' : 'Read-only oversight'}
                     </span>
-                    <div className="flex gap-space-sm">
-                      <button
-                        type="button"
-                        disabled={!online || workingId !== null}
-                        onClick={() => {
-                          setReviewingId(request.id);
-                          setReason(REJECTION_REASONS[0]);
-                          setNote('');
-                          setFailure('');
-                        }}
-                        className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-surface-container-lowest px-space-md font-body-sm-medium text-body-sm-medium text-on-surface hover:bg-surface-container-high disabled:opacity-60"
-                      >
-                        <Icon name="close" size={18} />
-                        Reject
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!online || workingId !== null}
-                        onClick={() => void decide(request, 'approved')}
-                        className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-primary-container px-space-md font-body-sm-medium text-body-sm-medium text-on-primary hover:bg-primary disabled:opacity-60"
-                      >
-                        <Icon name="check_circle" size={18} />
-                        {workingId === request.id ? 'Saving…' : 'Approve access'}
-                      </button>
-                    </div>
+                    {canManage && (
+                      <div className="flex gap-space-sm">
+                        <button
+                          type="button"
+                          disabled={!online || workingId !== null}
+                          onClick={() => {
+                            setReviewingId(request.id);
+                            setReason(REJECTION_REASONS[0]);
+                            setNote('');
+                            setFailure('');
+                          }}
+                          className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-surface-container-lowest px-space-md font-body-sm-medium text-body-sm-medium text-on-surface hover:bg-surface-container-high disabled:opacity-60"
+                        >
+                          <Icon name="close" size={18} />
+                          Reject
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!online || workingId !== null}
+                          onClick={() => void decide(request, 'approved')}
+                          className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-primary-container px-space-md font-body-sm-medium text-body-sm-medium text-on-primary hover:bg-primary disabled:opacity-60"
+                        >
+                          <Icon name="check_circle" size={18} />
+                          {workingId === request.id ? 'Saving…' : 'Approve access'}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </article>
@@ -433,137 +451,139 @@ export default function OrganizationApprovalsPage() {
               </span>
             </div>
 
-            <section className="flex w-full flex-col gap-space-md rounded-xl border border-border-subtle bg-surface-card p-space-lg">
-              <div className="flex items-start justify-between gap-space-sm">
-                <div className="flex items-center gap-space-sm">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-danger-surface text-danger-ink">
-                    <Icon name="group_off" size={20} />
-                  </span>
-                  <div>
-                    <h2 className="font-title-md text-title-md text-on-surface">
-                      Reject access request
-                    </h2>
-                    <p className="font-caption text-caption text-text-secondary">
-                      Formal decision notice
-                    </p>
-                  </div>
-                </div>
-                {reviewRequest && <StatusPill status={reviewRequest.status} />}
-              </div>
-
-              {reviewRequest ? (
-                <>
-                  <p className="font-body-sm text-body-sm leading-relaxed text-text-secondary">
-                    Select a reason for rejecting{' '}
-                    <strong className="text-on-surface">{reviewRequest.fullName}</strong>’s
-                    application. The note will be visible on their request status page.
-                  </p>
-
-                  <div className="rounded-xl bg-surface-container-low p-space-md tabular-nums">
-                    <p className="font-label-sm text-label-sm text-text-secondary">Candidate</p>
-                    <p className="mt-1 font-body-sm-medium text-body-sm-medium text-on-surface">
-                      {reviewRequest.studentId}, {reviewRequest.position}
-                    </p>
-                    <p className="font-caption text-caption text-text-secondary">
-                      {reviewRequest.organizationId === 'ccs-council'
-                        ? 'CCS Student Council'
-                        : reviewRequest.organizationId}
-                    </p>
-                  </div>
-
-                  <fieldset className="flex flex-col gap-space-xs">
-                    <legend className="mb-1 font-label-sm text-label-sm font-semibold text-text-secondary">
-                      Standard review reason
-                    </legend>
-                    {REJECTION_REASONS.map((option, index) => (
-                      <label
-                        key={option}
-                        className={`flex cursor-pointer items-start gap-space-sm rounded-lg p-space-sm transition-colors ${
-                          reason === option
-                            ? 'bg-surface-container-high ring-1 ring-primary/15'
-                            : 'bg-surface-container-low hover:bg-surface-container-high'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="rejection-reason"
-                          value={option}
-                          checked={reason === option}
-                          onChange={() => setReason(option)}
-                          className="mt-1 accent-primary"
-                        />
-                        <span className="font-body-sm text-body-sm text-on-surface">
-                          {option}
-                          {index === 0 && (
-                            <span className="block font-caption text-caption text-text-secondary">
-                              Position capacity is already filled for this term.
-                            </span>
-                          )}
-                          {index === 1 && (
-                            <span className="block font-caption text-caption text-text-secondary">
-                              Check the submitted role, organization, student ID, and applicant
-                              statement.
-                            </span>
-                          )}
-                          {index === 2 && (
-                            <span className="block font-caption text-caption text-text-secondary">
-                              The applicant does not meet an eligibility requirement for this role.
-                            </span>
-                          )}
-                          {index === 3 && (
-                            <span className="block font-caption text-caption text-text-secondary">
-                              Add a specific reason in the adviser feedback below.
-                            </span>
-                          )}
-                        </span>
-                      </label>
-                    ))}
-                  </fieldset>
-
-                  <label
-                    className="flex flex-col gap-space-xs font-label-sm text-label-sm font-semibold text-text-secondary"
-                    htmlFor="request-feedback"
-                  >
-                    Adviser feedback note{' '}
-                    <span className="font-caption font-normal text-text-secondary">
-                      Optional note shown to the applicant
+            {canManage && (
+              <section className="flex w-full flex-col gap-space-md rounded-xl border border-border-subtle bg-surface-card p-space-lg">
+                <div className="flex items-start justify-between gap-space-sm">
+                  <div className="flex items-center gap-space-sm">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-danger-surface text-danger-ink">
+                      <Icon name="group_off" size={20} />
                     </span>
-                    <textarea
-                      id="request-feedback"
-                      rows={3}
-                      value={note}
-                      onChange={(event) => setNote(event.target.value)}
-                      placeholder="Provide constructive guidance or explain next steps…"
-                      className="resize-y rounded-xl border border-border-subtle bg-surface-container-low p-space-md font-body-sm text-base md:text-body-sm font-normal text-on-surface placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary/20"
-                    />
-                  </label>
-
-                  <div className="flex flex-col-reverse gap-space-sm border-t border-border-subtle pt-space-md sm:flex-row sm:justify-end">
-                    <button
-                      type="button"
-                      disabled={workingId !== null}
-                      onClick={() => setReviewingId('none')}
-                      className={actionTonal}
-                    >
-                      Keep request pending
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!online || workingId !== null}
-                      onClick={() => void confirmRejection()}
-                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-danger px-space-md font-body-sm-medium text-body-sm-medium text-on-error disabled:opacity-60"
-                    >
-                      <Icon name="close" size={18} />
-                      {workingId === reviewRequest.id ? 'Saving…' : 'Confirm rejection'}
-                    </button>
+                    <div>
+                      <h2 className="font-title-md text-title-md text-on-surface">
+                        Reject access request
+                      </h2>
+                      <p className="font-caption text-caption text-text-secondary">
+                        Formal decision notice
+                      </p>
+                    </div>
                   </div>
-                </>
-              ) : (
-                <StateMessage icon="check_circle" title="No request selected">
-                  Select Reject on a pending applicant dossier to prepare a decision notice.
-                </StateMessage>
-              )}
-            </section>
+                  {reviewRequest && <StatusPill status={reviewRequest.status} />}
+                </div>
+
+                {reviewRequest ? (
+                  <>
+                    <p className="font-body-sm text-body-sm leading-relaxed text-text-secondary">
+                      Select a reason for rejecting{' '}
+                      <strong className="text-on-surface">{reviewRequest.fullName}</strong>’s
+                      application. The note will be visible on their request status page.
+                    </p>
+
+                    <div className="rounded-xl bg-surface-container-low p-space-md tabular-nums">
+                      <p className="font-label-sm text-label-sm text-text-secondary">Candidate</p>
+                      <p className="mt-1 font-body-sm-medium text-body-sm-medium text-on-surface">
+                        {reviewRequest.studentId}, {reviewRequest.position}
+                      </p>
+                      <p className="font-caption text-caption text-text-secondary">
+                        {reviewRequest.organizationId === 'ccs-council'
+                          ? 'CCS Student Council'
+                          : reviewRequest.organizationId}
+                      </p>
+                    </div>
+
+                    <fieldset className="flex flex-col gap-space-xs">
+                      <legend className="mb-1 font-label-sm text-label-sm font-semibold text-text-secondary">
+                        Standard review reason
+                      </legend>
+                      {REJECTION_REASONS.map((option, index) => (
+                        <label
+                          key={option}
+                          className={`flex cursor-pointer items-start gap-space-sm rounded-lg p-space-sm transition-colors ${
+                            reason === option
+                              ? 'bg-surface-container-high ring-1 ring-primary/15'
+                              : 'bg-surface-container-low hover:bg-surface-container-high'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="rejection-reason"
+                            value={option}
+                            checked={reason === option}
+                            onChange={() => setReason(option)}
+                            className="mt-1 accent-primary"
+                          />
+                          <span className="font-body-sm text-body-sm text-on-surface">
+                            {option}
+                            {index === 0 && (
+                              <span className="block font-caption text-caption text-text-secondary">
+                                Position capacity is already filled for this term.
+                              </span>
+                            )}
+                            {index === 1 && (
+                              <span className="block font-caption text-caption text-text-secondary">
+                                Check the submitted role, organization, student ID, and applicant
+                                statement.
+                              </span>
+                            )}
+                            {index === 2 && (
+                              <span className="block font-caption text-caption text-text-secondary">
+                                The applicant does not meet an eligibility requirement for this role.
+                              </span>
+                            )}
+                            {index === 3 && (
+                              <span className="block font-caption text-caption text-text-secondary">
+                                Add a specific reason in the adviser feedback below.
+                              </span>
+                            )}
+                          </span>
+                        </label>
+                      ))}
+                    </fieldset>
+
+                    <label
+                      className="flex flex-col gap-space-xs font-label-sm text-label-sm font-semibold text-text-secondary"
+                      htmlFor="request-feedback"
+                    >
+                      Adviser feedback note{' '}
+                      <span className="font-caption font-normal text-text-secondary">
+                        Optional note shown to the applicant
+                      </span>
+                      <textarea
+                        id="request-feedback"
+                        rows={3}
+                        value={note}
+                        onChange={(event) => setNote(event.target.value)}
+                        placeholder="Provide constructive guidance or explain next steps…"
+                        className="resize-y rounded-xl border border-border-subtle bg-surface-container-low p-space-md font-body-sm text-base md:text-body-sm font-normal text-on-surface placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary/20"
+                      />
+                    </label>
+
+                    <div className="flex flex-col-reverse gap-space-sm border-t border-border-subtle pt-space-md sm:flex-row sm:justify-end">
+                      <button
+                        type="button"
+                        disabled={workingId !== null}
+                        onClick={() => setReviewingId('none')}
+                        className={actionTonal}
+                      >
+                        Keep request pending
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!online || workingId !== null}
+                        onClick={() => void confirmRejection()}
+                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-danger px-space-md font-body-sm-medium text-body-sm-medium text-on-error disabled:opacity-60"
+                      >
+                        <Icon name="close" size={18} />
+                        {workingId === reviewRequest.id ? 'Saving…' : 'Confirm rejection'}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <StateMessage icon="check_circle" title="No request selected">
+                    Select Reject on a pending applicant dossier to prepare a decision notice.
+                  </StateMessage>
+                )}
+              </section>
+            )}
 
             <section className="flex flex-col gap-space-sm rounded-xl bg-surface-container-low p-space-lg tabular-nums">
               <div className="flex items-center gap-space-sm text-primary">

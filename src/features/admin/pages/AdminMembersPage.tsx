@@ -14,24 +14,17 @@ import {
 } from '../../../components/ui/StateMessage';
 import { useOnlineStatus } from '../../../hooks/useOnlineStatus';
 import { useResource } from '../../../hooks/useResource';
+import { OFFICER_POSITIONS, canFacultyManage } from '../../../data/positions';
+import { useOptionalOrgIdentity } from '../../../session/OrgIdentityProvider';
 import { formatMediumDate, getInitials } from '../../../shared/format';
 
 type DirectoryFilter = 'all' | 'member' | 'adviser';
 type StatusFilter = 'active' | 'removed';
 
-const POSITIONS = [
-  'President',
-  'Executive President',
-  'Vice President',
-  'Event Director',
-  'Secretary',
-  'Committee Head',
-  'Technical Lead',
-  'General Member',
-];
+const OFFICER_POSITION_LIST: readonly string[] = OFFICER_POSITIONS;
 
 function date(value: string) {
-  return value ? formatMediumDate(value) : 'Faculty adviser';
+  return value ? formatMediumDate(value) : 'Faculty';
 }
 
 function MemberAvatar({ member }: { member: AdviserDirectoryMember }) {
@@ -92,6 +85,8 @@ export default function AdminMembersPage() {
   const filtersContainerRef = useRef<HTMLDivElement>(null);
   const filtersButtonRef = useRef<HTMLButtonElement>(null);
   const online = useOnlineStatus();
+  const identity = useOptionalOrgIdentity();
+  const canManage = canFacultyManage(identity?.position);
 
   useEffect(() => {
     if (!filtersOpen) return;
@@ -212,6 +207,18 @@ export default function AdminMembersPage() {
           </div>
         </div>
       </header>
+
+      {!canManage && (
+        <aside
+          role="status"
+          className="flex items-start gap-space-sm rounded-xl border border-border-subtle bg-surface-container-low p-space-md"
+        >
+          <Icon name="lock" size={20} className="mt-0.5 shrink-0 text-primary" />
+          <p className="font-body-sm text-body-sm text-text-secondary">
+            Your faculty position has read-only oversight access. Changing officer positions or removing members is disabled.
+          </p>
+        </aside>
+      )}
 
       {!online && (
         <aside
@@ -450,10 +457,10 @@ export default function AdminMembersPage() {
                       </td>
                       <td className="px-space-md py-space-md">
                         <span className="block font-body-sm-medium text-body-sm-medium text-primary">
-                          {member.position}
+                          {member.position || (member.category === 'adviser' ? 'Org. Adviser' : 'Officer')}
                         </span>
-                        <span className="font-caption text-caption capitalize text-text-secondary">
-                          {member.category === 'adviser' ? 'Faculty adviser' : 'Student officer'}
+                        <span className="font-caption text-caption text-text-secondary">
+                          {member.category === 'adviser' ? 'Faculty' : 'Student officer'}
                         </span>
                       </td>
                       <td className="px-space-md py-space-md font-body-sm text-body-sm text-text-secondary">
@@ -463,7 +470,7 @@ export default function AdminMembersPage() {
                         <StatusPill status={member.status} />
                       </td>
                       <td className="px-space-lg py-space-md text-right">
-                        {member.category === 'member' && (
+                        {canManage && member.category === 'member' && (
                           <div className="inline-flex items-center gap-space-xs">
                             <button
                               type="button"
@@ -514,7 +521,7 @@ export default function AdminMembersPage() {
                       {member.email}
                     </p>
                     <span className="mt-1 inline-flex max-w-full truncate rounded-md bg-secondary-fixed/50 px-2 py-0.5 font-label-sm text-label-sm text-on-secondary-fixed">
-                      {member.position}
+                      {member.position || (member.category === 'adviser' ? 'Org. Adviser' : 'Officer')}
                     </span>
                   </div>
                 </div>
@@ -524,7 +531,7 @@ export default function AdminMembersPage() {
                   <StatusPill status={member.status} />
                 </div>
 
-                {member.category === 'member' && (
+                {canManage && member.category === 'member' && (
                   <div className="flex gap-space-sm pt-1">
                     <button
                       type="button"
@@ -590,8 +597,8 @@ export default function AdminMembersPage() {
                 value={position}
                 onChange={setPosition}
                 options={[
-                  ...(!POSITIONS.includes(position) && position ? [{ value: position, label: position }] : []),
-                  ...POSITIONS.map((item) => ({ value: item, label: item })),
+                  ...(!OFFICER_POSITION_LIST.includes(position) && position ? [{ value: position, label: position }] : []),
+                  ...OFFICER_POSITION_LIST.map((item) => ({ value: item, label: item })),
                 ]}
               />
             </div>

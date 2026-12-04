@@ -12,6 +12,8 @@ import { LoadingRegion, RetryButton, Skeleton, StateMessage } from '../../../com
 import { useNow } from '../../../hooks/useNow';
 import { useOnlineStatus } from '../../../hooks/useOnlineStatus';
 import { useResource } from '../../../hooks/useResource';
+import { canOrgMemberWrite } from '../../../data/positions';
+import { useOptionalOrgIdentity } from '../../../session/OrgIdentityProvider';
 import { parseAttendanceChallengePayload } from '../../seminars/AttendanceQr';
 import { orgActionPrimary as actionPrimary, orgActionTonal as actionTonal } from '../orgActionStyles';
 import { getOrgLifecycle } from '../seminarStatus';
@@ -55,6 +57,8 @@ function readStudentCode(value: string) {
 
 export default function OrgScannerPage() {
   const { id = '' } = useParams();
+  const identity = useOptionalOrgIdentity();
+  const canWrite = canOrgMemberWrite(identity?.position);
   const now = useNow();
   const online = useOnlineStatus();
   const listing = useResource(() => api.listOrgSeminars({ seminars: { pageSize: 999 }, drafts: { pageSize: 1 } }), `scanner-seminar-${id}`);
@@ -257,6 +261,25 @@ export default function OrgScannerPage() {
     setCameraStream(null);
   }
 
+  if (!canWrite) {
+    return (
+      <PageContainer>
+        <StateMessage
+          headingLevel="h1"
+          role="status"
+          icon="lock"
+          title="Scanner access is restricted"
+          action={
+            <Link to={id ? `/org/my-seminars/${id}` : '/org/my-seminars'} className={actionPrimary}>
+              Back to seminar
+            </Link>
+          }
+        >
+          Your officer position has read-only access and cannot record attendance scans.
+        </StateMessage>
+      </PageContainer>
+    );
+  }
   if (listing.state.status === 'loading') return <PageContainer><LoadingRegion label="Loading scanner"><Skeleton className="h-32 rounded-xl" /><Skeleton className="h-96 rounded-xl" /></LoadingRegion></PageContainer>;
   if (listing.state.status === 'error') return <PageContainer><StateMessage headingLevel="h1" role="alert" icon="info" title="Scanner could not load seminar details" action={<RetryButton onClick={listing.reload} />}>Try again when connected.</StateMessage></PageContainer>;
   if (!seminar) return <PageContainer><StateMessage headingLevel="h1" role="status" icon="event_busy" title="Seminar not found" action={<Link to="/org/my-seminars" className={actionPrimary}>Back to My Seminars</Link>}>This seminar is not available in your workspace.</StateMessage></PageContainer>;
