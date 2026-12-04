@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, type ApiErrorCode, type Block, type Profile, type Program, type YearLevel } from '../../../api/client';
 import { Alert } from '../../../components/ui/Alert';
@@ -20,15 +20,54 @@ import { OFFICER_POSITION_OPTIONS } from '../../../data/positions';
 import { getAcademicPeriod } from '../../seminars/academicPeriod';
 import { useNow } from '../../../hooks/useNow';
 import { useOnlineStatus } from '../../../hooks/useOnlineStatus';
+import { listKnownApplicants, removeKnownApplicant, type KnownApplicant } from '../../../session/knownApplicants';
 import { useSession } from '../../../session/useSession';
 import { sanitizeMiddleInitial, validateNewPassword, validateRequiredName, validateSelection, validateStudentId } from '../validation';
 
 type Step = 1 | 2 | 3;
+type AccountChoice = 'none' | 'existing' | 'new';
+type CandidateAccount = KnownApplicant & { isCurrent: boolean };
 type Values = { studentId: string; firstName: string; lastName: string; middleInitial: string; program: string; yearLevel: string; block: string; password: string; organization: string; role: string };
 type Field = keyof Values;
 type Errors = Partial<Record<Field, string>>;
 
 const INITIAL: Values = { studentId: '', firstName: '', lastName: '', middleInitial: '', program: '', yearLevel: '', block: '', password: '', organization: '', role: '' };
+
+function formatProfileName(profile: Profile | null): string {
+  if (!profile) return '';
+  return [
+    profile.firstName.trim(),
+    profile.middleInitial.trim() && `${profile.middleInitial.trim()}.`,
+    profile.lastName.trim(),
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+function buildCandidateAccounts(
+  known: KnownApplicant[],
+  currentStudentId: string | null,
+  currentProfile: Profile | null,
+): CandidateAccount[] {
+  if (!currentStudentId) {
+    return known.map((item) => ({ ...item, isCurrent: false }));
+  }
+  const existing = known.find((item) => item.studentId === currentStudentId);
+  const profileName =
+    currentProfile && currentProfile.studentId === currentStudentId
+      ? formatProfileName(currentProfile)
+      : '';
+  const currentEntry: CandidateAccount = {
+    studentId: currentStudentId,
+    fullName: profileName || existing?.fullName || '',
+    lastUsedAt: existing?.lastUsedAt ?? 0,
+    isCurrent: true,
+  };
+  const others: CandidateAccount[] = known
+    .filter((item) => item.studentId !== currentStudentId)
+    .map((item) => ({ ...item, isCurrent: false }));
+  return [currentEntry, ...others];
+}
 
 function validate(field: Field, values: Values): string | undefined {
   switch (field) {
@@ -56,15 +95,41 @@ export default function OrganizationSignUpPage() {
   const applicantSession = Boolean(
     session && session.role !== 'adviser' && session.onboardingComplete !== false,
   );
+  const activeParticipantId =
+    session && session.role === 'participant' && session.onboardingComplete !== false
+      ? session.studentId
+      : null;
+
+  const [knownApplicants, setKnownApplicants] = useState<KnownApplicant[]>(() => listKnownApplicants());
+  const [switchedStudentId, setSwitchedStudentId] = useState<string | null>(null);
+  const [showChooser, setShowChooser] = useState<boolean>(() => {
+    if (verifiedIncompleteSignup) return false;
+    return buildCandidateAccounts(listKnownApplicants(), activeParticipantId, null).length >= 2;
+  });
+  const [accountChoice, setAccountChoice] = useState<AccountChoice>('none');
+  const [selectedRememberedId, setSelectedRememberedId] = useState<string | null>(null);
+  const [rememberedPassword, setRememberedPassword] = useState('');
+  const [rememberedError, setRememberedError] = useState('');
+  const [switchingAccount, setSwitchingAccount] = useState(false);
+
+  const usingExistingApplicant =
+    accountChoice === 'existing' ||
+    (accountChoice === 'none' && !showChooser && applicantSession);
+  const activeApplicantStudentId =
+    switchedStudentId ?? (applicantSession ? session?.studentId ?? null : null);
+  const shouldFetchApplicantProfile = Boolean(
+    activeApplicantStudentId && (usingExistingApplicant || (showChooser && activeParticipantId)),
+  );
+
   const applicantProfile = useResource<Profile | null>(
-    () => applicantSession ? api.getProfile() : Promise.resolve({ ok: true as const, data: null }),
-    `org-signup-profile-${session?.studentId ?? 'none'}`,
+    () => (shouldFetchApplicantProfile ? api.getProfile() : Promise.resolve({ ok: true as const, data: null })),
+    `org-signup-profile-${shouldFetchApplicantProfile ? activeApplicantStudentId : 'none'}`,
   );
   const now = useNow();
   const period = now === null ? null : getAcademicPeriod(now);
   const { state: orgState, reload: reloadOrgs } = useResource(() => api.listOrganizations(), 'organizations');
   const organizations = orgState.status === 'success' ? orgState.data.map((item) => ({ value: item.id, label: item.name })) : [];
-  const [step, setStep] = useState<Step>(applicantSession ? 3 : verifiedIncompleteSignup ? 2 : 1);
+  const [step, setStep] = useState<Step>(usingExistingApplicant ? 3 : verifiedIncompleteSignup ? 2 : 1);
   const [edits, setEdits] = useState<Partial<Values>>({});
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<ApiErrorCode | null>(null);
@@ -79,26 +144,128 @@ export default function OrganizationSignUpPage() {
   useEffect(() => { document.title = 'Organization sign up - Seminex'; }, []);
 
   const loadedApplicantProfile =
-    applicantSession && applicantProfile.state.status === 'success'
+    applicantProfile.state.status === 'success' && applicantProfile.state.data
       ? applicantProfile.state.data
       : null;
 
+  const currentSignedInParticipantId = switchedStudentId ?? activeParticipantId;
+  const candidateAccounts = useMemo(
+    () => buildCandidateAccounts(knownApplicants, currentSignedInParticipantId, loadedApplicantProfile),
+    [knownApplicants, currentSignedInParticipantId, loadedApplicantProfile],
+  );
+
+  const prefillProfile = usingExistingApplicant ? loadedApplicantProfile : null;
   const values: Values = {
     ...INITIAL,
-    ...(verifiedIncompleteSignup && session ? { studentId: session.studentId } : {}),
-    ...(loadedApplicantProfile
+    ...(verifiedIncompleteSignup && accountChoice !== 'new' && session ? { studentId: session.studentId } : {}),
+    ...(prefillProfile
       ? {
-          studentId: loadedApplicantProfile.studentId,
-          firstName: loadedApplicantProfile.firstName,
-          lastName: loadedApplicantProfile.lastName,
-          middleInitial: loadedApplicantProfile.middleInitial,
-          program: loadedApplicantProfile.program,
-          yearLevel: String(loadedApplicantProfile.yearLevel),
-          block: loadedApplicantProfile.block,
+          studentId: prefillProfile.studentId,
+          firstName: prefillProfile.firstName,
+          lastName: prefillProfile.lastName,
+          middleInitial: prefillProfile.middleInitial,
+          program: prefillProfile.program,
+          yearLevel: String(prefillProfile.yearLevel),
+          block: prefillProfile.block,
         }
       : {}),
     ...edits,
   };
+
+  function chooseCurrentAccount() {
+    setSelectedRememberedId(null);
+    setRememberedPassword('');
+    setRememberedError('');
+    setFailure(null);
+    setAccountChoice('existing');
+    setShowChooser(false);
+    setStep(3);
+  }
+
+  function selectRememberedAccount(studentId: string) {
+    if (selectedRememberedId === studentId) return;
+    setSelectedRememberedId(studentId);
+    setRememberedPassword('');
+    setRememberedError('');
+    setFailure(null);
+  }
+
+  function removeRememberedAccount(studentId: string) {
+    const updated = removeKnownApplicant(studentId);
+    setKnownApplicants(updated);
+    if (selectedRememberedId === studentId) {
+      setSelectedRememberedId(null);
+      setRememberedPassword('');
+      setRememberedError('');
+    }
+    if (buildCandidateAccounts(updated, currentSignedInParticipantId, loadedApplicantProfile).length === 0) {
+      setShowChooser(false);
+      setAccountChoice('new');
+      setStep(1);
+    }
+  }
+
+  function chooseNewAccount() {
+    setSelectedRememberedId(null);
+    setRememberedPassword('');
+    setRememberedError('');
+    setSwitchedStudentId(null);
+    setAccountChoice('new');
+    setShowChooser(false);
+    setEdits({});
+    setErrors({});
+    setFailure(null);
+    setOtpVerified(false);
+    setOtpError('');
+    setAcceptedTerms(false);
+    setTermsError('');
+    setStep(1);
+  }
+
+  async function submitRememberedSignIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedRememberedId) return;
+    if (!rememberedPassword) {
+      setRememberedError('Enter your password to continue.');
+      return;
+    }
+    if (!online) {
+      offlineRef.current?.focus();
+      return;
+    }
+    setRememberedError('');
+    setFailure(null);
+    setSwitchingAccount(true);
+    const result = await api.signIn({
+      studentId: selectedRememberedId,
+      password: rememberedPassword,
+    });
+    setSwitchingAccount(false);
+    if (result.ok) {
+      setSwitchedStudentId(result.data.studentId || selectedRememberedId);
+      setKnownApplicants(listKnownApplicants());
+      setSelectedRememberedId(null);
+      setRememberedPassword('');
+      setRememberedError('');
+      setEdits({});
+      setErrors({});
+      setAcceptedTerms(false);
+      setTermsError('');
+      setAccountChoice('existing');
+      setShowChooser(false);
+      setStep(3);
+      return;
+    }
+    if (result.error.code === 'invalid_credentials') {
+      setRememberedError('Incorrect password. Check your password and try again.');
+    } else if (result.error.code === 'rate_limited') {
+      setRememberedError('Too many sign-in attempts. Wait a moment and try again.');
+    } else if (result.error.code === 'network') {
+      setFailure('network');
+    } else {
+      setRememberedError('Could not sign in to this account right now. Try again.');
+    }
+  }
 
   function setField(field: Field, value: string) {
     const next = { ...values, [field]: value };
@@ -140,7 +307,7 @@ export default function OrganizationSignUpPage() {
       consentRef.current?.focus();
       return;
     }
-    if (!applicantSession && !otpVerified) {
+    if (!usingExistingApplicant && !otpVerified) {
       setOtpError('Verify the OTP before creating your organization request.');
       setStep(1);
       return;
@@ -149,7 +316,7 @@ export default function OrganizationSignUpPage() {
     setFailure(null);
     setPending(true);
     const organization = { organizationId: values.organization, position: values.role };
-    if (applicantSession) {
+    if (usingExistingApplicant) {
       const request = await api.submitOrgAccessRequest({
           ...organization,
           fullName: [values.firstName.trim(), values.middleInitial && `${values.middleInitial}.`, values.lastName.trim()].filter(Boolean).join(' '),
@@ -184,7 +351,13 @@ export default function OrganizationSignUpPage() {
   const organizationLabel = organizations.find((item) => item.value === values.organization)?.label;
   const identityName = [values.firstName, values.middleInitial && `${values.middleInitial}.`, values.lastName].filter(Boolean).join(' ');
   const personalFields: Field[] = ['firstName', 'lastName', 'program', 'yearLevel', 'block'];
-  const stepTitle = step === 1 ? 'Create officer account' : step === 2 ? 'Personal details' : 'Organization details';
+  const stepTitle = showChooser
+    ? 'Choose an account'
+    : step === 1
+      ? 'Create officer account'
+      : step === 2
+        ? 'Personal details'
+        : 'Organization details';
 
   return (
     <div className="min-h-dvh bg-cream-50 md:flex">
@@ -200,9 +373,13 @@ export default function OrganizationSignUpPage() {
           </header>
           <div className="mb-6 flex items-center gap-3 md:hidden"><BrandMark size={40} /><span><p className="font-heading text-xl font-bold text-charcoal-900">Seminex</p><p className="font-caption text-caption text-burnt">CCS Gordon College</p></span></div>
           <h1 className="font-heading text-2xl font-bold text-charcoal-900 md:text-3xl">{stepTitle}</h1>
-          <p className="mt-2 text-sm leading-relaxed text-charcoal-700">Create and streamline your organization's seminars, coordinate events, and support student participation with Seminex.</p>
+          <p className="mt-2 text-sm leading-relaxed text-charcoal-700">
+            {showChooser
+              ? 'Select which student account you want to use for your organization request, or create a new account.'
+              : "Create and streamline your organization's seminars, coordinate events, and support student participation with Seminex."}
+          </p>
 
-          {!applicantSession && (
+          {!showChooser && !usingExistingApplicant && (
             <div className="mt-5">
               <StepProgress
                 current={step}
@@ -214,7 +391,7 @@ export default function OrganizationSignUpPage() {
                 onSelect={(item) => {
                   if (item === 1) setStep(1);
                   else if (item === 2 && otpVerified) setStep(2);
-                  else if (item === 3 && (applicantSession || (otpVerified && validateFields(personalFields)))) setStep(3);
+                  else if (item === 3 && (usingExistingApplicant || (otpVerified && validateFields(personalFields)))) setStep(3);
                 }}
               />
             </div>
@@ -223,9 +400,92 @@ export default function OrganizationSignUpPage() {
           {!online && <div className="mb-4"><Alert ref={offlineRef} variant="neutral" role="status" icon="cloud_off" title="You are offline">Connect to the internet to create your account. Your entries are kept.</Alert></div>}
           {failure === 'network' && online && <div className="mb-4"><Alert variant="error" icon="warning" title="Connection problem">Seminex could not be reached. Check your connection and try again.</Alert></div>}
 
-          {applicantSession && (applicantProfile.state.status === 'loading' || (applicantProfile.state.status === 'success' && !applicantProfile.state.data)) ? (
+          {showChooser ? (
+            <section className="mt-5 space-y-5 rounded-2xl border border-border-subtle bg-surface-card p-5 md:p-6">
+              <div className="border-b border-border-subtle pb-3">
+                <h2 className="font-heading text-lg font-bold text-charcoal-900">Remembered student accounts</h2>
+                <p className="mt-1 text-sm text-charcoal-700">Pick an account on this device to skip straight to organization details.</p>
+              </div>
+              <ul className="space-y-3">
+                {candidateAccounts.map((account) => {
+                  const isSelected = !account.isCurrent && selectedRememberedId === account.studentId;
+                  const displayName = account.fullName || account.studentId;
+                  return (
+                    <li
+                      key={account.studentId}
+                      className={`rounded-xl border p-3 transition-colors ${
+                        isSelected
+                          ? 'border-maroon bg-surface-container-low'
+                          : 'border-border-subtle bg-surface-card'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => (account.isCurrent ? chooseCurrentAccount() : selectRememberedAccount(account.studentId))}
+                          className="flex min-h-11 flex-1 items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-surface-container-low"
+                        >
+                          <Icon name="account_circle" size={24} className="text-maroon" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-semibold text-charcoal-900">{displayName}</span>
+                            {account.fullName && (
+                              <span className="block text-sm text-text-secondary">{account.studentId}</span>
+                            )}
+                          </span>
+                          {account.isCurrent && (
+                            <span className="shrink-0 rounded-full bg-surface-container-low px-2.5 py-1 text-xs font-semibold text-maroon">
+                              Signed in
+                            </span>
+                          )}
+                        </button>
+                        {!account.isCurrent && (
+                          <button
+                            type="button"
+                            onClick={() => removeRememberedAccount(account.studentId)}
+                            aria-label={`Remove ${displayName}`}
+                            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg px-3 text-sm font-medium text-charcoal-700 transition-colors hover:bg-danger-surface/50 hover:text-danger-ink"
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                      {isSelected && (
+                        <form noValidate onSubmit={submitRememberedSignIn} className="mt-3 space-y-3 border-t border-border-subtle pt-3">
+                          <PasswordField
+                            id={`org-signup-switch-password-${account.studentId}`}
+                            label="Account password"
+                            required
+                            autoComplete="current-password"
+                            value={rememberedPassword}
+                            error={rememberedError}
+                            onChange={(value) => {
+                              setRememberedPassword(value);
+                              if (rememberedError) setRememberedError('');
+                            }}
+                          />
+                          <Button
+                            type="submit"
+                            loading={switchingAccount}
+                            loadingLabel="Signing in..."
+                            icon={<Icon name="arrow_forward" size={16} />}
+                          >
+                            Continue to Step 3
+                          </Button>
+                        </form>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="border-t border-border-subtle pt-4">
+                <Button variant="secondary" icon={<Icon name="person_add" size={16} />} onClick={chooseNewAccount}>
+                  Use a different or new account
+                </Button>
+              </div>
+            </section>
+          ) : usingExistingApplicant && (applicantProfile.state.status === 'loading' || (applicantProfile.state.status === 'success' && !applicantProfile.state.data)) ? (
             <p role="status" className="rounded-xl border border-border-subtle bg-surface-card p-5 text-sm text-charcoal-700">Loading your student profile…</p>
-          ) : applicantSession && applicantProfile.state.status === 'error' ? (
+          ) : usingExistingApplicant && applicantProfile.state.status === 'error' ? (
             <InlineError onRetry={applicantProfile.reload}>Your student profile could not be loaded.</InlineError>
           ) : step === 1 ? (
             <form noValidate onSubmit={continueStep} className="space-y-5 rounded-2xl border border-border-subtle bg-surface-card p-5 md:p-6">
@@ -310,8 +570,24 @@ export default function OrganizationSignUpPage() {
                   </p>
                 )}
               </div>
-              <Button type="submit" loading={pending} loadingLabel="Creating request...">{applicantSession ? 'Send organization access request' : 'Create account and send request'}</Button>
-              {!applicantSession && <Button variant="secondary" disabled={pending} icon={<Icon name="arrow_back" size={16} />} onClick={() => setStep(2)}>Back to personal information</Button>}
+              <Button type="submit" loading={pending} loadingLabel="Creating request...">{usingExistingApplicant ? 'Send organization access request' : 'Create account and send request'}</Button>
+              {usingExistingApplicant && candidateAccounts.length >= 2 && (
+                <Button
+                  variant="secondary"
+                  disabled={pending}
+                  icon={<Icon name="arrow_back" size={16} />}
+                  onClick={() => {
+                    setShowChooser(true);
+                    setSelectedRememberedId(null);
+                    setRememberedPassword('');
+                    setRememberedError('');
+                    setFailure(null);
+                  }}
+                >
+                  Back to account selection
+                </Button>
+              )}
+              {!usingExistingApplicant && <Button variant="secondary" disabled={pending} icon={<Icon name="arrow_back" size={16} />} onClick={() => setStep(2)}>Back to personal information</Button>}
             </form>
           )}
           <p className="mt-5 text-center text-sm text-charcoal-700">Already have an account? <Link to="/organization/sign-in" className="font-semibold text-maroon hover:underline">Sign in</Link></p>

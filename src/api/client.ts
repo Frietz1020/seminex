@@ -7,6 +7,7 @@
  * and the profile are cached. The org side follows the same rule with its own cache (orgOfflineCache.ts).
  */
 import { clearSession, getSessionIdentity, saveCachedIdentity } from '../session/storage';
+import { recordKnownApplicant } from '../session/knownApplicants';
 import { clearPrivateUserData } from '../session/privateData';
 import * as authImpl from './auth';
 import * as seminarApi from './seminars';
@@ -70,6 +71,25 @@ function currentStudent(): string | null {
   return getSessionIdentity()?.studentId ?? null;
 }
 
+function formatProfileFullName(profile: Profile): string {
+  return [
+    profile.firstName.trim(),
+    profile.middleInitial.trim() && `${profile.middleInitial.trim()}.`,
+    profile.lastName.trim(),
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+function recordParticipantProfile(profile: Profile): void {
+  const identity = getSessionIdentity();
+  if (!identity || identity.role !== 'participant' || identity.onboardingComplete === false) return;
+  recordKnownApplicant({
+    studentId: profile.studentId || identity.studentId,
+    fullName: formatProfileFullName(profile),
+  });
+}
+
 function getServerTime() {
   return serverTimeApi.getServerTime();
 }
@@ -131,6 +151,7 @@ async function getProfile(): Promise<ApiResult<Profile>> {
   if (!student) return result;
   if (result.ok) {
     cacheProfile(student, result.data);
+    recordParticipantProfile(result.data);
     return result;
   }
   if (result.error.code === 'network') {
@@ -143,7 +164,10 @@ async function getProfile(): Promise<ApiResult<Profile>> {
 async function updateProfile(input: EditableProfile): Promise<ApiResult<Profile>> {
   const result = await authImpl.updateProfile(input);
   const student = currentStudent();
-  if (student && result.ok) cacheProfile(student, result.data);
+  if (student && result.ok) {
+    cacheProfile(student, result.data);
+    recordParticipantProfile(result.data);
+  }
   return result;
 }
 
@@ -565,6 +589,9 @@ async function signIn(input: SignInInput) {
   const result = await authImpl.signIn(input);
   if (result.ok) {
     saveCachedIdentity(result.data);
+    if (result.data.role === 'participant' && result.data.onboardingComplete !== false) {
+      recordKnownApplicant({ studentId: result.data.studentId, fullName: '' });
+    }
     signalSessionChanged();
   }
   return result;
