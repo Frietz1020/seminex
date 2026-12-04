@@ -5,16 +5,61 @@
   "showAttachments": false,
   "hideUnresolved": false,
   "showOrphans": true,
+  "collapse-color-groups": true,
   "colorGroups": [
-    { "query": "tag:#moc", "color": { "a": 1, "rgb": 8002588 } },
-    { "query": "tag:#architecture", "color": { "a": 1, "rgb": 11897381 } },
-    { "query": "tag:#workflow", "color": { "a": 1, "rgb": 1467700 } },
-    { "query": "tag:#schema", "color": { "a": 1, "rgb": 1920728 } },
-    { "query": "tag:#edge-function", "color": { "a": 1, "rgb": 14251782 } },
-    { "query": "tag:#frontend", "color": { "a": 1, "rgb": 6983016 } }
+    {
+      "query": "tag:#moc",
+      "color": {
+        "a": 1,
+        "rgb": 8002588
+      }
+    },
+    {
+      "query": "tag:#architecture",
+      "color": {
+        "a": 1,
+        "rgb": 11897381
+      }
+    },
+    {
+      "query": "tag:#workflow",
+      "color": {
+        "a": 1,
+        "rgb": 1467700
+      }
+    },
+    {
+      "query": "tag:#schema",
+      "color": {
+        "a": 1,
+        "rgb": 1920728
+      }
+    },
+    {
+      "query": "tag:#edge-function",
+      "color": {
+        "a": 1,
+        "rgb": 14251782
+      }
+    },
+    {
+      "query": "tag:#frontend",
+      "color": {
+        "a": 1,
+        "rgb": 6983016
+      }
+    }
   ],
+  "collapse-display": true,
   "showArrow": true,
   "textFadeMultiplier": 0,
   "nodeSizeMultiplier": 1.15,
-  "lineSizeMultiplier": 1
+  "lineSizeMultiplier": 1,
+  "collapse-forces": true,
+  "centerStrength": 0.518713248970312,
+  "repelStrength": 10,
+  "linkStrength": 1,
+  "linkDistance": 250,
+  "scale": 0.7132754626224405,
+  "close": true
 }
