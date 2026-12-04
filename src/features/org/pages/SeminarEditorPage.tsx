@@ -115,10 +115,21 @@ function seminarCoverObjectPath(publicUrl: string | undefined, draftId: string):
 
 export default function SeminarEditorPage() {
   const { draftId = '' } = useParams();
+  return <SeminarEditorContent key={draftId || 'new'} draftId={draftId} />;
+}
+
+function SeminarEditorContent({ draftId }: { draftId: string }) {
   const navigate = useNavigate();
   const listing = useResource(() => api.listOrgSeminars({ seminars: { pageSize: 1 }, drafts: { pageSize: 999 } }), `org-editor-${draftId}`);
   const source = listing.state.status === 'success' ? listing.state.data.drafts.items.find((item) => item.id === draftId) : undefined;
-  const [draft, setDraft] = useState<SeminarDraft | null>(null);
+  const [editedDraft, setEditedDraft] = useState<SeminarDraft | null>(null);
+  const draft = editedDraft ?? source ?? null;
+  const setDraft = (next: SeminarDraft | null | ((current: SeminarDraft | null) => SeminarDraft | null)) => {
+    setEditedDraft((current) => {
+      const base = current ?? source ?? null;
+      return typeof next === 'function' ? next(base) : next;
+    });
+  };
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -128,14 +139,6 @@ export default function SeminarEditorPage() {
   const coverEditorRef = useRef<CoverImageEditorHandle>(null);
   const savedCoverUrl = useRef<string | undefined>(undefined);
 
-  if (source && !draft) {
-    setDraft(source);
-  }
-  useEffect(() => {
-    if (source && savedCoverUrl.current === undefined) {
-      savedCoverUrl.current = source.details.coverImageUrl;
-    }
-  }, [source]);
   useEffect(() => { document.title = 'Create seminar - Seminex'; }, []);
 
   const activeCount = listing.state.status === 'success' && draft?.editingSeminarId
@@ -286,7 +289,7 @@ export default function SeminarEditorPage() {
     }
 
     const previousCoverPath = uploadedCover
-      ? seminarCoverObjectPath(savedCoverUrl.current, draft.id)
+      ? seminarCoverObjectPath(savedCoverUrl.current ?? source?.details.coverImageUrl, draft.id)
       : null;
     savedCoverUrl.current = result.data.details.coverImageUrl;
     setDraft(result.data);
@@ -328,7 +331,7 @@ export default function SeminarEditorPage() {
     } catch { setFailure('The image could not be read. Please choose another file.'); }
   }
 
-  if (listing.state.status === 'loading') return <PageContainer><LoadingRegion label="Loading seminar draft"><Skeleton className="h-24 rounded-xl" /><Skeleton className="h-[34rem] rounded-xl" /></LoadingRegion></PageContainer>;
+  if (listing.state.status === 'loading' || (!draft && source)) return <PageContainer><LoadingRegion label="Loading seminar draft"><Skeleton className="h-24 rounded-xl" /><Skeleton className="h-[34rem] rounded-xl" /></LoadingRegion></PageContainer>;
   if (listing.state.status === 'error') return <PageContainer><StateMessage role="alert" icon="info" title="Draft could not be loaded" action={<RetryButton onClick={listing.reload} />}>Check your connection and try again.</StateMessage></PageContainer>;
   if (!draft) return <PageContainer><StateMessage role="status" icon="draft" title="Draft not found" action={<Link to="/org/my-seminars" className={actionPrimary}>Back to My Seminars</Link>}>This draft may have been published or removed.</StateMessage></PageContainer>;
 

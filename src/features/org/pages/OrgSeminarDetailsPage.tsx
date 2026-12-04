@@ -66,6 +66,7 @@ export default function OrgSeminarDetailsPage() {
     error: boolean;
   } | null>(null);
   const [loadingMoreEvaluationResponses, setLoadingMoreEvaluationResponses] = useState(false);
+  const [evaluationExportError, setEvaluationExportError] = useState(false);
   const [downloadingCertificateId, setDownloadingCertificateId] = useState<string | null>(null);
   const [certificateDownloadError, setCertificateDownloadError] = useState(false);
   const [regenerationTarget, setRegenerationTarget] = useState<CertificateRecord | null>(null);
@@ -1128,9 +1129,13 @@ export default function OrgSeminarDetailsPage() {
                 <ExportMenu
                   label="Export responses"
                   disabled={evaluationData.state.status !== 'success' || !evaluationTotalCount}
-                  onExport={(format) =>
-                    evaluationData.state.status === 'success' && void exportEvaluationResponses(seminar, id, format)
-                  }
+                  onExport={(format) => {
+                    if (evaluationData.state.status !== 'success') return;
+                    setEvaluationExportError(false);
+                    void exportEvaluationResponses(seminar, id, format).then((result) => {
+                      if (!result.ok) setEvaluationExportError(true);
+                    });
+                  }}
                 />
                 <button
                   type="button"
@@ -1143,6 +1148,11 @@ export default function OrgSeminarDetailsPage() {
                 </button>
               </div>
             </div>
+            {evaluationExportError && (
+              <p role="alert" className="rounded-lg border border-danger-soft bg-danger-surface px-space-md py-space-sm font-body-sm text-body-sm text-danger-ink">
+                Could not export all evaluation responses. Please try again.
+              </p>
+            )}
             {evaluationData.state.status === 'loading' && (
               <LoadingRegion label="Loading evaluation data">
                 <Skeleton className="h-32 rounded-xl" />

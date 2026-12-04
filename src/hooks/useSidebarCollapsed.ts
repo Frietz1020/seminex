@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 const STORAGE_KEY = 'seminex.sidebar.collapsed';
 
@@ -14,16 +14,16 @@ function readInitial(): boolean {
 export function useSidebarCollapsed(): [boolean, () => void] {
   const [collapsed, setCollapsed] = useState<boolean>(readInitial);
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, String(collapsed));
+    } catch {
+      // Ignore storage errors in restricted browsing modes.
+    }
+  }, [collapsed]);
+
   const toggle = useCallback(() => {
-    setCollapsed((current) => {
-      const next = !current;
-      try {
-        window.localStorage.setItem(STORAGE_KEY, String(next));
-      } catch {
-        // Ignore storage errors in restricted browsing modes.
-      }
-      return next;
-    });
+    setCollapsed((current) => !current);
   }, []);
 
   return [collapsed, toggle];

@@ -23,7 +23,7 @@ export function AppShell() {
     () => session?.role === 'org_member'
       ? api.getOrgIdentity()
       : Promise.resolve({ ok: true as const, data: null }),
-    session?.studentId ?? 'no-session',
+    session ? `${session.studentId}:${session.role}` : 'no-session',
   );
   const workspaceIdentity = organization.state.status === 'success' ? organization.state.data : null;
 

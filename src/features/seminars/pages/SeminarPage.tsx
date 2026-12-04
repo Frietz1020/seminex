@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../../../api/client';
 import { getConfirmationWindow } from '../confirmationWindow';
 import { PageContainer } from '../../../components/shell/PageContainer';
-import { actionPrimary } from '../../../components/ui/actionStyles';
+import { actionPrimary, actionTonal } from '../../../components/ui/actionStyles';
 import { errorText } from '../../../components/ui/errorText';
 import { Icon } from '../../../components/ui/Icon';
 import { safeExternalHref } from '../../../lib/safeUrl';
@@ -16,11 +16,10 @@ import { getDefaultTab, getEvaluationAccess, type SeminarTab } from '../seminarT
 import { getPrimaryStatus } from '../status';
 import { EvaluationTab } from '../tabs/EvaluationTab';
 import { TicketTab } from '../tabs/TicketTab';
-import { actionTonal } from '../../../components/ui/actionStyles';
 
 export default function SeminarPage() {
   const { id = '' } = useParams();
-  const now = useNow(15_000);
+  const now = useNow(1_000);
   const [params, setParams] = useSearchParams();
   const [confirmMessage, setConfirmMessage] = useState<string | null>(null);
   const [confirmPending, setConfirmPending] = useState(false);

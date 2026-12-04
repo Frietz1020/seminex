@@ -352,4 +352,33 @@ describe('organization attendance camera scan', () => {
 
     expect(screen.getByRole('dialog').textContent).toMatch(message);
   });
+
+  it('stops MediaStream tracks if unmounted while getUserMedia is still pending', async () => {
+    const stopTrack = vi.fn();
+    let resolveStream: ((stream: { getTracks: () => Array<{ stop: () => void }> }) => void) | undefined;
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: vi.fn().mockReturnValue(
+          new Promise((resolve) => { resolveStream = resolve; }),
+        ),
+      },
+    });
+
+    const view = render(
+      <MemoryRouter initialEntries={['/org/scanner/seminar-1']}>
+        <Routes><Route path="/org/scanner/:id" element={<OrgScannerPage />} /></Routes>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start camera' }));
+    view.unmount();
+
+    await act(async () => {
+      resolveStream?.({ getTracks: () => [{ stop: stopTrack }] });
+      await Promise.resolve();
+    });
+
+    expect(stopTrack).toHaveBeenCalledTimes(1);
+  });
 });

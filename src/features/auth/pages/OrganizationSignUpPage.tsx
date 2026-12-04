@@ -68,10 +68,7 @@ export default function OrganizationSignUpPage() {
   const { state: orgState, reload: reloadOrgs } = useResource(() => api.listOrganizations(), 'organizations');
   const organizations = orgState.status === 'success' ? orgState.data.map((item) => ({ value: item.id, label: item.name })) : [];
   const [step, setStep] = useState<Step>(applicantSession ? 3 : verifiedIncompleteSignup ? 2 : 1);
-  const [values, setValues] = useState<Values>(() => ({
-    ...INITIAL,
-    ...(verifiedIncompleteSignup && session ? { studentId: session.studentId } : {}),
-  }));
+  const [edits, setEdits] = useState<Partial<Values>>({});
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<ApiErrorCode | null>(null);
   const [pending, setPending] = useState(false);
@@ -79,34 +76,33 @@ export default function OrganizationSignUpPage() {
   const [otpError, setOtpError] = useState('');
   const offlineRef = useRef<HTMLDivElement>(null);
 
-  const [prefilledProfile, setPrefilledProfile] = useState<string | null>(null);
-
   useEffect(() => { document.title = 'Organization sign up - Seminex'; }, []);
 
-  if (
-    applicantSession &&
-    applicantProfile.state.status === 'success' &&
-    applicantProfile.state.data &&
-    prefilledProfile !== applicantProfile.state.data.studentId
-  ) {
-    const profile = applicantProfile.state.data;
-    setPrefilledProfile(profile.studentId);
-    setValues((current) => ({
-      ...current,
-      studentId: profile.studentId,
-      firstName: profile.firstName,
-      lastName: profile.lastName,
-      middleInitial: profile.middleInitial,
-      program: profile.program,
-      yearLevel: String(profile.yearLevel),
-      block: profile.block,
-    }));
-    setStep(3);
-  }
+  const loadedApplicantProfile =
+    applicantSession && applicantProfile.state.status === 'success'
+      ? applicantProfile.state.data
+      : null;
+
+  const values: Values = {
+    ...INITIAL,
+    ...(verifiedIncompleteSignup && session ? { studentId: session.studentId } : {}),
+    ...(loadedApplicantProfile
+      ? {
+          studentId: loadedApplicantProfile.studentId,
+          firstName: loadedApplicantProfile.firstName,
+          lastName: loadedApplicantProfile.lastName,
+          middleInitial: loadedApplicantProfile.middleInitial,
+          program: loadedApplicantProfile.program,
+          yearLevel: String(loadedApplicantProfile.yearLevel),
+          block: loadedApplicantProfile.block,
+        }
+      : {}),
+    ...edits,
+  };
 
   function setField(field: Field, value: string) {
     const next = { ...values, [field]: value };
-    setValues(next);
+    setEdits((current) => ({ ...current, [field]: value }));
     if (field === 'studentId' && value !== values.studentId) {
       setOtpVerified(false);
       setOtpError('');

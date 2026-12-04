@@ -75,6 +75,9 @@ export default function OrgScannerPage() {
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const [lastScannedStudent, setLastScannedStudent] = useState<ScannedStudentIdentity | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const scanCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const mountedRef = useRef(true);
+  const cameraRequestId = useRef(0);
   const lastCameraCode = useRef('');
   const lastCameraPayload = useRef('');
   const emptyCameraDetections = useRef(0);
@@ -151,6 +154,7 @@ export default function OrgScannerPage() {
     video.srcObject = cameraStream;
     void video.play().catch(() => undefined);
     let active = true;
+    let clearCodeTimer: number | null = null;
     const timer = window.setInterval(() => {
       if (!active || cameraProcessing.current || video.readyState < 2) return;
       if (feedbackOpen.current || operationInFlight.current) return;
@@ -158,9 +162,9 @@ export default function OrgScannerPage() {
       const detect = detector
         ? detector.detect(video).then((codes) => codes[0]?.rawValue)
         : new Promise<string | undefined>((resolve) => {
-            const canvas = document.createElement('canvas');
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
+            const canvas = scanCanvasRef.current ?? (scanCanvasRef.current = document.createElement('canvas'));
+            if (canvas.width !== video.videoWidth) canvas.width = video.videoWidth;
+            if (canvas.height !== video.videoHeight) canvas.height = video.videoHeight;
             const context = canvas.getContext('2d', { willReadFrequently: true });
             if (!context || !canvas.width || !canvas.height) { resolve(undefined); return; }
             context.drawImage(video, 0, 0, canvas.width, canvas.height);
@@ -168,6 +172,7 @@ export default function OrgScannerPage() {
             resolve(jsQR(frame.data, frame.width, frame.height, { inversionAttempts: 'dontInvert' })?.data);
           });
       void detect.then((value) => {
+        if (!active) return;
         if (!value) {
           emptyCameraDetections.current += 1;
           lastCameraCode.current = '';
@@ -189,12 +194,30 @@ export default function OrgScannerPage() {
         if (scanFingerprint !== lastCameraCode.current && !suppressedCameraScans.current.has(scanFingerprint)) {
           lastCameraCode.current = scanFingerprint;
           processCodeRef.current(value);
-          window.setTimeout(() => { if (lastCameraCode.current === scanFingerprint) lastCameraCode.current = ''; }, 2500);
+          if (clearCodeTimer !== null) window.clearTimeout(clearCodeTimer);
+          clearCodeTimer = window.setTimeout(() => {
+            clearCodeTimer = null;
+            if (lastCameraCode.current === scanFingerprint) lastCameraCode.current = '';
+          }, 2500);
         }
-      }).catch(() => setCameraError('Could not read the QR code. Adjust the camera and try again.')).finally(() => { cameraProcessing.current = false; });
+      }).catch(() => {
+        if (active) setCameraError('Could not read the QR code. Adjust the camera and try again.');
+      }).finally(() => { cameraProcessing.current = false; });
     }, 350);
-    return () => { active = false; window.clearInterval(timer); };
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      if (clearCodeTimer !== null) window.clearTimeout(clearCodeTimer);
+    };
   }, [cameraStream, id, scanKind]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      cameraRequestId.current += 1;
+    };
+  }, []);
 
   useEffect(() => () => cameraStream?.getTracks().forEach((track) => track.stop()), [cameraStream]);
 
@@ -213,14 +236,23 @@ export default function OrgScannerPage() {
     setCameraError(null);
     if (!online) { setReason('No connection. Attendance scanning is unavailable offline.'); return; }
     if (!navigator.mediaDevices?.getUserMedia) { setCameraError('Camera access is not available here. Use manual Student ID entry instead.'); return; }
+    const requestId = ++cameraRequestId.current;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      if (!mountedRef.current || cameraRequestId.current !== requestId) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       setCameraStream(stream);
       if (videoRef.current) videoRef.current.srcObject = stream;
-    } catch { setCameraError('Camera permission was not granted. You can still record attendance using Student ID.'); }
+    } catch {
+      if (!mountedRef.current || cameraRequestId.current !== requestId) return;
+      setCameraError('Camera permission was not granted. You can still record attendance using Student ID.');
+    }
   }
 
   function stopCamera() {
+    cameraRequestId.current += 1;
     cameraStream?.getTracks().forEach((track) => track.stop());
     setCameraStream(null);
   }

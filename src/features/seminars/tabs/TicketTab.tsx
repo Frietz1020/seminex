@@ -18,7 +18,7 @@ import {
   formatFullName,
   programName,
 } from '../format';
-import { AttendanceQr } from '../AttendanceQr';
+import { AttendanceQr, useAttendanceChallenge } from '../AttendanceQr';
 import { getAttendance, getLifecycle } from '../status';
 import { useOnlineStatus } from '../../../hooks/useOnlineStatus';
 
@@ -91,18 +91,32 @@ interface TicketTabProps {
 
 export function TicketTab({ seminar, registration, now }: TicketTabProps) {
   const { state: profileState, reload: reloadProfile } = useProfile();
-  const ticket = useResource(() => api.getTicket(seminar.id), `ticket-${seminar.id}`);
+  const isWebinar = seminar.seminarType === 'webinar';
+  const ticket = useResource(
+    () => (isWebinar ? Promise.resolve({ ok: true as const, data: null }) : api.getTicket(seminar.id)),
+    isWebinar ? `ticket-skip-${seminar.id}` : `ticket-${seminar.id}`,
+  );
   const [qrOpen, setQrOpen] = useState(false);
   const [proofMessage, setProofMessage] = useState<string | null>(null);
   const proofIdempotencyRef = useRef<Partial<Record<'time_in' | 'time_out', { signature: string; key: string }>>>({});
   const online = useOnlineStatus();
-  const proofResource = useResource(() => api.listMyWebinarProofs(seminar.id), `my-webinar-proofs-${seminar.id}`);
+  const proofResource = useResource(
+    () => (isWebinar ? api.listMyWebinarProofs(seminar.id) : Promise.resolve({ ok: true as const, data: [] })),
+    isWebinar ? `my-webinar-proofs-${seminar.id}` : `my-webinar-proofs-skip-${seminar.id}`,
+  );
 
   const lifecycle = getLifecycle(seminar, now);
   const finished = lifecycle === 'finished';
   const attendance = getAttendance(seminar, registration, now);
   const profile = profileState.status === 'success' ? profileState.data : null;
   const ticketData = ticket.state.status === 'success' ? ticket.state.data : null;
+  const qrController = useAttendanceChallenge({
+    seminarId: seminar.id,
+    acknowledged: Boolean(registration.attendanceAckAt),
+    endsAt: seminar.endsAt,
+    serverNow: now,
+    enabled: !isWebinar && Boolean(ticketData),
+  });
   const fromCache = ticket.state.status === 'success' && ticket.state.fromCache;
   const proofs = proofResource.state.status === 'success'
     ? proofResource.state.data.reduce<Partial<Record<'time_in' | 'time_out', AttendanceProof>>>((latest, proof) => {
@@ -216,7 +230,7 @@ export function TicketTab({ seminar, registration, now }: TicketTabProps) {
         {ticketData && (
           <>
             <div className="flex w-full flex-col items-center justify-center">
-              <AttendanceQr seminarId={seminar.id} title={seminar.title} size={220} acknowledged={Boolean(registration.attendanceAckAt)} endsAt={seminar.endsAt} serverNow={now} />
+              <AttendanceQr seminarId={seminar.id} title={seminar.title} size={220} acknowledged={Boolean(registration.attendanceAckAt)} endsAt={seminar.endsAt} serverNow={now} controller={qrController} />
             </div>
 
             {fromCache && (
@@ -336,7 +350,7 @@ export function TicketTab({ seminar, registration, now }: TicketTabProps) {
         </p>
         {ticketData && (
           <div className="mx-auto my-space-lg flex flex-col items-center justify-center">
-            <AttendanceQr seminarId={seminar.id} title={seminar.title} size={260} acknowledged={Boolean(registration.attendanceAckAt)} endsAt={seminar.endsAt} serverNow={now} />
+            <AttendanceQr seminarId={seminar.id} title={seminar.title} size={260} acknowledged={Boolean(registration.attendanceAckAt)} endsAt={seminar.endsAt} serverNow={now} controller={qrController} />
           </div>
         )}
         {profile && (

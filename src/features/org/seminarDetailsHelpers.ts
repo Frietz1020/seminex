@@ -1,5 +1,6 @@
 import { api } from '../../api/client';
 import type {
+  ApiResult,
   AuthoredSurvey,
   OrgRegistration,
   OrgSeminar,
@@ -33,9 +34,18 @@ export function getAttendance(roster: OrgRegistration[], ledger: ScanLedgerEntry
     return Math.floor(total / 60_000);
   };
   const valid = roster.filter((student) => !student.removal && student.status !== 'released' && student.status !== 'cancelled');
+  const activeStudentIds = new Set(valid.map((student) => student.studentId));
   const rows = valid.map((student) => ({ student, minutes: minutes(student.studentId) }));
-  const timeIn = new Set(ledger.filter((entry) => entry.kind === 'time_in').map((entry) => entry.studentId)).size;
-  const completed = new Set(ledger.filter((entry) => entry.kind === 'time_out').map((entry) => entry.studentId)).size;
+  const timeIn = new Set(
+    ledger
+      .filter((entry) => entry.kind === 'time_in' && activeStudentIds.has(entry.studentId))
+      .map((entry) => entry.studentId),
+  ).size;
+  const completed = new Set(
+    ledger
+      .filter((entry) => entry.kind === 'time_out' && activeStudentIds.has(entry.studentId))
+      .map((entry) => entry.studentId),
+  ).size;
   const duration = Math.max(1, (Date.parse(seminar.endsAt) - Date.parse(seminar.startsAt)) / 60_000);
   const required = Math.ceil((duration * seminar.requiredAttendancePercent) / 100);
   return {
@@ -69,15 +79,19 @@ export function exportRegistrations(seminar: OrgSeminar, rows: OrgRegistration[]
   );
 }
 
-export async function exportEvaluationResponses(seminar: OrgSeminar, seminarId: string, format: ExportFormat) {
+export async function exportEvaluationResponses(
+  seminar: OrgSeminar,
+  seminarId: string,
+  format: ExportFormat,
+): Promise<ApiResult<void>> {
   const firstPage = await api.getOrgSeminarEvaluation(seminarId, { pageSize: 100 });
-  if (!firstPage.ok) return;
+  if (!firstPage.ok) return firstPage;
   const data = firstPage.data;
   const responses = [...data.responses.items];
   let cursor = data.responses.nextCursor;
   while (cursor) {
     const result = await api.getOrgSeminarEvaluation(seminarId, { cursor, pageSize: 100 });
-    if (!result.ok) return;
+    if (!result.ok) return result;
     responses.push(...result.data.responses.items);
     cursor = result.data.responses.nextCursor;
   }
@@ -100,6 +114,7 @@ export async function exportEvaluationResponses(seminar: OrgSeminar, seminarId: 
     format,
     'Evaluation Responses',
   );
+  return { ok: true, data: undefined };
 }
 
 export function exportCertificateRecords(

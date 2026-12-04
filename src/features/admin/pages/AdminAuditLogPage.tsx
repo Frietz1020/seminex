@@ -28,13 +28,12 @@ type ActionKey =
   | 'ended'
   | 'cancelled'
   | 'approved'
-  | 'rejected'
-  | 'reassigned';
+  | 'rejected';
 
 type AuditEvent = {
   id: string;
   at: string;
-  actionKey: Exclude<ActionKey, 'all' | 'reassigned'> | 'request' | 'appointed' | 'draft';
+  actionKey: Exclude<ActionKey, 'all'> | 'request' | 'appointed' | 'draft';
   action: string;
   actor: string;
   role: string;
@@ -52,7 +51,6 @@ const actions: { id: ActionKey; label: string }[] = [
   { id: 'cancelled', label: 'Cancelled Seminar' },
   { id: 'approved', label: 'Approved Member' },
   { id: 'rejected', label: 'Rejected Access' },
-  { id: 'reassigned', label: 'Position Reassigned' },
 ];
 
 const dateTime = (value: string) =>
@@ -70,10 +68,11 @@ const initials = (name: string) =>
     .toUpperCase();
 
 async function loadAuditEvents(): Promise<ApiResult<AuditEvent[]>> {
-  const [requests, members, listing] = await Promise.all([
+  const [requests, members, listing, organizations] = await Promise.all([
     api.listAdviserOrgRequests(),
     api.listAdviserOrgMembers(),
     api.listOrgSeminars({ seminars: { pageSize: 999 }, drafts: { pageSize: 999 } }),
+    api.listOrganizations(),
   ]);
   for (const result of [requests, members, listing]) {
     if (!result.ok) return result;
@@ -100,7 +99,9 @@ async function loadAuditEvents(): Promise<ApiResult<AuditEvent[]>> {
   }
 
   const events: AuditEvent[] = [];
-  const byId = new Map(listing.data.seminars.items.map((seminar) => [seminar.id, seminar]));
+  const orgNameById = new Map(
+    organizations.ok ? organizations.data.map((org) => [org.id, org.name]) : [],
+  );
 
   requests.data.forEach((request: OrgRequest) => {
     events.push({
@@ -112,7 +113,7 @@ async function loadAuditEvents(): Promise<ApiResult<AuditEvent[]>> {
       role: 'Organization applicant',
       target: request.position,
       targetId: request.studentId,
-      context: byId.get(request.organizationId)?.title ?? request.organizationId,
+      context: orgNameById.get(request.organizationId) ?? request.organizationId,
       reason: request.statement ?? 'No statement provided.',
     });
     if (request.decidedAt && (request.status === 'approved' || request.status === 'rejected')) {
