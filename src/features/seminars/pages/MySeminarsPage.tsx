@@ -302,7 +302,7 @@ export default function MySeminarsPage() {
             <div
               role="group"
               aria-label="Filter seminars"
-              className="flex items-center gap-1 overflow-x-auto rounded-xl bg-surface-container-high p-1.5"
+              className="flex items-center gap-1 overflow-x-auto rounded-xl bg-surface-container-high p-1"
             >
               {FILTERS.map((item) => {
                 const count =
@@ -315,7 +315,7 @@ export default function MySeminarsPage() {
                     type="button"
                     aria-pressed={filter === item.value}
                     onClick={() => setFilter(item.value)}
-                    className={`min-h-11 shrink-0 rounded-xl px-3 font-body-sm-medium text-body-sm-medium tabular-nums transition-colors ${
+                    className={`min-h-11 shrink-0 rounded-lg px-3 font-body-sm-medium text-body-sm-medium tabular-nums transition-colors ${
                       filter === item.value
                         ? 'bg-surface-container-lowest text-primary shadow-card'
                         : 'text-text-secondary hover:bg-surface-container-highest'
@@ -347,7 +347,7 @@ export default function MySeminarsPage() {
               </div>
 
               {featuredTicket.state.status === 'success' && featuredTicket.state.data ? (
-                <div className="mx-auto rounded-xl border border-border-subtle bg-white p-space-sm">
+                <div className="mx-auto rounded-xl border border-border-subtle bg-surface-card p-space-sm">
                   <AttendanceQr
                     seminarId={activeTicketItem.seminar.id}
                     title={activeTicketItem.seminar.title}

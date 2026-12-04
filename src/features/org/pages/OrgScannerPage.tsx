@@ -300,7 +300,7 @@ export default function OrgScannerPage() {
         title="Check-in scanner"
         subtitle={`${seminar.reference} · ${lifecycle[0]!.toUpperCase() + lifecycle.slice(1)} · Scan live attendance QR codes or enter Student IDs.`}
         meta={
-          <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-label-sm text-label-sm ${online ? 'bg-status-available-container text-status-available' : 'bg-status-ongoing-container text-status-ongoing'}`}>
+          <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 font-label-sm text-label-sm ${online ? 'bg-status-available-container text-status-available' : 'bg-status-ongoing-container text-status-ongoing'}`}>
             <span aria-hidden="true" className={`h-2 w-2 rounded-full ${online ? 'bg-status-available' : 'bg-status-ongoing'}`} />
             {online ? 'Online' : 'Offline'}
           </span>
@@ -371,15 +371,15 @@ export default function OrgScannerPage() {
             {cameraStream ? (
               <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover" />
             ) : (
-              <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-white">
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 text-white">
+              <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-on-primary">
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-on-primary/10 text-on-primary">
                   <Icon name="qr_code_scanner" size={28} />
                 </div>
                 <div>
-                  <p className="font-title-sm text-title-sm text-white">
+                  <p className="font-title-sm text-title-sm text-on-primary">
                     Ready for {scanKind === 'time_in' ? 'Time-In' : 'Time-Out'}
                   </p>
-                  <p className="mt-1 font-caption text-caption text-white/70">
+                  <p className="mt-1 font-caption text-caption text-on-primary/70">
                     Start the camera to scan live Seminex QR codes automatically.
                   </p>
                 </div>
@@ -396,7 +396,7 @@ export default function OrgScannerPage() {
             )}
             {cameraStream && (
               <div aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center">
-                <div className="relative aspect-square w-[min(52%,15rem)] rounded-2xl border-2 border-white/85 shadow-[0_0_0_999px_rgba(0,0,0,0.32)]">
+                <div className="relative aspect-square w-[min(52%,15rem)] rounded-2xl border-2 border-on-primary/85 shadow-[0_0_0_999px_oklch(0%_0_0_/_0.32)]">
                   <span className="absolute -left-0.5 -top-0.5 h-6 w-6 rounded-tl-xl border-l-4 border-t-4 border-secondary" />
                   <span className="absolute -right-0.5 -top-0.5 h-6 w-6 rounded-tr-xl border-r-4 border-t-4 border-secondary" />
                   <span className="absolute -bottom-0.5 -left-0.5 h-6 w-6 rounded-bl-xl border-b-4 border-l-4 border-secondary" />
@@ -456,17 +456,17 @@ export default function OrgScannerPage() {
               </span>
             </div>
             <div className="grid grid-cols-3 divide-x divide-border-subtle overflow-hidden rounded-xl border border-border-subtle bg-surface-container-low/60 tabular-nums">
-              <div className="p-3.5">
+              <div className="p-4">
                 <p className="font-caption text-caption text-text-secondary">Registered</p>
-                <p className="mt-0.5 font-headline-md text-headline-md text-on-surface">{activeRegistrationCount}</p>
+                <p className="mt-1 font-headline-md text-headline-md text-on-surface">{activeRegistrationCount}</p>
               </div>
-              <div className="p-3.5">
+              <div className="p-4">
                 <p className="font-caption text-caption text-text-secondary">Timed in</p>
-                <p className="mt-0.5 font-headline-md text-headline-md text-primary">{checkedInCount}</p>
+                <p className="mt-1 font-headline-md text-headline-md text-primary">{checkedInCount}</p>
               </div>
-              <div className="p-3.5">
+              <div className="p-4">
                 <p className="font-caption text-caption text-text-secondary">Timed out</p>
-                <p className="mt-0.5 font-headline-md text-headline-md text-status-available">{checkedOutCount}</p>
+                <p className="mt-1 font-headline-md text-headline-md text-status-available">{checkedOutCount}</p>
               </div>
             </div>
             <ProgressBar
@@ -488,9 +488,9 @@ export default function OrgScannerPage() {
                 event.preventDefault();
                 void processCode(code, 'manual');
               }}
-              className="mt-1 flex flex-col gap-2.5"
+              className="mt-1 flex flex-col gap-3"
             >
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
                 <label className="sr-only" htmlFor="attendee-code">
                   Manually enter Student ID
                 </label>
@@ -503,7 +503,7 @@ export default function OrgScannerPage() {
                   onChange={(event) => setCode(event.target.value)}
                   placeholder="9-digit Student ID (e.g. 202410770)"
                   disabled={!online || feedback !== null || working}
-                  className="h-11 w-full rounded-lg border border-border-subtle bg-surface-light px-3.5 font-body-sm text-base tabular-nums text-on-surface focus:border-primary focus:bg-surface-card focus:ring-2 focus:ring-primary/20 disabled:opacity-50 md:text-body-sm"
+                  className="h-11 w-full rounded-lg border border-border-subtle bg-surface-light px-4 font-body-sm text-base tabular-nums text-on-surface focus:border-primary focus:bg-surface-card focus:ring-2 focus:ring-primary/20 disabled:opacity-50 md:text-body-sm"
                 />
                 <button
                   type="submit"
@@ -523,7 +523,7 @@ export default function OrgScannerPage() {
                 maxLength={500}
                 disabled={!online || feedback !== null || working}
                 placeholder="Optional reason (e.g. damaged QR screen)"
-                className="h-11 w-full rounded-lg border border-border-subtle bg-surface-light px-3.5 font-caption text-base text-on-surface focus:border-primary focus:bg-surface-card focus:ring-2 focus:ring-primary/20 disabled:opacity-50 md:text-caption"
+                className="h-11 w-full rounded-lg border border-border-subtle bg-surface-light px-4 font-caption text-base text-on-surface focus:border-primary focus:bg-surface-card focus:ring-2 focus:ring-primary/20 disabled:opacity-50 md:text-caption"
               />
             </form>
           </section>
@@ -538,8 +538,8 @@ export default function OrgScannerPage() {
             {latestRows.length ? (
               <ul className="mt-3 divide-y divide-border-subtle">
                 {latestRows.map((entry) => (
-                  <li key={entry.id} className="flex items-center justify-between gap-3 py-2.5">
-                    <div className="flex min-w-0 items-center gap-2.5">
+                  <li key={entry.id} className="flex items-center justify-between gap-3 py-3">
+                    <div className="flex min-w-0 items-center gap-3">
                       <span
                         className={`rounded-md px-2 py-0.5 font-caption text-caption font-medium capitalize ${
                           entry.kind === 'time_out'
@@ -588,8 +588,8 @@ export default function OrgScannerPage() {
               <span
                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
                   feedback.kind === 'success'
-                    ? 'bg-status-available text-white'
-                    : 'bg-danger text-white'
+                    ? 'bg-status-available text-on-primary'
+                    : 'bg-danger text-on-error'
                 }`}
               >
                 <Icon name={feedback.kind === 'success' ? 'check_circle' : 'error'} size={20} />

@@ -5,9 +5,9 @@ import { PASSWORD_RULES } from '../../features/auth/validation';
 /** Live checklist. Each rule is shown by icon and by text that assistive technology reads. */
 export function PasswordRules({ password }: { password: string }) {
   return (
-    <div className="mt-3 rounded-control border border-charcoal-200 bg-white p-3 md:bg-cream-50/70 md:p-3.5">
+    <div className="mt-3 rounded-control border border-charcoal-200 bg-surface-card p-3 md:bg-cream-50/70 md:p-4">
       <p className="mb-2 text-xs font-semibold text-charcoal-700">Password must contain:</p>
-      <ul className="grid grid-cols-1 gap-1.5 md:grid-cols-2 md:gap-2">
+      <ul className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-2">
         {PASSWORD_RULES.map((rule) => {
           const met = rule.test(password);
           return (

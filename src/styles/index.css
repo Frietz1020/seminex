@@ -81,6 +81,7 @@
   --color-on-error-container: oklch(41.706098% 0.1701528 27.379);
   --color-error: oklch(50.602508% 0.1926524 27.702);
   --color-on-background: oklch(22.598336% 0.0073695 48.377);
+  --color-scrim: oklch(0% 0 0 / 0.45);
 
   --spacing-gutter: 1.5rem;
   --spacing-gutter-mobile: 1rem;
@@ -96,20 +97,22 @@
   --radius-lg: 0.5rem;
   --radius-xl: 0.75rem;
 
-  --font-headline-xl-mobile: 'Outfit', sans-serif;
-  --font-headline-lg-mobile: 'Outfit', sans-serif;
-  --font-body-lg: 'DM Sans', sans-serif;
-  --font-headline-sm: 'Outfit', sans-serif;
-  --font-body-sm-medium: 'DM Sans', sans-serif;
-  --font-body-base-medium: 'DM Sans', sans-serif;
-  --font-headline-md: 'Outfit', sans-serif;
-  --font-body-sm: 'DM Sans', sans-serif;
-  --font-headline-xl: 'Outfit', sans-serif;
-  --font-caption: 'DM Sans', sans-serif;
-  --font-label-sm: 'DM Sans', sans-serif;
-  --font-headline-lg: 'Outfit', sans-serif;
-  --font-body-base: 'DM Sans', sans-serif;
-  --font-title-md: 'Outfit', sans-serif;
+  --font-heading: 'Outfit', sans-serif;
+  --font-body: 'DM Sans', sans-serif;
+  --font-headline-xl-mobile: var(--font-heading);
+  --font-headline-lg-mobile: var(--font-heading);
+  --font-body-lg: var(--font-body);
+  --font-headline-sm: var(--font-heading);
+  --font-body-sm-medium: var(--font-body);
+  --font-body-base-medium: var(--font-body);
+  --font-headline-md: var(--font-heading);
+  --font-body-sm: var(--font-body);
+  --font-headline-xl: var(--font-heading);
+  --font-caption: var(--font-body);
+  --font-label-sm: var(--font-body);
+  --font-headline-lg: var(--font-heading);
+  --font-body-base: var(--font-body);
+  --font-title-md: var(--font-heading);
 
   --text-headline-xl-mobile: 30px;
   --text-headline-xl-mobile--line-height: 38px;
@@ -234,9 +237,6 @@
 
   --color-success: oklch(50.812713% 0.1049386 165.612);
 
-  --font-heading: 'Outfit', sans-serif;
-  --font-body: 'DM Sans', sans-serif;
-
   --radius-control: var(--radius-xl);
   --shadow-control: var(--shadow-card);
   /* Motion curves: custom ease-out for entrances, ease-in-out for on-screen moves, drawer curve for overlays. */
@@ -264,19 +264,6 @@
   }
   83% {
     transform: translateX(-3px);
-  }
-}
-
-@keyframes dialog-enter {
-  from {
-    opacity: 0;
-    transform: scale(0.97);
-  }
-}
-
-@keyframes sheet-enter {
-  from {
-    transform: translateY(100%);
   }
 }
 
@@ -476,9 +463,19 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
   ::selection {
     background-color: var(--color-primary-container);
-    color: #fff;
+    color: var(--color-on-primary);
   }
 
   :focus-visible {

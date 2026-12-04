@@ -130,7 +130,7 @@ function SeminarCard({ seminar, now, ongoing = false }: { seminar: OrgSeminar; n
               <span className="font-caption text-caption tabular-nums text-text-subtle">{seminar.reference}</span>
             </div>
             <h3 className="mt-1 font-title-md text-title-md text-on-surface group-hover:text-primary">{seminar.title}</h3>
-            <div className="mt-space-sm flex flex-col gap-1.5 font-body-sm text-body-sm text-text-secondary">
+            <div className="mt-space-sm flex flex-col gap-2 font-body-sm text-body-sm text-text-secondary">
               <p className="flex items-start gap-2 tabular-nums">
                 <Icon name="schedule" size={16} className="mt-0.5 shrink-0" />
                 {dateTime(seminar.startsAt)}
@@ -146,7 +146,7 @@ function SeminarCard({ seminar, now, ongoing = false }: { seminar: OrgSeminar; n
             </div>
           </div>
           <div>
-            <div className="mb-1.5 flex items-center justify-between gap-2 font-caption text-caption tabular-nums">
+            <div className="mb-2 flex items-center justify-between gap-2 font-caption text-caption tabular-nums">
               <span className="text-text-secondary">Slots reserved</span>
               <span className="font-semibold text-primary">
                 {seminar.registeredCount} of {seminar.capacity} ({percent}%)
@@ -157,7 +157,7 @@ function SeminarCard({ seminar, now, ongoing = false }: { seminar: OrgSeminar; n
               max={seminar.capacity}
               label={`${seminar.title}: ${seminar.registeredCount} of ${seminar.capacity} seats reserved`}
             />
-            <div className="mt-1.5 flex items-center justify-between gap-2 font-caption text-caption tabular-nums text-text-secondary">
+            <div className="mt-2 flex items-center justify-between gap-2 font-caption text-caption tabular-nums text-text-secondary">
               <span>{Math.max(0, seminar.capacity - seminar.registeredCount)} slots remaining</span>
               <span>Limit: {seminar.capacity}</span>
             </div>
@@ -186,7 +186,7 @@ function DraftCard({ draft, onDelete }: { draft: SeminarDraft; onDelete: (draft:
     <article className="flex flex-col justify-between gap-space-md rounded-xl border border-border-subtle bg-surface-card p-space-lg sm:flex-row sm:items-center">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-space-sm">
-          <span className="rounded-md bg-surface-container-high px-2.5 py-1 font-label-sm text-label-sm text-text-secondary">
+          <span className="rounded-md bg-surface-container-high px-2 py-1 font-label-sm text-label-sm text-text-secondary">
             Draft
           </span>
           <span className="font-caption text-caption tabular-nums text-text-secondary">
@@ -432,7 +432,7 @@ export default function OrgSeminarsPage() {
           </div>
         </div>
         <div
-          className="flex items-center gap-1 overflow-x-auto rounded-xl bg-surface-container-high p-1.5 pb-1.5"
+          className="flex items-center gap-1 overflow-x-auto rounded-xl bg-surface-container-high p-1"
           role="group"
           aria-label="Filter seminars"
         >
@@ -451,7 +451,7 @@ export default function OrgSeminarsPage() {
                 type="button"
                 aria-pressed={filter === item.value}
                 onClick={() => setFilter(item.value)}
-                className={`min-h-11 shrink-0 rounded-xl px-space-md font-body-sm-medium text-body-sm-medium tabular-nums transition-colors duration-150 ${
+                className={`min-h-11 shrink-0 rounded-lg px-space-md font-body-sm-medium text-body-sm-medium tabular-nums transition-colors duration-150 ${
                   filter === item.value
                     ? 'bg-surface-container-lowest text-primary shadow-card'
                     : 'text-text-secondary hover:bg-surface-container-highest'
@@ -514,7 +514,7 @@ export default function OrgSeminarsPage() {
                   <h2 id="ongoing-heading" className="font-headline-sm text-headline-sm text-on-surface">
                     Ongoing today
                   </h2>
-                  <span className="rounded-full bg-secondary-fixed px-2.5 py-1 font-caption text-caption tabular-nums text-on-secondary-fixed">
+                  <span className="rounded-full bg-secondary-fixed px-3 py-1 font-caption text-caption tabular-nums text-on-secondary-fixed">
                     {ongoing.length} active
                   </span>
                 </div>
@@ -541,7 +541,7 @@ export default function OrgSeminarsPage() {
                   <h2 id="upcoming-heading" className="font-headline-sm text-headline-sm text-on-surface">
                     Upcoming seminars
                   </h2>
-                  <span className="rounded-full bg-surface-container-high px-2.5 py-1 font-caption text-caption tabular-nums text-text-secondary">
+                  <span className="rounded-full bg-surface-container-high px-3 py-1 font-caption text-caption tabular-nums text-text-secondary">
                     {upcoming.length} scheduled
                   </span>
                 </div>
@@ -567,7 +567,7 @@ export default function OrgSeminarsPage() {
                   <h2 id="drafts-heading" className="font-headline-sm text-headline-sm text-on-surface">
                     Drafts
                   </h2>
-                  <span className="rounded-full bg-surface-container-high px-2.5 py-1 font-caption text-caption tabular-nums text-text-secondary">
+                  <span className="rounded-full bg-surface-container-high px-3 py-1 font-caption text-caption tabular-nums text-text-secondary">
                     {visibleDrafts.length} in preparation
                   </span>
                 </div>
@@ -645,7 +645,7 @@ export default function OrgSeminarsPage() {
             type="button"
             disabled={deletingDraft}
             onClick={() => void deleteDraft()}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-danger px-4 font-body-sm-medium text-body-sm-medium text-white disabled:opacity-60"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-danger px-4 font-body-sm-medium text-body-sm-medium text-on-error disabled:opacity-60"
           >
             {deletingDraft ? 'Deleting…' : 'Delete draft'}
           </button>

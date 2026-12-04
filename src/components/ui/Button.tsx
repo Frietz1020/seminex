@@ -21,12 +21,12 @@ const IDLE: Record<Variant, string> = {
   primary:
     `${PRESSABLE} bg-primary-container text-on-primary hover:bg-maroon-dark active:bg-maroon-dark disabled:bg-charcoal-200 disabled:text-charcoal-500`,
   secondary:
-    `${PRESSABLE} border border-charcoal-300 bg-white text-charcoal-900 hover:border-charcoal-500 disabled:opacity-60`,
+    `${PRESSABLE} border border-charcoal-300 bg-surface-card text-charcoal-900 hover:border-charcoal-500 disabled:opacity-60`,
 };
 
 const LOADING: Record<Variant, string> = {
   primary: 'cursor-wait bg-primary-container/80 text-on-primary',
-  secondary: 'cursor-wait border border-charcoal-300 bg-white text-charcoal-900',
+  secondary: 'cursor-wait border border-charcoal-300 bg-surface-card text-charcoal-900',
 };
 
 export function Button({

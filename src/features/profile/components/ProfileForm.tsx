@@ -147,7 +147,7 @@ export function ProfileForm({ profile, onSaved }: ProfileFormProps) {
               type="button"
               aria-label="Dismiss message"
               onClick={() => setSavedMessage(false)}
-              className="-m-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg hover:bg-white/60"
+              className="-m-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg hover:bg-surface-card/60"
             >
               <Icon name="close" size={18} />
             </button>
@@ -155,8 +155,8 @@ export function ProfileForm({ profile, onSaved }: ProfileFormProps) {
         )}
       </div>
 
-      <form noValidate onSubmit={(event) => void handleSubmit(event)} className="mt-space-lg flex flex-col gap-space-xl">
-        <section aria-labelledby="record-heading" className="flex flex-col gap-space-md rounded-xl border border-border-subtle p-space-lg">
+      <form noValidate onSubmit={(event) => void handleSubmit(event)} className="mt-space-lg flex flex-col gap-space-lg">
+        <section aria-labelledby="record-heading" className="flex flex-col gap-space-md border-t border-border-subtle pt-space-lg">
           <div className="flex items-center gap-space-sm">
             <Icon name="badge" size={20} className="text-secondary" />
             <h3 id="record-heading" className="font-title-md text-title-md text-primary">
@@ -173,7 +173,7 @@ export function ProfileForm({ profile, onSaved }: ProfileFormProps) {
           </dl>
         </section>
 
-        <section aria-labelledby="personal-heading" className="flex flex-col gap-space-md rounded-xl border border-border-subtle p-space-lg">
+        <section aria-labelledby="personal-heading" className="flex flex-col gap-space-md border-t border-border-subtle pt-space-lg">
           <div className="flex items-center gap-space-sm">
             <Icon name="account_circle" size={20} className="text-secondary" />
             <h3 id="personal-heading" className="font-title-md text-title-md text-primary">

@@ -46,7 +46,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
           'relative flex items-center rounded-control border shadow-control transition-colors',
           error
             ? 'motion-safe:animate-[field-invalid_360ms_ease-out] border-danger-border bg-danger-surface/50 ring-2 ring-danger-border/20 focus-within:ring-danger-border/40'
-            : 'border-charcoal-300 bg-white focus-within:border-maroon focus-within:ring-2 focus-within:ring-maroon/30',
+            : 'border-charcoal-300 bg-surface-card focus-within:border-maroon focus-within:ring-2 focus-within:ring-maroon/30',
         )}
       >
         <input
@@ -58,8 +58,8 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
           aria-describedby={describedBy}
           onChange={(event) => onChange(event.target.value)}
           className={cx(
-            'min-w-0 flex-1 bg-transparent py-3 pl-3.5 text-base text-charcoal-900 outline-none placeholder:text-charcoal-300',
-            suffix ? 'rounded-l-control pr-1' : trailing ? 'rounded-control pr-12' : 'rounded-control pr-3.5',
+            'min-w-0 flex-1 bg-transparent py-3 pl-4 text-base text-charcoal-900 outline-none placeholder:text-charcoal-300',
+            suffix ? 'rounded-l-control pr-1' : trailing ? 'rounded-control pr-12' : 'rounded-control pr-4',
           )}
         />
         {suffix && (
@@ -77,12 +77,12 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
       </div>
 
       {error ? (
-        <p id={errorId} role="alert" className="mt-1.5 flex items-start gap-1.5 text-sm font-medium text-danger">
+        <p id={errorId} role="alert" className="mt-2 flex items-start gap-2 text-sm font-medium text-danger">
           <Icon name="error" size={16} className="mt-0.5" />
           <span>{error}</span>
         </p>
       ) : hint ? (
-        <p id={hintId} className="mt-1.5 flex items-start gap-1.5 text-sm text-charcoal-500">
+        <p id={hintId} className="mt-2 flex items-start gap-2 text-sm text-charcoal-500">
           <Icon name="info" size={16} className="mt-0.5" />
           <span>{hint}</span>
         </p>

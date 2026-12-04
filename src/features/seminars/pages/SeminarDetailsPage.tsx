@@ -7,6 +7,7 @@ import { cx } from '../../../components/ui/cx';
 import { errorText } from '../../../components/ui/errorText';
 import { Icon } from '../../../components/ui/Icon';
 import { ProgressBar } from '../../../components/ui/ProgressBar';
+import { Spinner } from '../../../components/ui/Spinner';
 import { LoadingRegion, RetryButton, Skeleton, StateMessage } from '../../../components/ui/StateMessage';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { useNow } from '../../../hooks/useNow';
@@ -123,7 +124,7 @@ export default function SeminarDetailsPage() {
             <img src={seminar.imageUrl} alt={seminar.title} className="h-full w-full object-cover" />
           ) : (
             <div aria-hidden="true" className="flex h-full w-full items-center justify-center">
-              <Icon name="event_available" size={56} className="text-white/25" />
+              <Icon name="event_available" size={56} className="text-on-primary/25" />
             </div>
           )}
         </div>
@@ -133,11 +134,11 @@ export default function SeminarDetailsPage() {
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={status} />
               {seminar.seminarType === 'webinar' && (
-                <span className="rounded-md bg-surface-container-low px-2.5 py-1 font-caption text-caption font-medium text-primary">
+                <span className="rounded-md bg-surface-container-low px-2 py-1 font-caption text-caption font-medium text-primary">
                   Webinar
                 </span>
               )}
-              <span className="rounded-md bg-surface-container-low px-2.5 py-1 font-caption text-caption tabular-nums text-text-secondary">
+              <span className="rounded-md bg-surface-container-low px-2 py-1 font-caption text-caption tabular-nums text-text-secondary">
                 {seminar.reference}
               </span>
             </div>
@@ -147,11 +148,11 @@ export default function SeminarDetailsPage() {
             </h1>
 
             {tags.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {tags.map((tag) => (
                   <span
                     key={tag}
-                    className="rounded-md bg-surface-container-low px-2.5 py-0.5 font-caption text-caption text-text-secondary"
+                    className="rounded-md bg-surface-container-low px-2 py-1 font-caption text-caption text-text-secondary"
                   >
                     {tag}
                   </span>
@@ -196,7 +197,7 @@ export default function SeminarDetailsPage() {
                 >
                   {loadingRegistration ? (
                     <>
-                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                      <Spinner />
                       <span>Registering...</span>
                     </>
                   ) : (
@@ -281,7 +282,7 @@ export default function SeminarDetailsPage() {
         <div className="flex flex-col gap-space-md p-space-lg">
           <div>
             <h2 className="font-title-sm text-title-sm text-on-surface">About this seminar</h2>
-            <p className="mt-1.5 whitespace-pre-wrap font-body-sm text-body-sm leading-relaxed text-text-secondary">
+            <p className="mt-2 whitespace-pre-wrap font-body-sm text-body-sm leading-relaxed text-text-secondary">
               {seminar.overview ?? seminar.description}
             </p>
           </div>
@@ -303,7 +304,7 @@ export default function SeminarDetailsPage() {
           )}
 
           {metaRows.length > 0 && (
-            <div className="flex flex-wrap gap-x-8 gap-y-2.5 border-t border-border-subtle pt-space-md font-caption text-caption text-text-secondary">
+            <div className="flex flex-wrap gap-x-8 gap-y-2 border-t border-border-subtle pt-space-md font-caption text-caption text-text-secondary">
               {metaRows.map((row) => (
                 <p key={row.label} className="min-w-0">
                   <span className="font-semibold text-on-surface">{row.label}: </span>

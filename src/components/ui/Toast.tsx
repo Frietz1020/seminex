@@ -115,7 +115,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   className={toast.tone === 'error' ? 'mt-0.5 text-secondary-fixed' : 'mt-0.5 text-tertiary-fixed'}
                 />
                 <div className="flex flex-col">
-                  <span className="font-body-sm-medium text-body-sm-medium font-semibold text-white">
+                  <span className="font-body-sm-medium text-body-sm-medium font-semibold text-on-primary">
                     {toast.title}
                   </span>
                   {toast.message && (
@@ -127,7 +127,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 type="button"
                 aria-label="Dismiss notification"
                 onClick={dismissToast}
-                className="-mr-2 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-surface-dim hover:text-white"
+                className="-mr-2 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-surface-dim hover:text-on-primary"
               >
                 <Icon name="close" size={18} />
               </button>

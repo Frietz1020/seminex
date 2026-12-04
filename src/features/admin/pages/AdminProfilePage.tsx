@@ -164,9 +164,6 @@ function AdminProfileContent({
                 Adviser Identity &amp; Accreditation
               </h2>
             </div>
-            <span className="rounded-full bg-surface-container-highest px-space-sm py-1 font-label-sm text-label-sm font-semibold text-primary">
-              Faculty account
-            </span>
           </div>
 
           <div className="mb-space-lg flex flex-col gap-space-lg border-b border-border-subtle pb-space-lg sm:flex-row sm:items-start">
@@ -186,10 +183,6 @@ function AdminProfileContent({
             </div>
 
             <div className="flex min-w-0 flex-1 flex-col justify-center">
-              <span className="mb-1 inline-flex w-fit items-center gap-1.5 rounded-md bg-secondary-fixed px-space-sm py-1 font-label-sm text-label-sm text-on-secondary-fixed-variant">
-                <span aria-hidden="true" className="h-2 w-2 rounded-full bg-secondary" />
-                Faculty adviser, active session
-              </span>
               <h3 className="font-headline-md text-headline-md font-bold leading-tight text-on-surface">
                 {fullName}
               </h3>
@@ -314,10 +307,6 @@ function AdminProfileContent({
                 Appointment Charter
               </h2>
             </div>
-            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-surface-container-high px-2 py-0.5 font-label-sm text-label-sm font-semibold leading-4 text-text-secondary">
-              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-text-subtle" />
-              Record status
-            </span>
           </div>
 
           <div className="mb-space-md flex flex-col gap-space-sm rounded-xl bg-surface-container-low p-space-md">

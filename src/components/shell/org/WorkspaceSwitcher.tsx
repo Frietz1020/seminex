@@ -30,7 +30,7 @@ function Options({ current, onChoose, orgName }: { current: Workspace; onChoose:
           aria-checked={current === item.id}
           onClick={() => onChoose(item.id)}
           className={cx(
-            'flex min-h-12 w-full items-center justify-between gap-space-sm rounded-xl px-space-sm py-2 text-left hover:bg-surface-container focus:bg-surface-container',
+            'flex min-h-12 w-full items-center justify-between gap-space-sm rounded-lg px-space-sm py-2 text-left hover:bg-surface-container focus:bg-surface-container',
             current === item.id && 'bg-surface-container-low',
           )}
         >

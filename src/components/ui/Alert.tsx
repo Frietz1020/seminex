@@ -17,7 +17,7 @@ interface AlertProps {
 const STYLES: Record<Variant, { box: string; icon: string }> = {
   error: { box: 'border-danger-soft bg-danger-surface text-danger-ink', icon: 'text-danger' },
   warning: { box: 'border-warning-soft bg-warning-surface text-warning-ink', icon: 'text-warning' },
-  neutral: { box: 'border-charcoal-300 bg-white text-charcoal-900', icon: 'text-charcoal-700' },
+  neutral: { box: 'border-charcoal-300 bg-surface-card text-charcoal-900', icon: 'text-charcoal-700' },
 };
 
 export const Alert = forwardRef<HTMLDivElement, AlertProps>(function Alert(
@@ -35,7 +35,7 @@ export const Alert = forwardRef<HTMLDivElement, AlertProps>(function Alert(
       <Icon name={icon} size={20} className={cx('mt-0.5 shrink-0', styles.icon)} />
       <div>
         <p className="text-sm font-semibold">{title}</p>
-        <p className="mt-0.5 text-sm">{children}</p>
+        <p className="mt-1 text-sm">{children}</p>
       </div>
     </div>
   );

@@ -133,10 +133,6 @@ export default function EvaluationPage() {
             </li>
           </ol>
         </nav>
-        <span className="inline-flex w-fit items-center gap-space-xs rounded-full bg-status-finished-container px-3 py-1 font-label-sm text-label-sm text-status-finished">
-          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-status-finished" />
-          Mandatory clearance
-        </span>
       </div>
 
       {seminar.state.status === 'loading' && (

@@ -36,8 +36,8 @@ export interface SelectMenuProps {
 
 const SIZE_CLASSES: Record<'sm' | 'md' | 'lg', string> = {
   sm: 'min-h-11 rounded-xl px-3 font-body-sm text-body-sm',
-  md: 'h-11 rounded-xl px-3.5 font-body-sm-medium text-body-sm-medium',
-  lg: 'h-12 rounded-xl px-3.5 text-base',
+  md: 'h-11 rounded-xl px-4 font-body-sm-medium text-body-sm-medium',
+  lg: 'h-12 rounded-xl px-4 text-base',
 };
 
 /**
@@ -253,8 +253,8 @@ export function SelectMenu({
           role="listbox"
           aria-label={ariaLabel}
           className={cx(
-            'ui-popover absolute z-40 max-h-72 min-w-full overflow-y-auto overscroll-contain rounded-2xl border border-border-subtle bg-surface-card p-1.5 shadow-overlay',
-            openUp ? 'bottom-full mb-1.5 origin-bottom' : 'top-full mt-1.5 origin-top',
+            'ui-popover absolute z-40 max-h-72 min-w-full overflow-y-auto overscroll-contain rounded-2xl border border-border-subtle bg-surface-card p-2 shadow-overlay',
+            openUp ? 'bottom-full mb-2 origin-bottom' : 'top-full mt-2 origin-top',
             align === 'right' ? 'right-0' : 'left-0',
             menuClassName,
           )}
@@ -262,16 +262,16 @@ export function SelectMenu({
           {groups
             ? groups.map((group, groupIndex) => (
                 <div key={group.label} className={cx(groupIndex > 0 && 'mt-1 border-t border-border-subtle/70 pt-1')}>
-                  <div className="px-3 pb-1 pt-1.5 font-caption text-caption font-semibold text-text-subtle">
+                  <div className="px-3 pb-1 pt-2 font-caption text-caption font-semibold text-text-subtle">
                     {group.label}
                   </div>
-                  <div className="flex flex-col gap-0.5">
+                  <div className="flex flex-col gap-1">
                     {group.options.map((opt) => renderOptionRow(opt, runningIndex++))}
                   </div>
                 </div>
               ))
             : (
-                <div className="flex flex-col gap-0.5">
+                <div className="flex flex-col gap-1">
                   {flatOptions.map((opt, idx) => renderOptionRow(opt, idx))}
                 </div>
               )}

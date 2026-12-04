@@ -178,56 +178,6 @@ export default function AdminSeminarsPage() {
 
   return (
     <PageContainer width="full">
-      <div className="mb-space-lg flex flex-wrap items-center justify-between gap-space-md rounded-xl bg-surface-container-low p-space-md">
-        <div className="flex flex-wrap items-center gap-space-sm">
-          <Icon name="verified_user" size={20} className="text-primary" />
-          <span className="font-label-sm text-label-sm text-text-secondary">
-            View environment:
-          </span>
-          <span className="font-body-sm-medium text-body-sm-medium text-primary">
-            Faculty adviser oversight
-          </span>
-          <span className="text-text-subtle">•</span>
-          <span className="font-caption text-caption text-text-secondary">
-            Read-only seminar register
-          </span>
-        </div>
-        <span className="inline-flex items-center gap-2 rounded-lg bg-surface-container-highest px-space-sm py-1.5 font-label-sm text-label-sm text-text-secondary">
-          <span
-            aria-hidden="true"
-            className={`h-2 w-2 rounded-full ${
-              online ? 'bg-status-available' : 'bg-status-warning'
-            }`}
-          />
-          {state.status === 'loading'
-            ? 'Synchronizing records'
-            : online
-              ? 'Live records'
-              : 'Offline snapshot'}
-        </span>
-      </div>
-
-      <div className="mb-space-lg flex items-start gap-space-md rounded-xl bg-surface-container p-space-md">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface-container-high text-primary">
-          <Icon name="visibility" size={20} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-space-sm">
-            <p className="font-title-md text-title-md text-primary">
-              Adviser Read-Only Protocol Active
-            </p>
-            <span className="rounded-full bg-secondary-fixed px-2 py-0.5 font-label-sm text-label-sm text-on-secondary-fixed">
-              Oversight access
-            </span>
-          </div>
-          <p className="mt-0.5 font-body-sm text-body-sm text-text-secondary">
-            Seminar registration, scanner, and certificate management remain with organization
-            officers. This page summarizes the records available to your adviser account.
-          </p>
-        </div>
-        <Icon name="verified_user" size={18} className="hidden shrink-0 text-text-secondary sm:block" />
-      </div>
-
       {!online && (
         <div
           role="status"
@@ -348,7 +298,7 @@ export default function AdminSeminarsPage() {
                 setFilter(id);
                 setPage(1);
               }}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-space-md py-2 font-body-sm-medium text-body-sm-medium transition-colors duration-150 ${
+              className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-space-md py-2 font-body-sm-medium text-body-sm-medium transition-colors duration-150 ${
                 filter === id
                   ? 'bg-primary text-on-primary'
                   : 'bg-surface-container text-on-surface hover:bg-surface-container-high'
@@ -357,8 +307,8 @@ export default function AdminSeminarsPage() {
               {id === 'ongoing' && <span aria-hidden="true" className="h-2 w-2 rounded-full bg-secondary" />}
               {label}
               <span
-                className={`rounded-full px-1.5 py-0.5 font-caption text-caption ${
-                  filter === id ? 'bg-white/20' : 'bg-surface-container-high text-text-secondary'
+                className={`rounded-full px-2 py-0.5 font-caption text-caption ${
+                  filter === id ? 'bg-on-primary/20' : 'bg-surface-container-high text-text-secondary'
                 }`}
               >
                 {counts[id]}
@@ -373,7 +323,7 @@ export default function AdminSeminarsPage() {
             <Icon
               name="search"
               size={20}
-              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-text-subtle"
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-subtle"
             />
             <input
               type="search"
@@ -383,7 +333,7 @@ export default function AdminSeminarsPage() {
                 setPage(1);
               }}
               placeholder="Search seminars by title, code, or speaker…"
-              className="min-h-11 w-full rounded-xl bg-surface-container-low py-2.5 pl-10 pr-4 font-body-sm text-base text-on-surface focus:ring-2 focus:ring-primary/20 md:text-body-sm"
+              className="min-h-11 w-full rounded-xl bg-surface-container-low py-3 pl-10 pr-4 font-body-sm text-base text-on-surface focus:ring-2 focus:ring-primary/20 md:text-body-sm"
             />
           </label>
           <button
@@ -597,7 +547,7 @@ export default function AdminSeminarsPage() {
                         <button
                           type="button"
                           onClick={() => setSelected(record)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-surface-container px-space-md py-1.5 font-body-sm-medium text-body-sm-medium text-primary transition-colors duration-150 hover:bg-surface-container-high"
+                          className="inline-flex items-center gap-1 rounded-lg bg-surface-container px-space-md py-2 font-body-sm-medium text-body-sm-medium text-primary transition-colors duration-150 hover:bg-surface-container-high"
                         >
                           View Overview
                           <Icon name="chevron_right" size={16} />
