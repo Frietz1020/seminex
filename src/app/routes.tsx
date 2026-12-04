@@ -2,6 +2,8 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { StubPage } from '../components/auth/StubPage';
 import { AppShell } from '../components/shell/AppShell';
+import { PageContainer } from '../components/shell/PageContainer';
+import { LoadingRegion, Skeleton } from '../components/ui/StateMessage';
 import { RequireSession } from './RequireSession';
 import { RequireRole } from './RequireRole';
 import { OrgShell } from '../components/shell/org/OrgShell';
@@ -41,12 +43,31 @@ const AdminSeminarsPage = lazy(() => import('../features/admin/pages/AdminSemina
 const AdminAuditLogPage = lazy(() => import('../features/admin/pages/AdminAuditLogPage'));
 const AdminProfilePage = lazy(() => import('../features/admin/pages/AdminProfilePage'));
 
+function PageLoading({ label }: { label: string }) {
+  return (
+    <PageContainer>
+      <LoadingRegion label={label} className="flex flex-col gap-space-lg">
+        <div className="flex flex-col gap-2 border-b border-border-subtle pb-space-lg">
+          <Skeleton className="h-10 w-64 max-w-full" />
+          <Skeleton className="h-5 w-96 max-w-full" />
+        </div>
+        <Skeleton className="h-32 w-full rounded-xl" />
+        <div className="grid grid-cols-1 gap-space-md md:grid-cols-2 lg:grid-cols-3">
+          <Skeleton className="h-48 w-full rounded-xl" />
+          <Skeleton className="h-48 w-full rounded-xl" />
+          <Skeleton className="h-48 w-full rounded-xl" />
+        </div>
+      </LoadingRegion>
+    </PageContainer>
+  );
+}
+
 function OrgPage({ children }: { children: ReactNode }) {
-  return <Suspense fallback={<div role="status" className="w-full px-gutter py-space-xl md:px-margin">Loading organization page…</div>}>{children}</Suspense>;
+  return <Suspense fallback={<PageLoading label="Loading organization page…" />}>{children}</Suspense>;
 }
 
 function StudentPage({ children }: { children: ReactNode }) {
-  return <Suspense fallback={<div role="status" className="w-full px-gutter py-space-xl md:px-margin">Loading page…</div>}>{children}</Suspense>;
+  return <Suspense fallback={<PageLoading label="Loading page…" />}>{children}</Suspense>;
 }
 
 export function AppRoutes() {

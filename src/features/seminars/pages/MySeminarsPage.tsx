@@ -94,7 +94,15 @@ export default function MySeminarsPage() {
     metricView?.groups.find((entry) => entry.group === group)?.items.length ?? 0;
 
   function renderBody() {
-    if (now === null) return <p role="status" className="font-body-sm text-body-sm text-text-secondary">Loading current seminar times…</p>;
+    if (now === null) {
+      return (
+        <LoadingRegion label="Loading current seminar times…" className="flex flex-col gap-space-md">
+          {[0, 1, 2].map((key) => (
+            <Skeleton key={key} className="h-52 w-full rounded-xl" />
+          ))}
+        </LoadingRegion>
+      );
+    }
     if (seminars.state.status === 'loading') {
       return (
         <LoadingRegion label="Loading your seminars" className="flex flex-col gap-space-md">
@@ -209,7 +217,22 @@ export default function MySeminarsPage() {
   const showControls = view !== null && view.activeCount > 0;
 
   if (now === null) {
-    return <PageContainer><p role="status" className="font-body-sm text-body-sm text-text-secondary">Loading current seminar times…</p></PageContainer>;
+    return (
+      <PageContainer>
+        <LoadingRegion label="Loading current seminar times…" className="flex flex-col gap-space-xl">
+          <div className="flex flex-col gap-2 border-b border-border-subtle pb-space-lg">
+            <Skeleton className="h-10 w-56 max-w-full" />
+            <Skeleton className="h-5 w-96 max-w-full" />
+          </div>
+          <Skeleton className="h-20 w-full rounded-xl" />
+          <div className="flex flex-col gap-space-md">
+            {[0, 1, 2].map((key) => (
+              <Skeleton key={key} className="h-52 w-full rounded-xl" />
+            ))}
+          </div>
+        </LoadingRegion>
+      </PageContainer>
+    );
   }
 
   return (

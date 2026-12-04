@@ -24,7 +24,7 @@ export function Sidebar({
   return (
     <aside
       className={cx(
-        'fixed left-0 top-0 z-50 hidden h-dvh flex-col border-r border-border-subtle bg-surface-card pb-space-lg pt-space-md transition-[width] duration-200 lg:flex',
+        'fixed left-0 top-0 z-50 hidden h-dvh flex-col border-r border-border-subtle bg-surface-card pb-space-lg pt-space-md lg:flex',
         collapsed ? 'w-[72px]' : 'w-64',
       )}
     >

@@ -134,9 +134,11 @@ export default function AdminSeminarsPage() {
   if (now === null) {
     return (
       <PageContainer width="full">
-        <p role="status" className="font-body-sm text-body-sm text-text-secondary">
-          Loading current seminar times…
-        </p>
+        <LoadingRegion label="Loading current seminar times…" className="flex flex-col gap-space-lg">
+          <Skeleton className="h-16 rounded-xl" />
+          <Skeleton className="h-24 rounded-xl" />
+          <Skeleton className="h-80 rounded-xl" />
+        </LoadingRegion>
       </PageContainer>
     );
   }

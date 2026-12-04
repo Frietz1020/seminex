@@ -175,8 +175,8 @@ export function EvaluationForm({ item, survey, onSubmitted }: EvaluationFormProp
             </div>
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-container-highest">
               <div
-                className="h-full rounded-full bg-primary transition-[width] duration-200 ease-out"
-                style={{ width: `${((safeSectionIndex + 1) / totalSections) * 100}%` }}
+                className="h-full w-full origin-left rounded-full bg-primary motion-safe:transition-transform duration-200 ease-out"
+                style={{ transform: `scaleX(${Math.min(1, Math.max(0, (safeSectionIndex + 1) / totalSections))})` }}
               />
             </div>
           </div>

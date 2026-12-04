@@ -36,7 +36,21 @@ export default function HistoryPage() {
   const visible = useMemo(() => viewRecords(records, filter, query, sort), [records, filter, query, sort]);
 
   if (now === null) {
-    return <PageContainer><p role="status" className="font-body-sm text-body-sm text-text-secondary">Loading current seminar times…</p></PageContainer>;
+    return (
+      <PageContainer>
+        <LoadingRegion label="Loading current seminar times…" className="flex flex-col gap-space-xl">
+          <div className="flex flex-col gap-2 border-b border-border-subtle pb-space-lg">
+            <Skeleton className="h-10 w-44 max-w-full" />
+            <Skeleton className="h-5 w-96 max-w-full" />
+          </div>
+          <div className="flex flex-col gap-space-md">
+            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-44 w-full rounded-xl" />
+            <Skeleton className="h-44 w-full rounded-xl" />
+          </div>
+        </LoadingRegion>
+      </PageContainer>
+    );
   }
 
   const isEmpty = state.status === 'success' && records.length === 0;

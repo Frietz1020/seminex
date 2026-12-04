@@ -57,7 +57,7 @@ export function AppShell() {
             ref={mainRef}
             tabIndex={-1}
             className={cx(
-              'min-h-dvh pb-[calc(5rem+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[calc(3.5rem+env(safe-area-inset-top))] outline-none transition-[padding-left] duration-200 lg:pb-0 lg:pr-0 lg:pt-16',
+              'min-h-dvh pb-[calc(5rem+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[calc(3.5rem+env(safe-area-inset-top))] outline-none lg:pb-0 lg:pr-0 lg:pt-16',
               sidebarCollapsed ? 'lg:pl-[72px]' : 'lg:pl-64',
             )}
           >

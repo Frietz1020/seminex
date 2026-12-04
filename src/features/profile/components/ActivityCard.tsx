@@ -32,7 +32,11 @@ export function ActivityCard() {
           Your academic activity could not be loaded. {errorText(history.state.code)}
         </InlineError>
       ) : now === null ? (
-        <p role="status" className="font-body-sm text-body-sm text-text-secondary">Activity counts will load when current seminar times are available.</p>
+        <LoadingRegion label="Activity counts will load when current seminar times are available." className="grid grid-cols-3 gap-space-sm">
+          <Skeleton className="h-20" />
+          <Skeleton className="h-20" />
+          <Skeleton className="h-20" />
+        </LoadingRegion>
       ) : (
         <ActivityCounts records={history.state.status === 'success' ? history.state.data.items : []} now={now} />
       )}

@@ -32,7 +32,7 @@ export function OrgTopBar({
       : 'lg:left-64';
 
   return (
-    <header className={`fixed inset-x-0 top-0 z-40 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between gap-space-sm border-b border-border-subtle bg-surface-card/95 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] backdrop-blur-md transition-[left] duration-200 ${desktopLeftOffset} lg:h-16 lg:pl-space-xl lg:pr-space-xl lg:pt-0`}>
+    <header className={`fixed inset-x-0 top-0 z-40 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between gap-space-sm border-b border-border-subtle bg-surface-card/95 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] backdrop-blur-md ${desktopLeftOffset} lg:h-16 lg:pl-space-xl lg:pr-space-xl lg:pt-0`}>
       <div className="flex min-w-0 items-center gap-space-md">
         <Link to="/org" aria-label="Seminex organization home" className="flex min-h-11 items-center rounded-lg lg:hidden">
           <BrandMark />

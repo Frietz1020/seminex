@@ -30,7 +30,7 @@ export function TopBar({
 
   return (
     <header
-      className={`fixed inset-x-0 top-0 z-40 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between border-b border-border-subtle bg-surface-card/95 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] backdrop-blur-md transition-[left] duration-200 ${sidebarCollapsed ? 'lg:left-[72px]' : 'lg:left-64'} lg:h-16 lg:pl-space-xl lg:pr-space-xl lg:pt-0`}
+      className={`fixed inset-x-0 top-0 z-40 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between border-b border-border-subtle bg-surface-card/95 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] backdrop-blur-md ${sidebarCollapsed ? 'lg:left-[72px]' : 'lg:left-64'} lg:h-16 lg:pl-space-xl lg:pr-space-xl lg:pt-0`}
     >
       <div className="flex items-center gap-space-md">
         <Link to="/home" aria-label="Seminex home" className="flex min-h-11 items-center rounded-lg lg:hidden">

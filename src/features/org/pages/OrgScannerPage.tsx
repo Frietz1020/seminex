@@ -261,7 +261,16 @@ export default function OrgScannerPage() {
   if (listing.state.status === 'error') return <PageContainer><StateMessage role="alert" icon="info" title="Scanner could not load seminar details" action={<RetryButton onClick={listing.reload} />}>Try again when connected.</StateMessage></PageContainer>;
   if (!seminar) return <PageContainer><StateMessage role="status" icon="event_busy" title="Seminar not found" action={<Link to="/org/my-seminars" className={actionPrimary}>Back to My Seminars</Link>}>This seminar is not available in your workspace.</StateMessage></PageContainer>;
   if (seminar.seminarType === 'webinar') return <PageContainer><StateMessage icon="fact_check" title="Webinars use attendance proof review" action={<Link to={`/org/my-seminars/${seminar.id}#attendance`} className={actionPrimary}>Open attendance proof review</Link>}>The in-person scanner is unavailable for webinars.</StateMessage></PageContainer>;
-  if (now === null) return <PageContainer><p role="status" className="font-body-sm text-body-sm text-text-secondary">Loading current seminar times…</p></PageContainer>;
+  if (now === null) {
+    return (
+      <PageContainer>
+        <LoadingRegion label="Loading current seminar times…" className="flex flex-col gap-space-lg">
+          <Skeleton className="h-32 rounded-xl" />
+          <Skeleton className="h-96 rounded-xl" />
+        </LoadingRegion>
+      </PageContainer>
+    );
+  }
 
   const allScans = ledger.state.status === 'success' ? ledger.state.data : [];
   const latestRows = [...allScans].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8);

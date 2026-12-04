@@ -82,9 +82,10 @@ export default function OrgSeminarDetailsPage() {
   if (now === null) {
     return (
       <PageContainer>
-        <p role="status" className="font-body-sm text-body-sm text-text-secondary">
-          Loading current seminar times…
-        </p>
+        <LoadingRegion label="Loading current seminar times…" className="flex flex-col gap-space-lg">
+          <Skeleton className="h-64 rounded-xl" />
+          <Skeleton className="h-72 rounded-xl" />
+        </LoadingRegion>
       </PageContainer>
     );
   }

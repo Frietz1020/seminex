@@ -259,9 +259,19 @@ export default function OrgHistoryPage() {
   if (now === null) {
     return (
       <PageContainer>
-        <p role="status" className="font-body-sm text-body-sm text-text-secondary">
-          Loading current seminar times…
-        </p>
+        <LoadingRegion label="Loading current seminar times…" className="flex flex-col gap-space-xl">
+          <div className="flex flex-wrap items-end justify-between gap-space-md">
+            <Skeleton className="h-10 w-72 max-w-full" />
+            <Skeleton className="h-11 w-36 rounded-lg" />
+          </div>
+          <Skeleton className="h-24 w-full rounded-xl" />
+          <Skeleton className="h-20 w-full rounded-xl" />
+          <div className="flex flex-col gap-space-md">
+            {[0, 1, 2].map((key) => (
+              <Skeleton key={key} className="h-48 w-full rounded-xl" />
+            ))}
+          </div>
+        </LoadingRegion>
       </PageContainer>
     );
   }

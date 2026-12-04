@@ -272,9 +272,18 @@ export default function OrgSeminarsPage() {
   if (now === null) {
     return (
       <PageContainer>
-        <p role="status" className="font-body-sm text-body-sm text-text-secondary">
-          Loading current seminar times…
-        </p>
+        <LoadingRegion label="Loading current seminar times…" className="flex flex-col gap-space-xl">
+          <div className="flex flex-col justify-between gap-space-md md:flex-row md:items-center">
+            <Skeleton className="h-10 w-52 max-w-full" />
+            <Skeleton className="h-11 w-40 rounded-lg" />
+          </div>
+          <Skeleton className="h-36 rounded-xl" />
+          <div className="grid gap-space-md md:grid-cols-2 xl:grid-cols-3">
+            {[0, 1, 2].map((key) => (
+              <Skeleton key={key} className="h-80 rounded-xl" />
+            ))}
+          </div>
+        </LoadingRegion>
       </PageContainer>
     );
   }

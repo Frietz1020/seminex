@@ -130,9 +130,18 @@ export default function OrgHomePage() {
   if (now === null) {
     return (
       <PageContainer>
-        <p role="status" className="font-body-sm text-body-sm text-text-secondary">
-          Loading current seminar times…
-        </p>
+        <LoadingRegion label="Loading current seminar times…" className="flex flex-col gap-space-xl">
+          <div className="flex flex-col justify-between gap-space-lg md:flex-row md:items-end">
+            <Skeleton className="h-10 w-64 max-w-full" />
+            <Skeleton className="h-11 w-40 rounded-lg" />
+          </div>
+          <div className="grid gap-space-md sm:grid-cols-2 xl:grid-cols-4">
+            {[0, 1, 2, 3].map((key) => (
+              <Skeleton key={key} className="h-32 rounded-xl" />
+            ))}
+          </div>
+          <Skeleton className="h-64 w-full rounded-xl" />
+        </LoadingRegion>
       </PageContainer>
     );
   }
