@@ -3,6 +3,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { api } from '../../../api/client';
 import type { CertificateRecord, OrgSeminar, OrgSeminarCertificateData } from '../../../api/client';
 import { CERTIFICATE_CANVAS_HEIGHT, CERTIFICATE_CANVAS_WIDTH } from '../../../api/orgTypes';
+import { Dialog } from '../../../components/ui/Dialog';
 import { ExportMenu } from '../../../components/ui/ExportMenu';
 import { Icon } from '../../../components/ui/Icon';
 import { ProgressBar } from '../../../components/ui/ProgressBar';
@@ -27,6 +28,8 @@ export function OrgCertificatesTab({ seminar, now }: OrgCertificatesTabProps) {
   const [regeneratingCertificateId, setRegeneratingCertificateId] = useState<string | null>(null);
   const [regenerationResult, setRegenerationResult] = useState<'success' | 'error' | null>(null);
   const regenerationTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const replaceButtonRef = useRef<HTMLButtonElement>(null);
+  const resultCloseButtonRef = useRef<HTMLButtonElement>(null);
 
   const certificateData = useResource<OrgSeminarCertificateData>(
     () => api.getOrgSeminarCertificates(id),
@@ -345,35 +348,39 @@ export function OrgCertificatesTab({ seminar, now }: OrgCertificatesTabProps) {
         </section>
       </div>
 
-      {regenerationTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-space-md"
-          onKeyDown={(event) => {
-            if (event.key === 'Escape' && regeneratingCertificateId === null) setRegenerationTarget(null);
-            if (event.key === 'Tab') {
-              const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not([disabled])'));
-              const first = buttons[0];
-              const last = buttons.at(-1);
-              if (event.shiftKey && document.activeElement === first) {
+      <Dialog
+        open={regenerationTarget !== null}
+        onClose={() => {
+          if (regeneratingCertificateId === null) setRegenerationTarget(null);
+        }}
+        title="Replace this issued certificate?"
+        role="alertdialog"
+        ariaDescribedBy="certificate-regeneration-description"
+        hideCloseButton
+        preventClose={regeneratingCertificateId !== null}
+        initialFocusRef={replaceButtonRef}
+      >
+        {regenerationTarget && (
+          <div
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && regeneratingCertificateId === null) {
                 event.preventDefault();
-                last?.focus();
-              } else if (!event.shiftKey && document.activeElement === last) {
-                event.preventDefault();
-                first?.focus();
+                setRegenerationTarget(null);
               }
-            }
-          }}
-        >
-          <section
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="certificate-regeneration-heading"
-            aria-describedby="certificate-regeneration-description"
-            className="w-full max-w-lg rounded-2xl bg-surface-card p-space-lg shadow-overlay"
+              if (event.key === 'Tab') {
+                const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not([disabled])'));
+                const first = buttons[0];
+                const last = buttons.at(-1);
+                if (event.shiftKey && document.activeElement === first) {
+                  event.preventDefault();
+                  last?.focus();
+                } else if (!event.shiftKey && document.activeElement === last) {
+                  event.preventDefault();
+                  first?.focus();
+                }
+              }
+            }}
           >
-            <h2 id="certificate-regeneration-heading" className="font-title-md text-title-md text-on-surface">
-              Replace this issued certificate?
-            </h2>
             <p id="certificate-regeneration-description" className="mt-space-sm font-body-sm text-body-sm text-text-secondary">
               A new PDF will be generated for student <span className="tabular-nums">{regenerationTarget.studentId}</span>. The certificate serial will stay the same.
             </p>
@@ -387,8 +394,8 @@ export function OrgCertificatesTab({ seminar, now }: OrgCertificatesTabProps) {
                 Cancel
               </button>
               <button
+                ref={replaceButtonRef}
                 type="button"
-                autoFocus
                 disabled={regeneratingCertificateId !== null}
                 onClick={() => void regenerateCertificate()}
                 className={actionPrimary}
@@ -396,34 +403,29 @@ export function OrgCertificatesTab({ seminar, now }: OrgCertificatesTabProps) {
                 {regeneratingCertificateId === regenerationTarget.id ? 'Regenerating…' : 'Replace certificate'}
               </button>
             </div>
-          </section>
-        </div>
-      )}
+          </div>
+        )}
+      </Dialog>
 
-      {regenerationResult && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-space-md">
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="certificate-regeneration-result-heading"
-            className="w-full max-w-lg rounded-2xl bg-surface-card p-space-lg shadow-overlay"
-          >
-            <h2 id="certificate-regeneration-result-heading" className="font-title-md text-title-md text-on-surface">
-              {regenerationResult === 'success' ? 'Certificate replaced' : 'Certificate replacement failed'}
-            </h2>
-            <p className="mt-space-sm font-body-sm text-body-sm text-text-secondary">
-              {regenerationResult === 'success'
-                ? 'The new PDF is ready. The existing certificate serial is unchanged.'
-                : 'The current certificate is still available. Reconnect and try again.'}
-            </p>
-            <div className="mt-space-lg flex justify-end">
-              <button type="button" autoFocus onClick={() => setRegenerationResult(null)} className={actionPrimary}>
-                Close
-              </button>
-            </div>
-          </section>
+      <Dialog
+        open={regenerationResult !== null}
+        onClose={() => setRegenerationResult(null)}
+        title={regenerationResult === 'success' ? 'Certificate replaced' : 'Certificate replacement failed'}
+        role="dialog"
+        hideCloseButton
+        initialFocusRef={resultCloseButtonRef}
+      >
+        <p className="mt-space-sm font-body-sm text-body-sm text-text-secondary">
+          {regenerationResult === 'success'
+            ? 'The new PDF is ready. The existing certificate serial is unchanged.'
+            : 'The current certificate is still available. Reconnect and try again.'}
+        </p>
+        <div className="mt-space-lg flex justify-end">
+          <button ref={resultCloseButtonRef} type="button" onClick={() => setRegenerationResult(null)} className={actionPrimary}>
+            Close
+          </button>
         </div>
-      )}
+      </Dialog>
     </>
   );
 }

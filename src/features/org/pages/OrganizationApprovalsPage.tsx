@@ -198,7 +198,7 @@ export default function OrganizationApprovalsPage() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search applicant, student ID, or role…"
-            className="h-11 w-full rounded-lg border border-border-subtle bg-surface-container-lowest pl-10 pr-3 font-body-sm text-body-sm focus:border-primary focus:ring-2 focus:ring-primary/20"
+            className="h-11 w-full rounded-lg border border-border-subtle bg-surface-container-lowest pl-10 pr-3 font-body-sm text-base md:text-body-sm focus:border-primary focus:ring-2 focus:ring-primary/20"
           />
         </label>
 
@@ -534,7 +534,7 @@ export default function OrganizationApprovalsPage() {
                       value={note}
                       onChange={(event) => setNote(event.target.value)}
                       placeholder="Provide constructive guidance or explain next steps…"
-                      className="resize-y rounded-xl border border-border-subtle bg-surface-container-low p-space-md font-body-sm text-body-sm font-normal text-on-surface placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary/20"
+                      className="resize-y rounded-xl border border-border-subtle bg-surface-container-low p-space-md font-body-sm text-base md:text-body-sm font-normal text-on-surface placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary/20"
                     />
                   </label>
 

@@ -259,7 +259,7 @@ export default function AdminAuditLogPage() {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search by actor, target student, or event ID…"
-              className="h-11 w-full rounded-xl bg-surface pl-10 pr-4 font-body-sm text-body-sm text-on-surface placeholder:text-text-subtle focus:ring-2 focus:ring-primary/20"
+              className="h-11 w-full rounded-xl bg-surface pl-10 pr-4 font-body-sm text-base md:text-body-sm text-on-surface placeholder:text-text-subtle focus:ring-2 focus:ring-primary/20"
             />
           </label>
 

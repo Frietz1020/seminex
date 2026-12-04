@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { OrgSeminar } from '../../../api/client';
+import { Dialog } from '../../../components/ui/Dialog';
 import { Icon } from '../../../components/ui/Icon';
 import { ProgressBar } from '../../../components/ui/ProgressBar';
 import { orgActionPrimary as actionPrimary, orgActionTonal as actionTonal } from '../orgActionStyles';
@@ -32,6 +33,30 @@ export function OrgSeminarHeader({
 }: OrgSeminarHeaderProps) {
   const [actionsOpen, setActionsOpen] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const menuContainerRef = useRef<HTMLDivElement>(null);
+  const actionsButtonRef = useRef<HTMLButtonElement>(null);
+  const keepSeminarRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!actionsOpen) return;
+    function handlePointerDown(event: MouseEvent) {
+      if (!menuContainerRef.current?.contains(event.target as Node)) {
+        setActionsOpen(false);
+      }
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setActionsOpen(false);
+        actionsButtonRef.current?.focus();
+      }
+    }
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [actionsOpen]);
 
   return (
     <>
@@ -52,8 +77,9 @@ export function OrgSeminarHeader({
         <div>
           <h1 className="font-headline-xl text-headline-xl-mobile text-primary md:text-headline-xl">{seminar.title}</h1>
         </div>
-        <div className="relative">
+        <div ref={menuContainerRef} className="relative">
           <button
+            ref={actionsButtonRef}
             type="button"
             aria-haspopup="menu"
             aria-expanded={actionsOpen}
@@ -235,37 +261,40 @@ export function OrgSeminarHeader({
         </article>
       </section>
 
-      {confirmArchive && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-          <section
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="archive-seminar-title"
-            aria-describedby="archive-seminar-copy"
-            className="w-full max-w-md rounded-2xl bg-surface-card p-space-lg shadow-overlay"
+      <Dialog
+        open={confirmArchive}
+        onClose={() => setConfirmArchive(false)}
+        title={`Archive ${seminar.title}?`}
+        role="alertdialog"
+        ariaDescribedBy="archive-seminar-copy"
+        hideCloseButton
+        preventClose={archiving}
+        initialFocusRef={keepSeminarRef}
+        className="max-w-md"
+      >
+        <p id="archive-seminar-copy" className="mt-space-sm font-body-sm text-body-sm text-text-secondary">
+          This removes the seminar from the participant catalog and your active seminar list. Registrations, attendance, evaluation responses, certificate serials, and issued PDFs remain available in History.
+        </p>
+        <div className="mt-space-lg flex justify-end gap-space-sm">
+          <button
+            ref={keepSeminarRef}
+            type="button"
+            disabled={archiving}
+            onClick={() => setConfirmArchive(false)}
+            className={actionTonal}
           >
-            <h2 id="archive-seminar-title" className="font-title-md text-title-md text-on-surface">
-              Archive {seminar.title}?
-            </h2>
-            <p id="archive-seminar-copy" className="mt-space-sm font-body-sm text-body-sm text-text-secondary">
-              This removes the seminar from the participant catalog and your active seminar list. Registrations, attendance, evaluation responses, certificate serials, and issued PDFs remain available in History.
-            </p>
-            <div className="mt-space-lg flex justify-end gap-space-sm">
-              <button type="button" autoFocus disabled={archiving} onClick={() => setConfirmArchive(false)} className={actionTonal}>
-                Keep seminar
-              </button>
-              <button
-                type="button"
-                disabled={archiving}
-                onClick={() => void onArchiveSeminar()}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-danger px-4 font-body-sm-medium text-body-sm-medium text-white disabled:opacity-60"
-              >
-                {archiving ? 'Archiving…' : 'Archive seminar'}
-              </button>
-            </div>
-          </section>
+            Keep seminar
+          </button>
+          <button
+            type="button"
+            disabled={archiving}
+            onClick={() => void onArchiveSeminar()}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-danger px-4 font-body-sm-medium text-body-sm-medium text-on-error disabled:opacity-60"
+          >
+            {archiving ? 'Archiving…' : 'Archive seminar'}
+          </button>
         </div>
-      )}
+      </Dialog>
     </>
   );
 }

@@ -62,7 +62,7 @@ const CORNER_HANDLES: Array<{ direction: CornerDirection; position: string }> = 
 ];
 
 const inputClass =
-  'h-10 w-full rounded-xl border border-outline-variant/80 bg-surface-card px-3 font-body-sm text-body-sm text-on-surface shadow-card transition-[border-color,background-color,box-shadow] duration-150 ease-out hover:border-outline focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-50';
+  'h-10 w-full rounded-xl border border-outline-variant/80 bg-surface-card px-3 font-body-sm text-base md:text-body-sm text-on-surface shadow-card transition-[border-color,background-color,box-shadow] duration-150 ease-out hover:border-outline focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-50';
 
 interface Props {
   certificate: CertificateTemplate | null;

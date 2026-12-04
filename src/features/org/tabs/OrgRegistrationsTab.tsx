@@ -117,7 +117,7 @@ export function OrgRegistrationsTab({ seminar, now }: OrgRegistrationsTabProps) 
             value={rosterQuery}
             onChange={(event) => setRosterQuery(event.target.value)}
             placeholder="Search name, student ID, email, or program…"
-            className="h-12 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest pl-10 pr-3 font-body-sm text-body-sm focus:border-primary focus:ring-2 focus:ring-primary/20"
+            className="h-12 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest pl-10 pr-3 font-body-sm text-base md:text-body-sm focus:border-primary focus:ring-2 focus:ring-primary/20"
           />
         </form>
         <div

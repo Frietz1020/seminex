@@ -322,7 +322,7 @@ export default function OrgHistoryPage() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search title, speaker, reference, or venue…"
-            className="h-12 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest pl-10 pr-3 font-body-sm text-body-sm focus:border-primary focus:ring-2 focus:ring-primary/20"
+            className="h-12 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest pl-10 pr-3 font-body-sm text-base md:text-body-sm focus:border-primary focus:ring-2 focus:ring-primary/20"
           />
         </form>
         <div className="flex flex-col gap-space-sm sm:flex-row sm:items-center">
