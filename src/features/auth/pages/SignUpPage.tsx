@@ -159,6 +159,7 @@ export default function SignUpPage() {
   const offlineRef = useRef<HTMLDivElement>(null);
 
   const [step, setStep] = useState<Step>(1);
+  const [stepDirection, setStepDirection] = useState<'forward' | 'backward' | null>(null);
   const [values, setValues] = useState<FormValues>(() => ({
     ...INITIAL_VALUES,
     studentId: resumeSignup ? session.studentId : '',
@@ -210,12 +211,19 @@ export default function SignUpPage() {
   }
 
   function requestFocus(field: FieldName) {
-    setStep(STEP_ONE_FIELDS.includes(field) ? 1 : 2);
+    const nextStep: Step = STEP_ONE_FIELDS.includes(field) ? 1 : 2;
+    if (nextStep !== step) {
+      setStepDirection(nextStep > step ? 'forward' : 'backward');
+      setStep(nextStep);
+    }
     scheduleFocus(field);
   }
 
   function goToStep(next: Step) {
-    setStep(next);
+    if (next !== step) {
+      setStepDirection(next > step ? 'forward' : 'backward');
+      setStep(next);
+    }
     scheduleFocus('step');
   }
 
@@ -384,8 +392,18 @@ export default function SignUpPage() {
       />
 
       <form noValidate onSubmit={handleSubmit} aria-busy={locked} className="space-y-5 md:space-y-6">
-        {showCredentials && (
-          <Section id="credentials-heading" title="Login credentials">
+        <div
+          key={step}
+          className={
+            stepDirection === 'forward'
+              ? 'ui-step-forward'
+              : stepDirection === 'backward'
+                ? 'ui-step-backward'
+                : undefined
+          }
+        >
+          {showCredentials && (
+            <Section id="credentials-heading" title="Login credentials">
             <StudentIdField
               ref={(element) => {
                 fieldRefs.current.studentId = element;
@@ -571,7 +589,8 @@ export default function SignUpPage() {
               )}
             </div>
           </Section>
-        )}
+          )}
+        </div>
 
         {step === 1 && (
           <div>

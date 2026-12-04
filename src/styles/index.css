@@ -250,11 +250,20 @@
   100% {
     transform: translateX(0);
   }
-  35% {
-    transform: translateX(-2px);
+  16% {
+    transform: translateX(-10px);
   }
-  70% {
-    transform: translateX(2px);
+  33% {
+    transform: translateX(10px);
+  }
+  50% {
+    transform: translateX(-6px);
+  }
+  66% {
+    transform: translateX(6px);
+  }
+  83% {
+    transform: translateX(-3px);
   }
 }
 
@@ -274,7 +283,33 @@
 @keyframes popover-enter {
   from {
     opacity: 0;
-    transform: scale(0.96);
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes popover-exit {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+@keyframes overlay-exit {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.97);
   }
 }
 
@@ -285,21 +320,143 @@
   }
 }
 
+@keyframes step-enter-forward {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes step-enter-backward {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .ui-dialog {
+    opacity: 0;
+    transform: scale(0.97);
+    transition:
+      opacity 160ms var(--ease-out-ui),
+      transform 160ms var(--ease-out-ui),
+      display 160ms var(--ease-out-ui) allow-discrete,
+      overlay 160ms var(--ease-out-ui) allow-discrete;
+  }
+
+  .ui-dialog::backdrop {
+    opacity: 0;
+    transition:
+      opacity 160ms var(--ease-out-ui),
+      display 160ms var(--ease-out-ui) allow-discrete,
+      overlay 160ms var(--ease-out-ui) allow-discrete;
+  }
+
   .ui-dialog[open] {
-    animation: dialog-enter 200ms var(--ease-drawer);
+    opacity: 1;
+    transform: scale(1);
+    transition:
+      opacity 200ms var(--ease-drawer),
+      transform 200ms var(--ease-drawer),
+      display 200ms var(--ease-drawer) allow-discrete,
+      overlay 200ms var(--ease-drawer) allow-discrete;
+  }
+
+  .ui-dialog[open]::backdrop {
+    opacity: 1;
+    transition:
+      opacity 200ms var(--ease-drawer),
+      display 200ms var(--ease-drawer) allow-discrete,
+      overlay 200ms var(--ease-drawer) allow-discrete;
+  }
+
+  .ui-sheet {
+    opacity: 0;
+    transform: translateY(100%);
+    transition:
+      opacity 200ms var(--ease-out-ui),
+      transform 200ms var(--ease-out-ui),
+      display 200ms var(--ease-out-ui) allow-discrete,
+      overlay 200ms var(--ease-out-ui) allow-discrete;
+  }
+
+  .ui-sheet::backdrop {
+    opacity: 0;
+    transition:
+      opacity 200ms var(--ease-out-ui),
+      display 200ms var(--ease-out-ui) allow-discrete,
+      overlay 200ms var(--ease-out-ui) allow-discrete;
   }
 
   .ui-sheet[open] {
-    animation: sheet-enter 250ms var(--ease-drawer);
+    opacity: 1;
+    transform: translateY(0);
+    transition:
+      opacity 250ms var(--ease-drawer),
+      transform 250ms var(--ease-drawer),
+      display 250ms var(--ease-drawer) allow-discrete,
+      overlay 250ms var(--ease-drawer) allow-discrete;
+  }
+
+  .ui-sheet[open]::backdrop {
+    opacity: 1;
+    transition:
+      opacity 250ms var(--ease-drawer),
+      display 250ms var(--ease-drawer) allow-discrete,
+      overlay 250ms var(--ease-drawer) allow-discrete;
+  }
+
+  @starting-style {
+    .ui-dialog[open] {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+
+    .ui-dialog[open]::backdrop {
+      opacity: 0;
+    }
+
+    .ui-sheet[open] {
+      opacity: 0;
+      transform: translateY(100%);
+    }
+
+    .ui-sheet[open]::backdrop {
+      opacity: 0;
+    }
   }
 
   .ui-popover {
     animation: popover-enter 150ms var(--ease-out-ui);
   }
 
+  .ui-popover-exit {
+    animation: popover-exit 140ms var(--ease-out-ui) forwards;
+  }
+
+  .ui-overlay-exit {
+    animation: overlay-exit 180ms var(--ease-out-ui) forwards;
+  }
+
   .ui-toast {
     animation: toast-enter 200ms var(--ease-drawer);
+  }
+
+  .ui-step-forward {
+    animation: step-enter-forward 220ms var(--ease-out-ui);
+  }
+
+  .ui-step-backward {
+    animation: step-enter-backward 220ms var(--ease-out-ui);
   }
 }
 

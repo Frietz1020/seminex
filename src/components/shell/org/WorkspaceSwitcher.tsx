@@ -133,7 +133,7 @@ export function WorkspaceSwitcher({ identity, variant }: WorkspaceSwitcherProps)
           role="menu"
           aria-label="Workspace"
           onKeyDown={handleMenuKeyDown}
-          className="absolute inset-x-0 bottom-full z-50 mb-space-sm rounded-xl border border-border-subtle bg-surface-card p-1 shadow-overlay"
+          className="ui-popover origin-bottom absolute inset-x-0 bottom-full z-50 mb-space-sm rounded-xl border border-border-subtle bg-surface-card p-1 shadow-overlay"
         >
           <Options current={current} onChoose={choose} orgName={orgName} />
         </div>

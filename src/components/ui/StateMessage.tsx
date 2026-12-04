@@ -40,7 +40,7 @@ export function RetryButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex min-h-11 items-center rounded-lg bg-primary-container px-5 font-body-sm-medium text-body-sm-medium text-on-primary transition-colors hover:bg-maroon-dark"
+      className="inline-flex min-h-11 items-center rounded-lg bg-primary-container px-5 font-body-sm-medium text-body-sm-medium text-on-primary transition-[background-color,transform] duration-150 ease-out hover:bg-maroon-dark motion-safe:active:scale-[0.97]"
     >
       Try again
     </button>

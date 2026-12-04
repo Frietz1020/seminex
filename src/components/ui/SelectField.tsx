@@ -41,7 +41,7 @@ export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(funct
         )}
       </label>
 
-      <div className={cx(error && 'motion-safe:animate-[field-invalid_180ms_ease-out]')}>
+      <div className={cx(error && 'motion-safe:animate-[field-invalid_360ms_ease-out]')}>
         <SelectMenu
           id={id}
           size="lg"
