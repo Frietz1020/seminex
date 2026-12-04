@@ -110,6 +110,7 @@ interface IdentityProfileRow {
   year_level: number | null;
   block: string | null;
   display_name: string | null;
+  avatar_url: string | null;
 }
 
 interface CurrentIdentityContext {
@@ -131,7 +132,7 @@ async function loadCurrentIdentityContext(): Promise<ApiResult<CurrentIdentityCo
     client.auth.getSession(),
     client
       .from('profiles')
-      .select('id,student_id,email,first_name,last_name,middle_initial,program,year_level,block,display_name')
+      .select('id,student_id,email,first_name,last_name,middle_initial,program,year_level,block,display_name,avatar_url')
       .eq('id', userData.user.id)
       .maybeSingle(),
     client.from('organization_memberships').select('organization_id,role,status').eq('user_id', userData.user.id),
@@ -200,12 +201,19 @@ export async function getOrgIdentity(): Promise<ApiResult<OrgIdentity>> {
     department: organizationRow.department,
     adviserId,
   };
+  let avatarUrl: string | undefined;
+  if (profile.avatar_url) {
+    const { data: signed, error: signedError } = await client.storage.from('avatars').createSignedUrl(profile.avatar_url, 60 * 60);
+    if (signedError) return mapError(signedError);
+    avatarUrl = signed.signedUrl;
+  }
   if (membershipRow.role === 'adviser') {
     return {
       ok: true,
       data: {
         role: 'adviser', accountId: userId, firstName, lastName, email: profile.email,
         position: 'Faculty adviser', organization, adviser,
+        ...(avatarUrl ? { avatarUrl } : {}),
       },
     };
   }
@@ -227,6 +235,7 @@ export async function getOrgIdentity(): Promise<ApiResult<OrgIdentity>> {
         endorsedByAdviserId: adviserId,
       },
       adviser,
+      ...(avatarUrl ? { avatarUrl } : {}),
     },
   };
 }

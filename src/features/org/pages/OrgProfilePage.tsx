@@ -6,7 +6,6 @@ import { PageHeader } from '../../../components/shell/PageHeader';
 import { SignOutDialog } from '../../../components/shell/SignOutDialog';
 import { WorkspaceSwitcher } from '../../../components/shell/org/WorkspaceSwitcher';
 import { Alert } from '../../../components/ui/Alert';
-import { Avatar } from '../../../components/ui/Avatar';
 import { cx } from '../../../components/ui/cx';
 import { errorText } from '../../../components/ui/errorText';
 import { Icon } from '../../../components/ui/Icon';
@@ -51,11 +50,10 @@ function OrgIdentityCard({
       aria-labelledby="org-identity-name"
       className="relative flex flex-col items-center overflow-hidden rounded-xl border border-border-subtle bg-surface-card p-space-lg pt-space-xl text-center"
     >
-      {studentProfile ? (
-        <AvatarUpload profile={studentProfile} onUploaded={onAvatarUploaded} />
-      ) : (
-        <Avatar src={identity.avatarUrl} firstName={identity.firstName} lastName={identity.lastName} size="xl" />
-      )}
+      <AvatarUpload
+        profile={studentProfile ?? identity}
+        onUploaded={onAvatarUploaded}
+      />
 
       <h2 id="org-identity-name" className="mt-space-md font-headline-md text-headline-md leading-tight text-on-surface">
         {identity.firstName} {identity.lastName}
@@ -428,7 +426,7 @@ function OrgProfileForm({
 }
 
 export default function OrgProfilePage() {
-  const { state, reload: reloadIdentity } = useOrgIdentity();
+  const { state, reload: reloadIdentity, replace: replaceIdentity } = useOrgIdentity();
   const navigate = useNavigate();
   const [confirming, setConfirming] = useState(false);
   const [profileOverride, setProfileOverride] = useState<Profile | null>(null);
@@ -452,6 +450,7 @@ export default function OrgProfilePage() {
 
   function handleAvatarUploaded(avatarUrl: string) {
     if (studentProfile) setProfileOverride({ ...studentProfile, avatarUrl });
+    if (state.status === 'success') replaceIdentity({ ...state.data, avatarUrl });
     reloadIdentity();
   }
 
