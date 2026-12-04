@@ -1,6 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { StubPage } from '../components/auth/StubPage';
+import { NotFoundPage } from './NotFoundPage';
 import { AppShell } from '../components/shell/AppShell';
 import { PageContainer } from '../components/shell/PageContainer';
 import { LoadingRegion, Skeleton } from '../components/ui/StateMessage';
@@ -9,6 +9,7 @@ import { RequireRole } from './RequireRole';
 import { OrgShell } from '../components/shell/org/OrgShell';
 const LandingPage = lazy(() => import('../features/home/pages/LandingPage'));
 const TermsOfUsePage = lazy(() => import('../features/legal/PolicyPage').then((m) => ({ default: m.TermsOfUsePage })));
+const PrivacyPolicyPage = lazy(() => import('../features/legal/PolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })));
 const SecurityPolicyPage = lazy(() => import('../features/legal/PolicyPage').then((m) => ({ default: m.SecurityPolicyPage })));
 const SignInPage = lazy(() => import('../features/auth/pages/SignInPage'));
 const SignUpPage = lazy(() => import('../features/auth/pages/SignUpPage'));
@@ -75,6 +76,7 @@ export function AppRoutes() {
     <Routes>
       <Route path="/" element={<StudentPage><LandingPage /></StudentPage>} />
       <Route path="/terms" element={<StudentPage><TermsOfUsePage /></StudentPage>} />
+      <Route path="/privacy" element={<StudentPage><PrivacyPolicyPage /></StudentPage>} />
       <Route path="/security" element={<StudentPage><SecurityPolicyPage /></StudentPage>} />
       <Route path="/sign-in" element={<StudentPage><SignInPage /></StudentPage>} />
       <Route path="/sign-up" element={<StudentPage><SignUpPage /></StudentPage>} />
@@ -130,10 +132,7 @@ export function AppRoutes() {
         </Route>
       </Route>
 
-      <Route
-        path="*"
-        element={<StubPage title="Page not found">The page you opened does not exist.</StubPage>}
-      />
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }

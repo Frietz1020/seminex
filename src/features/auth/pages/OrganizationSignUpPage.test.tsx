@@ -167,6 +167,7 @@ describe('organization signup with an incomplete profile', () => {
 
     completePersonalAndOrganizationDetails();
     expect(screen.getByText(/Test Student.*209999901/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('checkbox', { name: /terms of use/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Create account and send request' }));
 
     await waitFor(() => expect(state.orgSignUp).toHaveBeenCalledWith(
@@ -174,6 +175,22 @@ describe('organization signup with an incomplete profile', () => {
       { organizationId: 'org-1', position: 'President' },
     ));
     expect(state.submitOrgAccessRequest).not.toHaveBeenCalled();
+  });
+
+  it('blocks organization signup until the Terms and Privacy consent checkbox is checked', async () => {
+    state.session = { studentId: '209999901', role: 'participant', onboardingComplete: false };
+
+    renderPage();
+
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Personal information' })).toBeTruthy());
+    completePersonalAndOrganizationDetails();
+    const consent = screen.getByRole('checkbox', { name: /terms of use/i }) as HTMLInputElement;
+    expect(consent.checked).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create account and send request' }));
+
+    expect(state.orgSignUp).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toMatch(/terms of use and privacy policy/i);
   });
 
   it('does not advance to organization selection while personal details are missing', async () => {

@@ -1,17 +1,14 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { OrgIdentity } from '../../api/client';
 import { useProfile } from '../../session/ProfileProvider';
 import { Avatar } from '../ui/Avatar';
-import { Dialog } from '../ui/Dialog';
-import { Icon } from '../ui/Icon';
 import { formatStudentLine } from '../../features/seminars/format';
 import { BrandMark } from './BrandMark';
 import { WorkspaceSwitcher } from './org/WorkspaceSwitcher';
 
 /**
- * Desktop: bell, name with student number and program, avatar (the logo lives only in the
- * sidebar). Below lg, where there is no sidebar: logo, bell, avatar, and the name block from sm up.
+ * Desktop: name with student number and program, avatar (the logo lives only in the
+ * sidebar). Below lg, where there is no sidebar: logo, avatar, and the name block from sm up.
  */
 export function TopBar({
   workspaceIdentity,
@@ -21,12 +18,9 @@ export function TopBar({
   sidebarCollapsed?: boolean;
 }) {
   const { state } = useProfile();
-  const [notificationsOpen, setNotificationsOpen] = useState(false);
 
   const profile = state.status === 'success' ? state.data : null;
   const fullName = profile ? `${profile.firstName} ${profile.lastName}` : '';
-  const unread = profile?.unreadNotificationCount ?? 0;
-  const bellLabel = unread > 0 ? `Notifications, ${unread} unread` : 'Notifications';
 
   return (
     <header
@@ -44,18 +38,6 @@ export function TopBar({
       </div>
 
       <div className="flex items-center gap-space-md lg:gap-space-lg">
-        <button
-          type="button"
-          onClick={() => setNotificationsOpen(true)}
-          aria-label={bellLabel}
-          className="relative flex h-11 w-11 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container-high hover:text-on-surface"
-        >
-          <Icon name="notifications" size={22} />
-          {unread > 0 && (
-            <span aria-hidden="true" className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-primary-container" />
-          )}
-        </button>
-
         <div className="flex items-center gap-space-sm">
           <div className="hidden flex-col text-right sm:flex" aria-busy={state.status === 'loading'}>
             {profile ? (
@@ -81,15 +63,6 @@ export function TopBar({
           />
         </div>
       </div>
-
-      <Dialog open={notificationsOpen} onClose={() => setNotificationsOpen(false)} title="Notifications">
-        <div className="mt-space-md flex flex-col items-center gap-space-sm py-space-lg text-center">
-          <Icon name="notifications" size={24} className="text-primary" />
-          <p className="font-body-sm text-body-sm text-text-secondary">
-            Notifications are not available yet.
-          </p>
-        </div>
-      </Dialog>
     </header>
   );
 }

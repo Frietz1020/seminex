@@ -1,52 +1,23 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { ApiResult, OrgIdentity } from '../../../api/client';
 import { api } from '../../../api/client';
 import { PageContainer } from '../../../components/shell/PageContainer';
 import { Icon } from '../../../components/ui/Icon';
 import type { IconName } from '../../../components/ui/icons';
-import { SelectMenu } from '../../../components/ui/SelectMenu';
 import { Skeleton } from '../../../components/ui/StateMessage';
 import { useOnlineStatus } from '../../../hooks/useOnlineStatus';
 import { useResource } from '../../../hooks/useResource';
 import { useOrgIdentity } from '../../../session/OrgIdentityProvider';
 import { useSession } from '../../../session/useSession';
 import { safeExternalHref } from '../../../lib/safeUrl';
-
-type ProfilePreferences = {
-  displayName: string;
-  department: string;
-  office: string;
-  extension: string;
-  hours: string;
-};
+import { DataPrivacyCard } from '../../legal/DataPrivacyCard';
 
 type OversightSummary = {
   seminarCount: number;
   activeMembers: number;
   decisions: number;
 };
-
-const prefKey = (id: string) => `seminex.adviser.profile.${id}`;
-
-const inputClass =
-  'h-11 w-full rounded-xl border border-border-subtle bg-surface-container-lowest px-space-md font-body-sm text-body-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20';
-
-function getPreferences(identity: OrgIdentity): ProfilePreferences {
-  const initial: ProfilePreferences = {
-    displayName: `${identity.adviser.title} ${identity.firstName} ${identity.lastName}`.trim(),
-    department: identity.organization.department,
-    office: '',
-    extension: '',
-    hours: '',
-  };
-  try {
-    const value = localStorage.getItem(prefKey(identity.accountId));
-    return value ? { ...initial, ...(JSON.parse(value) as Partial<ProfilePreferences>) } : initial;
-  } catch {
-    return initial;
-  }
-}
 
 async function loadOversightSummary(): Promise<ApiResult<OversightSummary>> {
   const [seminars, members, requests] = await Promise.all([
@@ -107,8 +78,8 @@ export default function AdminProfilePage() {
               Faculty Adviser Profile &amp; Governance Credentials
             </h1>
             <p className="mt-1 max-w-4xl font-body-base text-body-base text-text-secondary">
-              Manage your adviser identity, office contact information, and institutional portal
-              preferences.
+              Review your faculty adviser credentials, organization oversight summary, and active
+              session.
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-space-sm rounded-xl bg-surface-container-low px-space-md py-space-sm">
@@ -137,12 +108,12 @@ export default function AdminProfilePage() {
                 Working in cached offline mode
               </span>
               <span className="font-caption text-caption text-tertiary-fixed-dim">
-                Saved profile preferences stay on this device while offline.
+                Showing your cached adviser credentials while offline.
               </span>
             </div>
           </div>
           <span className="rounded bg-surface-container-lowest/10 px-space-sm py-1 font-label-sm text-label-sm">
-            Local preferences
+            Offline cache
           </span>
         </div>
       )}
@@ -173,63 +144,11 @@ function AdminProfileContent({
   onSignOut: () => void;
   signingOut: boolean;
 }) {
-  const [preferences, setPreferences] = useState(() => getPreferences(identity));
-  const [photo, setPhoto] = useState(identity.avatarUrl ?? '');
-  const [saved, setSaved] = useState(false);
-  const [failure, setFailure] = useState('');
   const summary = useResource(loadOversightSummary, `admin-profile-summary-${identity.accountId}`);
   const session = useSession();
-  const fullName =
-    preferences.displayName ||
-    `${identity.adviser.title} ${identity.firstName} ${identity.lastName}`.trim();
+  const fullName = `${identity.adviser.title} ${identity.firstName} ${identity.lastName}`.trim();
   const initials = `${identity.firstName[0] ?? ''}${identity.lastName[0] ?? ''}`.toUpperCase();
-
-  function update(key: keyof ProfilePreferences, value: string) {
-    setPreferences((current) => ({ ...current, [key]: value }));
-    setSaved(false);
-  }
-
-  function changePhoto(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      setFailure('Choose an image smaller than 5 MB.');
-      event.target.value = '';
-      return;
-    }
-    if (!['image/png', 'image/jpeg'].includes(file.type)) {
-      setFailure('Choose a PNG or JPG image.');
-      event.target.value = '';
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setPhoto(String(reader.result ?? ''));
-      setFailure('');
-      setSaved(false);
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setFailure('');
-    try {
-      localStorage.setItem(prefKey(identity.accountId), JSON.stringify(preferences));
-      setSaved(true);
-    } catch {
-      setFailure(
-        'These settings could not be saved in this browser. Check local storage availability and try again.',
-      );
-    }
-  }
-
-  function discard() {
-    setPreferences(getPreferences(identity));
-    setPhoto(identity.avatarUrl ?? '');
-    setSaved(false);
-    setFailure('');
-  }
+  const photo = identity.avatarUrl ?? '';
 
   const summaryData = summary.state.status === 'success' ? summary.state.data : null;
   const letterUrl: string | undefined = undefined;
@@ -269,7 +188,7 @@ function AdminProfileContent({
             <div className="flex min-w-0 flex-1 flex-col justify-center">
               <span className="mb-1 inline-flex w-fit items-center gap-1.5 rounded-md bg-secondary-fixed px-space-sm py-1 font-label-sm text-label-sm text-on-secondary-fixed-variant">
                 <span aria-hidden="true" className="h-2 w-2 rounded-full bg-secondary" />
-                Faculty adviser · Active session
+                Faculty adviser, active session
               </span>
               <h3 className="font-headline-md text-headline-md font-bold leading-tight text-on-surface">
                 {fullName}
@@ -277,21 +196,6 @@ function AdminProfileContent({
               <p className="mt-0.5 font-body-sm text-body-sm text-text-secondary">
                 Faculty adviser for {identity.organization.name}
               </p>
-              <div className="mt-space-sm flex flex-wrap items-center gap-space-md pt-space-xs">
-                <label className="inline-flex min-h-11 cursor-pointer items-center gap-space-xs rounded-lg border border-outline-variant/80 bg-surface-card px-space-md py-1.5 font-body-sm-medium text-body-sm-medium text-on-surface shadow-card transition-[background-color,border-color,box-shadow,transform] duration-150 ease-out hover:border-outline hover:bg-surface-container-low focus-within:ring-2 focus-within:ring-primary/30 motion-safe:active:scale-[0.97]">
-                  <Icon name="photo_camera" size={16} />
-                  Change Photo
-                  <input
-                    className="sr-only"
-                    type="file"
-                    accept="image/png,image/jpeg"
-                    onChange={changePhoto}
-                  />
-                </label>
-                <span className="font-caption text-caption text-text-secondary">
-                  PNG or JPG, up to 5 MB (preview only)
-                </span>
-              </div>
             </div>
           </div>
 
@@ -328,118 +232,6 @@ function AdminProfileContent({
               />
             </div>
           </div>
-
-          <form onSubmit={save}>
-            <div className="mb-space-sm flex items-center gap-1.5 text-primary">
-              <Icon name="edit" size={18} />
-              <span className="font-label-sm text-label-sm font-semibold">
-                Faculty contact &amp; office schedule
-              </span>
-            </div>
-            <div className="grid gap-space-md md:grid-cols-2">
-              <label className="flex flex-col gap-space-xs">
-                <span className="font-label-sm text-label-sm text-text-secondary">
-                  Salutation &amp; full academic name
-                </span>
-                <input
-                  required
-                  maxLength={100}
-                  className={inputClass}
-                  value={preferences.displayName}
-                  onChange={(e) => update('displayName', e.target.value)}
-                />
-              </label>
-              <div className="flex flex-col gap-space-xs">
-                <label
-                  htmlFor="admin-profile-department"
-                  className="font-label-sm text-label-sm text-text-secondary"
-                >
-                  Academic department
-                </label>
-                <SelectMenu
-                  id="admin-profile-department"
-                  ariaLabel="Academic department"
-                  value={preferences.department}
-                  onChange={(value) => update('department', value)}
-                  options={[{ value: identity.organization.department, label: identity.organization.department }]}
-                />
-              </div>
-              <label className="flex flex-col gap-space-xs">
-                <span className="font-label-sm text-label-sm text-text-secondary">
-                  Campus consultation office
-                </span>
-                <input
-                  maxLength={160}
-                  className={inputClass}
-                  placeholder="Add office location"
-                  value={preferences.office}
-                  onChange={(e) => update('office', e.target.value)}
-                />
-              </label>
-              <label className="flex flex-col gap-space-xs">
-                <span className="font-label-sm text-label-sm text-text-secondary">
-                  Office contact extension
-                </span>
-                <input
-                  maxLength={80}
-                  className={inputClass}
-                  placeholder="Add contact extension"
-                  value={preferences.extension}
-                  onChange={(e) => update('extension', e.target.value)}
-                />
-              </label>
-              <label className="col-span-1 flex flex-col gap-space-xs md:col-span-2">
-                <span className="font-label-sm text-label-sm text-text-secondary">
-                  Student council consultation hours
-                </span>
-                <input
-                  maxLength={180}
-                  className={inputClass}
-                  placeholder="Add consultation days and hours"
-                  value={preferences.hours}
-                  onChange={(e) => update('hours', e.target.value)}
-                />
-                <span className="font-caption text-caption text-text-secondary">
-                  These contact preferences are saved on this device; server-side adviser profile
-                  updates are not available yet.
-                </span>
-              </label>
-            </div>
-
-            {failure && (
-              <p
-                role="alert"
-                className="mt-space-md rounded-lg border border-danger-soft bg-danger-surface p-space-sm font-body-sm text-body-sm text-danger-ink"
-              >
-                {failure}
-              </p>
-            )}
-            {saved && (
-              <p
-                role="status"
-                className="mt-space-md rounded-lg bg-status-available-container p-space-sm font-body-sm text-body-sm text-status-available"
-              >
-                Profile preferences saved on this device.
-              </p>
-            )}
-
-            <div className="-mx-space-lg -mb-space-lg mt-space-lg flex flex-wrap items-center justify-end gap-space-md rounded-b-xl bg-surface-container-low p-space-lg">
-              <button
-                type="button"
-                onClick={discard}
-                className="rounded-xl bg-surface px-space-lg py-2.5 font-body-sm-medium text-body-sm-medium text-on-surface transition-colors duration-150 hover:bg-surface-container"
-              >
-                Discard Changes
-              </button>
-              <button
-                type="submit"
-                className="inline-flex items-center gap-space-xs rounded-xl bg-primary-container px-space-xl py-2.5 font-body-sm-medium text-body-sm-medium text-on-primary transition-colors duration-150 hover:bg-primary"
-              >
-                <Icon name="save" size={18} />
-                Save Profile Changes
-              </button>
-            </div>
-          </form>
         </section>
 
         <section className="flex flex-col gap-space-md">
@@ -664,6 +456,8 @@ function AdminProfileContent({
             Signing out ends this adviser session on this device.
           </span>
         </section>
+
+        <DataPrivacyCard headingId="adviser-data-privacy-heading" />
       </div>
     </div>
   );

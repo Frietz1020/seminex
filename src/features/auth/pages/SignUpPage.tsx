@@ -154,6 +154,7 @@ export default function SignUpPage() {
   const resumeSignup = session?.onboardingComplete === false;
 
   const fieldRefs = useRef<Partial<Record<FieldName, HTMLInputElement | HTMLSelectElement | null>>>({});
+  const consentRef = useRef<HTMLInputElement>(null);
   const stepNavRef = useRef<HTMLElement>(null);
   const offlineRef = useRef<HTMLDivElement>(null);
 
@@ -163,6 +164,8 @@ export default function SignUpPage() {
     studentId: resumeSignup ? session.studentId : '',
   }));
   const [errors, setErrors] = useState<FieldErrors>({});
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [termsError, setTermsError] = useState('');
   const [pending, setPending] = useState<Pending>(null);
   const [failure, setFailure] = useState<ApiErrorCode | null>(null);
   const [otpVerified, setOtpVerified] = useState(resumeSignup);
@@ -249,6 +252,11 @@ export default function SignUpPage() {
     const firstInvalid = validateFields(ALL_FIELDS);
     if (firstInvalid) {
       requestFocus(firstInvalid);
+      return;
+    }
+    if (!acceptedTerms) {
+      setTermsError('Agree to the Terms of Use and Privacy Policy to create your account.');
+      consentRef.current?.focus();
       return;
     }
     if (!online) {
@@ -514,6 +522,53 @@ export default function SignUpPage() {
                 onChange={(value) => setField('block', value)}
                 onBlur={() => handleBlur('block')}
               />
+            </div>
+            <div className="border-t border-border-subtle pt-4">
+              <label
+                htmlFor="signup-consent"
+                className="flex min-h-11 cursor-pointer items-start gap-3 py-1 text-sm leading-relaxed text-charcoal-700"
+              >
+                <input
+                  ref={consentRef}
+                  id="signup-consent"
+                  type="checkbox"
+                  checked={acceptedTerms}
+                  disabled={locked}
+                  aria-invalid={termsError ? true : undefined}
+                  aria-describedby={termsError ? 'signup-consent-error' : undefined}
+                  onChange={(event) => {
+                    setAcceptedTerms(event.target.checked);
+                    if (event.target.checked) setTermsError('');
+                  }}
+                  className="mt-1 h-5 w-5 shrink-0 rounded border-charcoal-300 accent-maroon"
+                />
+                <span>
+                  I agree to the{' '}
+                  <Link
+                    to="/terms"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-maroon underline underline-offset-2 hover:text-maroon-dark"
+                  >
+                    Terms of Use
+                  </Link>{' '}
+                  and{' '}
+                  <Link
+                    to="/privacy"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-maroon underline underline-offset-2 hover:text-maroon-dark"
+                  >
+                    Privacy Policy
+                  </Link>
+                  .
+                </span>
+              </label>
+              {termsError && (
+                <p id="signup-consent-error" role="alert" className="mt-1 text-sm font-medium text-danger-ink">
+                  {termsError}
+                </p>
+              )}
             </div>
           </Section>
         )}

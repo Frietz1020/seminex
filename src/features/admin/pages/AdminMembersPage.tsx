@@ -354,16 +354,6 @@ export default function AdminMembersPage() {
               </div>
             )}
           </div>
-
-          <button
-            type="button"
-            disabled
-            title="New member invitations are not supported by the current access-request flow."
-            className="inline-flex min-h-11 cursor-not-allowed items-center gap-2 rounded-xl bg-primary-container px-space-md font-body-sm-medium text-body-sm-medium text-on-primary opacity-60"
-          >
-            <Icon name="person_add" size={18} />
-            Add member
-          </button>
         </div>
       </section>
 

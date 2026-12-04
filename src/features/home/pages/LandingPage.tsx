@@ -100,6 +100,12 @@ export default function LandingPage() {
                     Terms of Use
                   </Link>
                   <Link
+                    to="/privacy"
+                    className="inline-flex min-h-11 items-center rounded-lg px-2 font-medium transition-colors hover:bg-surface-container-low hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+                  >
+                    Privacy Policy
+                  </Link>
+                  <Link
                     to="/security"
                     className="inline-flex min-h-11 items-center rounded-lg px-2 font-medium transition-colors hover:bg-surface-container-low hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
                   >

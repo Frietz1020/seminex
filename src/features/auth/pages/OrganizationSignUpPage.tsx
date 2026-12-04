@@ -74,6 +74,9 @@ export default function OrganizationSignUpPage() {
   const [pending, setPending] = useState(false);
   const [otpVerified, setOtpVerified] = useState(verifiedIncompleteSignup);
   const [otpError, setOtpError] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [termsError, setTermsError] = useState('');
+  const consentRef = useRef<HTMLInputElement>(null);
   const offlineRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { document.title = 'Organization sign up - Seminex'; }, []);
@@ -135,6 +138,11 @@ export default function OrganizationSignUpPage() {
   async function submitRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!validateFields(['organization', 'role'])) return;
+    if (!acceptedTerms) {
+      setTermsError('Agree to the Terms of Use and Privacy Policy before submitting.');
+      consentRef.current?.focus();
+      return;
+    }
     if (!applicantSession && !otpVerified) {
       setOtpError('Verify the OTP before creating your organization request.');
       setStep(1);
@@ -251,16 +259,62 @@ export default function OrganizationSignUpPage() {
           ) : (
             <form noValidate onSubmit={submitRequest} className="space-y-5 rounded-2xl border border-border-subtle bg-surface-card p-5 md:p-6">
               <div className="border-b border-border-subtle pb-3"><h2 className="font-heading text-lg font-bold text-charcoal-900">Your Organization</h2><p className="mt-1 text-sm text-charcoal-700">Choose the organization and appointed role you represent.</p></div>
-              <div className="rounded-xl bg-surface-container-low p-4"><p className="font-caption text-caption font-semibold text-text-subtle">Account identity</p><p className="mt-1 font-semibold text-charcoal-900">{identityName || 'Your name'} · {values.studentId || 'Student ID'}</p><p className="mt-1 text-sm text-text-secondary">{values.program ? programLabel(values.program as Program) : 'Program'} · {values.yearLevel ? yearLevelLabel(Number(values.yearLevel) as YearLevel) : 'Year level'} · {values.block ? blockLabel(values.block as Block) : 'Block'}</p></div>
+              <div className="rounded-xl bg-surface-container-low p-4"><p className="font-caption text-caption font-semibold text-text-subtle">Account identity</p><p className="mt-1 font-semibold text-charcoal-900">{identityName || 'Your name'}, {values.studentId || 'Student ID'}</p><p className="mt-1 text-sm text-text-secondary">{values.program ? programLabel(values.program as Program) : 'Program'}, {values.yearLevel ? yearLevelLabel(Number(values.yearLevel) as YearLevel) : 'Year level'}, {values.block ? blockLabel(values.block as Block) : 'Block'}</p></div>
               {orgState.status === 'error' && <InlineError onRetry={reloadOrgs}>Organizations could not be loaded.</InlineError>}
               <SelectField id="org-signup-organization" label="Student organization" required placeholder={orgState.status === 'loading' ? 'Loading organizations' : 'Select your organization'} disabled={orgState.status !== 'success'} options={organizations} value={values.organization} error={errors.organization} onChange={(value) => setField('organization', value)} />
               <SelectField id="org-signup-role" label="Constitutional role" required placeholder="Select your official role" options={ROLES} value={values.role} error={errors.role} onChange={(value) => setField('role', value)} />
               <div><label className="mb-2 block text-sm font-semibold text-charcoal-900">Term / Academic Year</label><div className="rounded-control border border-charcoal-200 bg-cream-50 px-3.5 py-3 text-sm text-charcoal-700">{period ? `Academic Year ${period.academicYear}` : 'Checking academic calendar…'}</div></div>
               <div className="rounded-xl border border-charcoal-300 bg-surface-card p-4 text-sm leading-relaxed text-charcoal-900"><strong className="block">Adviser approval</strong>Your adviser reviews your request. Until it is approved, you can use the participant portal only.</div>
               <div className="rounded-xl bg-surface-container-low p-4"><p className="font-caption text-caption font-semibold text-text-subtle">Request summary</p><div className="mt-2 flex justify-between gap-3 text-sm"><span className="text-text-secondary">Selected organization</span><strong className="text-right text-charcoal-900">{organizationLabel || 'Not selected'}</strong></div><div className="mt-2 flex justify-between gap-3 text-sm"><span className="text-text-secondary">Appointed role</span><strong className="text-right text-maroon">{values.role || 'Not selected'}</strong></div></div>
+              <div className="rounded-xl border border-border-subtle bg-surface-container-low p-3">
+                <label
+                  htmlFor="org-signup-consent"
+                  className="flex min-h-11 cursor-pointer items-start gap-3 py-1 text-sm leading-relaxed text-charcoal-700"
+                >
+                  <input
+                    ref={consentRef}
+                    id="org-signup-consent"
+                    type="checkbox"
+                    checked={acceptedTerms}
+                    disabled={pending}
+                    aria-invalid={termsError ? true : undefined}
+                    aria-describedby={termsError ? 'org-signup-consent-error' : undefined}
+                    onChange={(event) => {
+                      setAcceptedTerms(event.target.checked);
+                      if (event.target.checked) setTermsError('');
+                    }}
+                    className="mt-1 h-5 w-5 shrink-0 rounded border-charcoal-300 accent-maroon"
+                  />
+                  <span>
+                    I agree to the{' '}
+                    <Link
+                      to="/terms"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-maroon underline underline-offset-2 hover:text-maroon-dark"
+                    >
+                      Terms of Use
+                    </Link>{' '}
+                    and{' '}
+                    <Link
+                      to="/privacy"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-maroon underline underline-offset-2 hover:text-maroon-dark"
+                    >
+                      Privacy Policy
+                    </Link>
+                    , and confirm that my organization and role are correct.
+                  </span>
+                </label>
+                {termsError && (
+                  <p id="org-signup-consent-error" role="alert" className="mt-1 text-sm font-medium text-danger-ink">
+                    {termsError}
+                  </p>
+                )}
+              </div>
               <Button type="submit" loading={pending} loadingLabel="Creating request...">{applicantSession ? 'Send organization access request' : 'Create account and send request'}</Button>
               {!applicantSession && <Button variant="secondary" disabled={pending} icon={<Icon name="arrow_back" size={16} />} onClick={() => setStep(2)}>Back to personal information</Button>}
-              <p className="flex items-start gap-2 text-xs leading-relaxed text-text-secondary"><Icon name="error" size={16} className="mt-0.5 text-maroon" />By continuing, you confirm that your organization and role are correct.</p>
             </form>
           )}
           <p className="mt-5 text-center text-sm text-charcoal-700">Already have an account? <Link to="/organization/sign-in" className="font-semibold text-maroon hover:underline">Sign in</Link></p>
