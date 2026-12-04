@@ -239,11 +239,11 @@ export function DateTimePicker({
         <div
           role="dialog"
           aria-label={mode === 'date' ? 'Choose date' : 'Choose date and time'}
-          className="ui-popover origin-top-left absolute left-0 top-full z-50 mt-2 w-max max-w-[calc(100vw-2rem)] rounded-2xl border border-border-subtle bg-surface-card p-3 shadow-overlay sm:p-4"
+          className="ui-popover origin-top-left absolute inset-x-0 top-full z-50 mt-2 w-full max-w-[calc(100vw-2rem)] rounded-2xl border border-border-subtle bg-surface-card p-3 shadow-overlay sm:inset-x-auto sm:left-0 sm:w-max sm:p-4"
         >
           <div className={cx('flex flex-col gap-4', mode === 'datetime' && 'sm:flex-row')}>
             {/* Calendar Grid */}
-            <div className="w-full max-w-[316px] sm:w-[316px]">
+            <div className="w-full sm:w-[320px]">
               <div className="mb-3 flex items-center justify-between">
                 <button
                   type="button"
@@ -285,7 +285,7 @@ export function DateTimePicker({
                       disabled={cellDisabled}
                       onClick={() => commitDate(cell.year, cell.month, cell.day)}
                       className={cx(
-                        'flex min-h-11 min-w-11 items-center justify-center rounded-lg font-body-sm text-body-sm transition-[background-color,color,transform] duration-150 motion-safe:active:scale-95 disabled:cursor-not-allowed disabled:opacity-30',
+                        'flex min-h-11 w-full items-center justify-center rounded-lg font-body-sm text-body-sm transition-[background-color,color,transform] duration-150 motion-safe:active:scale-95 disabled:cursor-not-allowed disabled:opacity-30 sm:min-w-11',
                         isSelected
                           ? 'bg-primary-container font-semibold text-on-primary shadow-card'
                           : isToday
