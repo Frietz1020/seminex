@@ -21,6 +21,7 @@ import { getAcademicPeriod } from '../../seminars/academicPeriod';
 import { useNow } from '../../../hooks/useNow';
 import { useOnlineStatus } from '../../../hooks/useOnlineStatus';
 import { listKnownApplicants, removeKnownApplicant, type KnownApplicant } from '../../../session/knownApplicants';
+import { saveCachedIdentity } from '../../../session/storage';
 import { useSession } from '../../../session/useSession';
 import { sanitizeMiddleInitial, validateNewPassword, validateRequiredName, validateSelection, validateStudentId } from '../validation';
 
@@ -102,23 +103,50 @@ export default function OrganizationSignUpPage() {
 
   const [knownApplicants, setKnownApplicants] = useState<KnownApplicant[]>(() => listKnownApplicants());
   const [switchedStudentId, setSwitchedStudentId] = useState<string | null>(null);
-  const [showChooser, setShowChooser] = useState<boolean>(() => {
-    if (verifiedIncompleteSignup) return false;
-    return buildCandidateAccounts(listKnownApplicants(), activeParticipantId, null).length >= 2;
-  });
   const [accountChoice, setAccountChoice] = useState<AccountChoice>('none');
+  const [chooserPinned, setChooserPinned] = useState(false);
   const [selectedRememberedId, setSelectedRememberedId] = useState<string | null>(null);
   const [rememberedPassword, setRememberedPassword] = useState('');
   const [rememberedError, setRememberedError] = useState('');
   const [switchingAccount, setSwitchingAccount] = useState(false);
+  const [existingSignInMode, setExistingSignInMode] = useState(false);
+  const [existingSignInError, setExistingSignInError] = useState('');
+  const [existingSigningIn, setExistingSigningIn] = useState(false);
+
+  useEffect(() => {
+    if (session || typeof api.getSession !== 'function') return;
+    let cancelled = false;
+    void api.getSession().then((result) => {
+      if (!cancelled && result.ok && result.data) {
+        saveCachedIdentity(result.data);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
+
+  const currentSignedInParticipantId = switchedStudentId ?? activeParticipantId;
+  const candidateAccountCount = useMemo(
+    () => buildCandidateAccounts(knownApplicants, currentSignedInParticipantId, null).length,
+    [knownApplicants, currentSignedInParticipantId],
+  );
+  const isShowingChooser =
+    accountChoice === 'none' &&
+    !verifiedIncompleteSignup &&
+    (chooserPinned
+      ? candidateAccountCount >= 1
+      : applicantSession
+        ? candidateAccountCount >= 2
+        : candidateAccountCount >= 1);
 
   const usingExistingApplicant =
     accountChoice === 'existing' ||
-    (accountChoice === 'none' && !showChooser && applicantSession);
+    (accountChoice === 'none' && !isShowingChooser && applicantSession);
   const activeApplicantStudentId =
     switchedStudentId ?? (applicantSession ? session?.studentId ?? null : null);
   const shouldFetchApplicantProfile = Boolean(
-    activeApplicantStudentId && (usingExistingApplicant || (showChooser && activeParticipantId)),
+    activeApplicantStudentId && (usingExistingApplicant || (isShowingChooser && activeParticipantId)),
   );
 
   const applicantProfile = useResource<Profile | null>(
@@ -148,11 +176,11 @@ export default function OrganizationSignUpPage() {
       ? applicantProfile.state.data
       : null;
 
-  const currentSignedInParticipantId = switchedStudentId ?? activeParticipantId;
   const candidateAccounts = useMemo(
     () => buildCandidateAccounts(knownApplicants, currentSignedInParticipantId, loadedApplicantProfile),
     [knownApplicants, currentSignedInParticipantId, loadedApplicantProfile],
   );
+  const effectiveStep: Step = usingExistingApplicant ? 3 : step;
 
   const prefillProfile = usingExistingApplicant ? loadedApplicantProfile : null;
   const values: Values = {
@@ -177,8 +205,8 @@ export default function OrganizationSignUpPage() {
     setRememberedPassword('');
     setRememberedError('');
     setFailure(null);
+    setChooserPinned(false);
     setAccountChoice('existing');
-    setShowChooser(false);
     setStep(3);
   }
 
@@ -199,9 +227,11 @@ export default function OrganizationSignUpPage() {
       setRememberedError('');
     }
     if (buildCandidateAccounts(updated, currentSignedInParticipantId, loadedApplicantProfile).length === 0) {
-      setShowChooser(false);
+      setChooserPinned(false);
       setAccountChoice('new');
       setStep(1);
+    } else {
+      setChooserPinned(true);
     }
   }
 
@@ -209,9 +239,11 @@ export default function OrganizationSignUpPage() {
     setSelectedRememberedId(null);
     setRememberedPassword('');
     setRememberedError('');
+    setExistingSignInMode(false);
+    setExistingSignInError('');
     setSwitchedStudentId(null);
+    setChooserPinned(false);
     setAccountChoice('new');
-    setShowChooser(false);
     setEdits({});
     setErrors({});
     setFailure(null);
@@ -220,6 +252,49 @@ export default function OrganizationSignUpPage() {
     setAcceptedTerms(false);
     setTermsError('');
     setStep(1);
+  }
+
+  async function submitExistingAccountSignIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const studentIdError = validateStudentId(values.studentId);
+    const passwordError = values.password ? undefined : 'Enter your password to continue.';
+    setErrors((current) => ({ ...current, studentId: studentIdError, password: passwordError }));
+    if (studentIdError || passwordError) return;
+    if (!online) {
+      offlineRef.current?.focus();
+      return;
+    }
+    setExistingSignInError('');
+    setFailure(null);
+    setExistingSigningIn(true);
+    const result = await api.signIn({
+      studentId: values.studentId,
+      password: values.password,
+    });
+    setExistingSigningIn(false);
+    if (result.ok) {
+      setSwitchedStudentId(result.data.studentId || values.studentId);
+      setKnownApplicants(listKnownApplicants());
+      setExistingSignInMode(false);
+      setExistingSignInError('');
+      setChooserPinned(false);
+      setEdits({});
+      setErrors({});
+      setAcceptedTerms(false);
+      setTermsError('');
+      setAccountChoice('existing');
+      setStep(3);
+      return;
+    }
+    if (result.error.code === 'invalid_credentials') {
+      setExistingSignInError('Incorrect Student ID or password. Check your details and try again.');
+    } else if (result.error.code === 'rate_limited') {
+      setExistingSignInError('Too many sign-in attempts. Wait a moment and try again.');
+    } else if (result.error.code === 'network') {
+      setFailure('network');
+    } else {
+      setExistingSignInError('Could not sign in to this account right now. Try again.');
+    }
   }
 
   async function submitRememberedSignIn(event: FormEvent<HTMLFormElement>) {
@@ -247,12 +322,12 @@ export default function OrganizationSignUpPage() {
       setSelectedRememberedId(null);
       setRememberedPassword('');
       setRememberedError('');
+      setChooserPinned(false);
       setEdits({});
       setErrors({});
       setAcceptedTerms(false);
       setTermsError('');
       setAccountChoice('existing');
-      setShowChooser(false);
       setStep(3);
       return;
     }
@@ -286,7 +361,7 @@ export default function OrganizationSignUpPage() {
 
   function continueStep(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (step === 1) {
+    if (effectiveStep === 1) {
       if (!validateFields(['studentId', 'password'])) return;
       if (!otpVerified) {
         setOtpError('Send and verify an OTP to continue.');
@@ -351,11 +426,13 @@ export default function OrganizationSignUpPage() {
   const organizationLabel = organizations.find((item) => item.value === values.organization)?.label;
   const identityName = [values.firstName, values.middleInitial && `${values.middleInitial}.`, values.lastName].filter(Boolean).join(' ');
   const personalFields: Field[] = ['firstName', 'lastName', 'program', 'yearLevel', 'block'];
-  const stepTitle = showChooser
+  const stepTitle = isShowingChooser
     ? 'Choose an account'
-    : step === 1
-      ? 'Create officer account'
-      : step === 2
+    : effectiveStep === 1
+      ? existingSignInMode
+        ? 'Sign in to student account'
+        : 'Create officer account'
+      : effectiveStep === 2
         ? 'Personal details'
         : 'Organization details';
 
@@ -374,15 +451,15 @@ export default function OrganizationSignUpPage() {
           <div className="mb-6 flex items-center gap-3 md:hidden"><BrandMark size={40} /><span><p className="font-heading text-xl font-bold text-charcoal-900">Seminex</p><p className="font-caption text-caption text-burnt">CCS Gordon College</p></span></div>
           <h1 className="font-heading text-2xl font-bold text-charcoal-900 md:text-3xl">{stepTitle}</h1>
           <p className="mt-2 text-sm leading-relaxed text-charcoal-700">
-            {showChooser
+            {isShowingChooser
               ? 'Select which student account you want to use for your organization request, or create a new account.'
               : "Create and streamline your organization's seminars, coordinate events, and support student participation with Seminex."}
           </p>
 
-          {!showChooser && !usingExistingApplicant && (
+          {!isShowingChooser && !usingExistingApplicant && (
             <div className="mt-5">
               <StepProgress
-                current={step}
+                current={effectiveStep}
                 steps={[
                   { step: 1, label: 'Credentials' },
                   { step: 2, label: 'Personal' },
@@ -400,7 +477,7 @@ export default function OrganizationSignUpPage() {
           {!online && <div className="mb-4"><Alert ref={offlineRef} variant="neutral" role="status" icon="cloud_off" title="You are offline">Connect to the internet to create your account. Your entries are kept.</Alert></div>}
           {failure === 'network' && online && <div className="mb-4"><Alert variant="error" icon="warning" title="Connection problem">Seminex could not be reached. Check your connection and try again.</Alert></div>}
 
-          {showChooser ? (
+          {isShowingChooser ? (
             <section className="mt-5 space-y-5 rounded-2xl border border-border-subtle bg-surface-card p-5 md:p-6">
               <div className="border-b border-border-subtle pb-3">
                 <h2 className="font-heading text-lg font-bold text-charcoal-900">Remembered student accounts</h2>
@@ -487,18 +564,82 @@ export default function OrganizationSignUpPage() {
             <p role="status" className="rounded-xl border border-border-subtle bg-surface-card p-5 text-sm text-charcoal-700">Loading your student profile…</p>
           ) : usingExistingApplicant && applicantProfile.state.status === 'error' ? (
             <InlineError onRetry={applicantProfile.reload}>Your student profile could not be loaded.</InlineError>
-          ) : step === 1 ? (
-            <form noValidate onSubmit={continueStep} className="space-y-5 rounded-2xl border border-border-subtle bg-surface-card p-5 md:p-6">
-              <section className="space-y-4">
-                <div className="border-b border-border-subtle pb-3"><h2 className="font-heading text-lg font-bold text-charcoal-900">Credentials and OTP</h2></div>
-                <StudentIdField id="org-signup-student-id" value={values.studentId} error={errors.studentId} onChange={(value) => setField('studentId', value)} onBlur={() => setErrors((current) => ({ ...current, studentId: validate('studentId', values) }))} />
-                <OtpField key={values.studentId} id="org-signup-otp" studentId={values.studentId} password={values.password} verified={otpVerified} onVerifiedChange={(verified) => { setOtpVerified(verified); if (verified) setOtpError(''); }} />
-                <div><PasswordField id="org-signup-password" label="Account password" required autoComplete="new-password" value={values.password} error={errors.password} onChange={(value) => setField('password', value)} onBlur={() => setErrors((current) => ({ ...current, password: validate('password', values) }))} /><PasswordRules password={values.password} /></div>
-              </section>
-              {!otpVerified && otpError && <p role="alert" className="text-sm font-medium text-danger-ink">{otpError}</p>}
-              <Button type="submit" icon={<Icon name="arrow_forward" size={16} />}>Continue to personal information</Button>
-            </form>
-          ) : step === 2 ? (
+          ) : effectiveStep === 1 ? (
+            existingSignInMode ? (
+              <form noValidate onSubmit={submitExistingAccountSignIn} className="space-y-5 rounded-2xl border border-border-subtle bg-surface-card p-5 md:p-6">
+                <section className="space-y-4">
+                  <div className="border-b border-border-subtle pb-3">
+                    <h2 className="font-heading text-lg font-bold text-charcoal-900">Existing student account</h2>
+                    <p className="mt-1 text-sm text-charcoal-700">Sign in to skip straight to organization details.</p>
+                  </div>
+                  <StudentIdField
+                    id="org-signup-existing-student-id"
+                    value={values.studentId}
+                    error={errors.studentId}
+                    onChange={(value) => {
+                      setField('studentId', value);
+                      if (existingSignInError) setExistingSignInError('');
+                    }}
+                    onBlur={() => setErrors((current) => ({ ...current, studentId: validate('studentId', values) }))}
+                  />
+                  <PasswordField
+                    id="org-signup-existing-password"
+                    label="Account password"
+                    required
+                    autoComplete="current-password"
+                    value={values.password}
+                    error={errors.password}
+                    onChange={(value) => {
+                      setField('password', value);
+                      if (existingSignInError) setExistingSignInError('');
+                    }}
+                  />
+                </section>
+                {existingSignInError && <p role="alert" className="text-sm font-medium text-danger-ink">{existingSignInError}</p>}
+                <Button type="submit" loading={existingSigningIn} loadingLabel="Signing in..." icon={<Icon name="arrow_forward" size={16} />}>
+                  Sign in and continue to Step 3
+                </Button>
+                <div className="border-t border-border-subtle pt-4">
+                  <Button
+                    variant="secondary"
+                    disabled={existingSigningIn}
+                    onClick={() => {
+                      setExistingSignInMode(false);
+                      setExistingSignInError('');
+                      setErrors({});
+                      setFailure(null);
+                    }}
+                  >
+                    Create a new student account instead
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <form noValidate onSubmit={continueStep} className="space-y-5 rounded-2xl border border-border-subtle bg-surface-card p-5 md:p-6">
+                <section className="space-y-4">
+                  <div className="border-b border-border-subtle pb-3"><h2 className="font-heading text-lg font-bold text-charcoal-900">Credentials and OTP</h2></div>
+                  <StudentIdField id="org-signup-student-id" value={values.studentId} error={errors.studentId} onChange={(value) => setField('studentId', value)} onBlur={() => setErrors((current) => ({ ...current, studentId: validate('studentId', values) }))} />
+                  <OtpField key={values.studentId} id="org-signup-otp" studentId={values.studentId} password={values.password} verified={otpVerified} onVerifiedChange={(verified) => { setOtpVerified(verified); if (verified) setOtpError(''); }} />
+                  <div><PasswordField id="org-signup-password" label="Account password" required autoComplete="new-password" value={values.password} error={errors.password} onChange={(value) => setField('password', value)} onBlur={() => setErrors((current) => ({ ...current, password: validate('password', values) }))} /><PasswordRules password={values.password} /></div>
+                </section>
+                {!otpVerified && otpError && <p role="alert" className="text-sm font-medium text-danger-ink">{otpError}</p>}
+                <Button type="submit" icon={<Icon name="arrow_forward" size={16} />}>Continue to personal information</Button>
+                <div className="border-t border-border-subtle pt-4">
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setExistingSignInMode(true);
+                      setExistingSignInError('');
+                      setErrors({});
+                      setFailure(null);
+                    }}
+                  >
+                    Already have a student account? Sign in to skip to Step 3
+                  </Button>
+                </div>
+              </form>
+            )
+          ) : effectiveStep === 2 ? (
             <form noValidate onSubmit={continueStep} className="space-y-5 rounded-2xl border border-border-subtle bg-surface-card p-5 md:p-6">
               <section className="space-y-4">
                 <div className="border-b border-border-subtle pb-3"><h2 className="font-heading text-lg font-bold text-charcoal-900">Personal information</h2></div>
@@ -577,7 +718,8 @@ export default function OrganizationSignUpPage() {
                   disabled={pending}
                   icon={<Icon name="arrow_back" size={16} />}
                   onClick={() => {
-                    setShowChooser(true);
+                    setAccountChoice('none');
+                    setChooserPinned(false);
                     setSelectedRememberedId(null);
                     setRememberedPassword('');
                     setRememberedError('');
