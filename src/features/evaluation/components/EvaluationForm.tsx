@@ -39,6 +39,7 @@ export function EvaluationForm({ item, survey, onSubmitted }: EvaluationFormProp
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [sectionIndex, setSectionIndex] = useState(0);
+  const [sectionDirection, setSectionDirection] = useState<'forward' | 'backward' | null>(null);
 
   const numbered = useMemo(() => numberQuestions(survey), [survey]);
   const totalSections = survey.sections.length;
@@ -89,11 +90,13 @@ export function EvaluationForm({ item, survey, onSubmitted }: EvaluationFormProp
       setFailedAttempts((count) => count + 1);
       return;
     }
+    setSectionDirection('forward');
     setSectionIndex((idx) => Math.min(totalSections - 1, idx + 1));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function handlePreviousSection() {
+    setSectionDirection('backward');
     setSectionIndex((idx) => Math.max(0, idx - 1));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -113,7 +116,10 @@ export function EvaluationForm({ item, survey, onSubmitted }: EvaluationFormProp
         const firstErrorSection = survey.sections.findIndex((sec) =>
           sec.questions.some((q) => Boolean(found[q.id])),
         );
-        if (firstErrorSection >= 0) setSectionIndex(firstErrorSection);
+        if (firstErrorSection >= 0 && firstErrorSection !== safeSectionIndex) {
+          setSectionDirection(firstErrorSection > safeSectionIndex ? 'forward' : 'backward');
+          setSectionIndex(firstErrorSection);
+        }
       }
       setFailedAttempts((count) => count + 1);
       return;
@@ -175,20 +181,29 @@ export function EvaluationForm({ item, survey, onSubmitted }: EvaluationFormProp
             </div>
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-container-highest">
               <div
-                className="h-full rounded-full bg-primary transition-all duration-200"
-                style={{ width: `${((safeSectionIndex + 1) / totalSections) * 100}%` }}
+                className="h-full w-full origin-left rounded-full bg-primary motion-safe:transition-transform duration-200 ease-out"
+                style={{ transform: `scaleX(${Math.min(1, Math.max(0, (safeSectionIndex + 1) / totalSections))})` }}
               />
             </div>
           </div>
         )}
-        <SurveyForm
-          survey={survey}
-          speaker={seminar.speaker.name}
-          answers={answers}
-          errors={errors}
-          onAnswer={handleAnswer}
-          activeSectionIndex={isMultiSection ? safeSectionIndex : undefined}
-        />
+        <div
+          key={isMultiSection ? safeSectionIndex : 'all'}
+          className={cx(
+            'min-w-0',
+            isMultiSection && sectionDirection === 'forward' && 'ui-step-forward',
+            isMultiSection && sectionDirection === 'backward' && 'ui-step-backward',
+          )}
+        >
+          <SurveyForm
+            survey={survey}
+            speaker={seminar.speaker.name}
+            answers={answers}
+            errors={errors}
+            onAnswer={handleAnswer}
+            activeSectionIndex={isMultiSection ? safeSectionIndex : undefined}
+          />
+        </div>
       </fieldset>
 
       <div className="flex flex-col gap-space-md rounded-xl bg-surface-card p-space-lg shadow-card">

@@ -1,6 +1,7 @@
 import { forwardRef, type SelectHTMLAttributes } from 'react';
 import { cx } from './cx';
 import { Icon } from './Icon';
+import { SelectMenu } from './SelectMenu';
 
 export interface SelectOption {
   value: string;
@@ -21,13 +22,13 @@ interface SelectFieldProps
 }
 
 export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(function SelectField(
-  { id, label, required = false, error, placeholder, options, value, onChange, ...selectProps },
+  { id, label, required = false, error, placeholder, options, value, onChange, disabled, onBlur },
   ref,
 ) {
   const errorId = `${id}-error`;
 
   return (
-    <div>
+    <div onBlur={onBlur as unknown as React.FocusEventHandler<HTMLDivElement>}>
       <label
         htmlFor={id}
         className={cx('mb-2 block text-sm font-semibold', error ? 'text-danger-ink' : 'text-charcoal-900')}
@@ -40,37 +41,20 @@ export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(funct
         )}
       </label>
 
-      <div className={cx('relative', error && 'motion-safe:animate-[field-invalid_180ms_ease-out]')}>
-        <select
-          {...selectProps}
-          ref={ref}
+      <div className={cx(error && 'motion-safe:animate-[field-invalid_360ms_ease-out]')}>
+        <SelectMenu
           id={id}
-          required={required}
+          size="lg"
           value={value}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : undefined}
-          onChange={(event) => onChange(event.target.value)}
-          className={cx(
-            'w-full cursor-pointer appearance-none rounded-control border py-3 pl-3.5 pr-10 text-base shadow-control outline-none transition-colors',
-            value === '' ? 'text-charcoal-500' : 'text-charcoal-900',
-            error
-              ? 'border-danger-border bg-danger-surface/50 ring-2 ring-danger-border/20 focus:ring-danger-border/40'
-              : 'border-charcoal-300 bg-white focus:border-maroon focus:ring-2 focus:ring-maroon/30',
-          )}
-        >
-          <option value="" disabled>
-            {placeholder}
-          </option>
-          {options.map((option) => (
-            <option key={option.value} value={option.value} className="text-charcoal-900">
-              {option.label}
-            </option>
-          ))}
-        </select>
-        <Icon
-          name="keyboard_arrow_down"
-          size={20}
-          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-charcoal-500"
+          onChange={onChange}
+          options={options}
+          placeholder={placeholder}
+          disabled={disabled}
+          error={Boolean(error)}
+          ariaLabel={label}
+          ariaInvalid={error ? true : undefined}
+          ariaDescribedBy={error ? errorId : undefined}
+          triggerButtonRef={ref as unknown as React.Ref<HTMLButtonElement>}
         />
       </div>
 

@@ -16,7 +16,7 @@ function PortalCard({
   to?: string;
   onUnavailable?: () => void;
 }) {
-  const className = 'group flex min-h-[112px] w-full items-center justify-between gap-4 rounded-xl border border-border-subtle bg-surface-card p-5 text-left transition-all duration-200 hover:border-outline-variant hover:bg-surface-bright hover:shadow-card focus-visible:outline-primary sm:min-h-[116px] sm:p-6';
+  const className = 'group flex min-h-[112px] w-full items-center justify-between gap-4 rounded-xl border border-border-subtle bg-surface-card p-5 text-left transition-[border-color,background-color,box-shadow,transform] duration-150 ease-out hover:border-outline-variant hover:bg-surface-bright hover:shadow-card motion-safe:active:scale-[0.97] focus-visible:outline-primary sm:min-h-[116px] sm:p-6';
   const content = (
     <>
       <div className="flex min-w-0 items-start gap-4 sm:items-center sm:gap-5">
@@ -28,7 +28,7 @@ function PortalCard({
           <span className="mt-1 line-clamp-2 font-body-sm text-body-sm leading-snug text-on-surface-variant sm:font-body-base sm:text-body-base">{description}</span>
         </span>
       </div>
-      <span className="ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-container-low text-outline transition-all group-hover:translate-x-1 group-hover:bg-primary-container group-hover:text-on-primary">
+      <span className="ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-container-low text-outline transition-[transform,background-color,color] duration-150 ease-out group-hover:translate-x-1 group-hover:bg-primary-container group-hover:text-on-primary">
         <Icon name="arrow_forward" size={20} />
       </span>
     </>
@@ -48,7 +48,7 @@ export default function LandingPage() {
       <main className="w-full bg-surface">
         <div className="flex min-h-dvh w-full flex-col md:flex-row">
           <BrandPanel
-            message="Join seminars, show your ticket, and earn your certificate."
+            message="Join seminars, show your ticket, and earn your certificate"
             supportingText="One place for Gordon College students to discover CCS seminars, track attendance, and complete evaluations."
           />
 
@@ -98,6 +98,12 @@ export default function LandingPage() {
                     className="inline-flex min-h-11 items-center rounded-lg px-2 font-medium transition-colors hover:bg-surface-container-low hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
                   >
                     Terms of Use
+                  </Link>
+                  <Link
+                    to="/privacy"
+                    className="inline-flex min-h-11 items-center rounded-lg px-2 font-medium transition-colors hover:bg-surface-container-low hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+                  >
+                    Privacy Policy
                   </Link>
                   <Link
                     to="/security"

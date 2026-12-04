@@ -6,6 +6,7 @@ import { PageHeader } from '../../../components/shell/PageHeader';
 import { actionPrimary } from '../../../components/ui/actionStyles';
 import { errorText } from '../../../components/ui/errorText';
 import { Icon } from '../../../components/ui/Icon';
+import { SelectMenu } from '../../../components/ui/SelectMenu';
 import { ProgressBar } from '../../../components/ui/ProgressBar';
 import { LoadingRegion, RetryButton, Skeleton, StateMessage } from '../../../components/ui/StateMessage';
 import { useToast } from '../../../components/ui/Toast';
@@ -44,11 +45,12 @@ export default function MySeminarsPage() {
     document.title = 'My seminars - Seminex';
   }, []);
 
+  const reloadSeminars = seminars.reload;
   useEffect(() => {
-    const refreshRegistrations = () => seminars.reload();
+    const refreshRegistrations = () => reloadSeminars();
     window.addEventListener('seminex:registrations-changed', refreshRegistrations);
     return () => window.removeEventListener('seminex:registrations-changed', refreshRegistrations);
-  }, [seminars.reload]);
+  }, [reloadSeminars]);
 
   function handleCancelled(seminar: Seminar) {
     setCancelledIds((ids) => [...ids, seminar.id]);
@@ -92,7 +94,15 @@ export default function MySeminarsPage() {
     metricView?.groups.find((entry) => entry.group === group)?.items.length ?? 0;
 
   function renderBody() {
-    if (now === null) return <p role="status" className="font-body-sm text-body-sm text-text-secondary">Loading current seminar times…</p>;
+    if (now === null) {
+      return (
+        <LoadingRegion label="Loading current seminar times…" className="flex flex-col gap-space-md">
+          {[0, 1, 2].map((key) => (
+            <Skeleton key={key} className="h-52 w-full rounded-xl" />
+          ))}
+        </LoadingRegion>
+      );
+    }
     if (seminars.state.status === 'loading') {
       return (
         <LoadingRegion label="Loading your seminars" className="flex flex-col gap-space-md">
@@ -207,7 +217,22 @@ export default function MySeminarsPage() {
   const showControls = view !== null && view.activeCount > 0;
 
   if (now === null) {
-    return <PageContainer><p role="status" className="font-body-sm text-body-sm text-text-secondary">Loading current seminar times…</p></PageContainer>;
+    return (
+      <PageContainer>
+        <LoadingRegion label="Loading current seminar times…" className="flex flex-col gap-space-xl">
+          <div className="flex flex-col gap-2 border-b border-border-subtle pb-space-lg">
+            <Skeleton className="h-10 w-56 max-w-full" />
+            <Skeleton className="h-5 w-96 max-w-full" />
+          </div>
+          <Skeleton className="h-20 w-full rounded-xl" />
+          <div className="flex flex-col gap-space-md">
+            {[0, 1, 2].map((key) => (
+              <Skeleton key={key} className="h-52 w-full rounded-xl" />
+            ))}
+          </div>
+        </LoadingRegion>
+      </PageContainer>
+    );
   }
 
   return (
@@ -255,29 +280,29 @@ export default function MySeminarsPage() {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search title, speaker, topic, or venue…"
-              className="h-12 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest pl-10 pr-3 font-body-sm text-body-sm text-on-surface outline-none placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="h-12 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest pl-10 pr-3 font-body-sm text-base text-on-surface placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary/20 md:text-body-sm"
             />
           </form>
 
           <div className="flex flex-col gap-space-sm sm:flex-row sm:items-center">
-            <label htmlFor="my-seminars-sort" className="sr-only">
-              Sort seminars
-            </label>
-            <select
+            <SelectMenu
               id="my-seminars-sort"
-              aria-label="Sort seminars"
+              ariaLabel="Sort seminars"
+              leadingIcon="swap_vert"
+              size="lg"
               value={sort}
-              onChange={(event) => setSort(event.target.value as MySeminarSort)}
-              className="h-12 rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 font-body-sm-medium text-body-sm-medium text-on-surface outline-none focus:border-primary"
-            >
-              <option value="nearest">Nearest date</option>
-              <option value="title">Title (A–Z)</option>
-            </select>
+              onChange={(value) => setSort(value as MySeminarSort)}
+              options={[
+                { value: 'nearest', label: 'Nearest date' },
+                { value: 'title', label: 'Title (A–Z)' },
+              ]}
+              className="min-w-[170px]"
+            />
 
             <div
               role="group"
               aria-label="Filter seminars"
-              className="flex items-center gap-1 overflow-x-auto rounded-xl bg-surface-container-high p-1.5"
+              className="flex items-center gap-1 overflow-x-auto rounded-xl bg-surface-container-high p-1"
             >
               {FILTERS.map((item) => {
                 const count =
@@ -290,9 +315,9 @@ export default function MySeminarsPage() {
                     type="button"
                     aria-pressed={filter === item.value}
                     onClick={() => setFilter(item.value)}
-                    className={`min-h-11 shrink-0 rounded-xl px-3 font-body-sm-medium text-body-sm-medium tabular-nums transition-colors ${
+                    className={`min-h-11 shrink-0 rounded-lg px-3 font-body-sm-medium text-body-sm-medium tabular-nums transition-colors ${
                       filter === item.value
-                        ? 'bg-surface-container-lowest text-primary shadow-sm'
+                        ? 'bg-surface-container-lowest text-primary shadow-card'
                         : 'text-text-secondary hover:bg-surface-container-highest'
                     }`}
                   >
@@ -322,7 +347,7 @@ export default function MySeminarsPage() {
               </div>
 
               {featuredTicket.state.status === 'success' && featuredTicket.state.data ? (
-                <div className="mx-auto rounded-xl border border-border-subtle bg-white p-space-sm">
+                <div className="mx-auto rounded-xl border border-border-subtle bg-surface-card p-space-sm">
                   <AttendanceQr
                     seminarId={activeTicketItem.seminar.id}
                     title={activeTicketItem.seminar.title}
@@ -346,7 +371,7 @@ export default function MySeminarsPage() {
               <div className="min-w-0 text-center">
                 <h3 className="font-body-sm-medium text-body-sm-medium text-on-surface">{activeTicketItem.seminar.title}</h3>
                 <p className="mt-1 font-caption text-caption text-text-secondary">
-                  {formatDayLabel(activeTicketItem.seminar.startsAt, now)} · {formatTimeRange(activeTicketItem.seminar.startsAt, activeTicketItem.seminar.endsAt)}
+                  {formatDayLabel(activeTicketItem.seminar.startsAt, now)}, {formatTimeRange(activeTicketItem.seminar.startsAt, activeTicketItem.seminar.endsAt)}
                 </p>
                 <p className="mt-1 truncate font-caption text-caption text-text-secondary">{activeTicketItem.seminar.venue}</p>
                 <p className="mt-2 font-mono text-caption text-text-subtle">Seat reference: {activeTicketItem.registration.reference}</p>

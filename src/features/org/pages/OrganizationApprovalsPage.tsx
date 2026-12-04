@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { OrgRequest, OrgRequestStatus } from '../../../api/client';
 import { api } from '../../../api/client';
 import { PageContainer } from '../../../components/shell/PageContainer';
@@ -11,6 +11,7 @@ import {
 } from '../../../components/ui/StateMessage';
 import { useOnlineStatus } from '../../../hooks/useOnlineStatus';
 import { useResource } from '../../../hooks/useResource';
+import { formatMediumDateTime, getInitials } from '../../../shared/format';
 import { orgActionTonal as actionTonal } from '../orgActionStyles';
 
 type RequestFilter = 'all' | OrgRequestStatus;
@@ -29,26 +30,13 @@ const REJECTION_REASONS = [
   'Other (custom note)',
 ];
 
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
-    new Date(value),
-  );
-}
-
 function ApplicantAvatar({ name }: { name: string }) {
-  const initials = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase();
   return (
     <span
       aria-hidden="true"
       className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-surface-container-high font-title-md text-title-md font-semibold text-primary"
     >
-      {initials}
+      {getInitials(name)}
     </span>
   );
 }
@@ -64,13 +52,17 @@ function StatusPill({ status }: { status: OrgRequestStatus }) {
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-label-sm text-label-sm capitalize ${style}`}
     >
-      <span className="h-1.5 w-1.5 rounded-full bg-current" />
+      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
       {status}
     </span>
   );
 }
 
 export default function OrganizationApprovalsPage() {
+  useEffect(() => {
+    document.title = 'Officer requests - Seminex';
+  }, []);
+
   const { state, reload } = useResource(
     () => api.listAdviserOrgRequests(),
     'adviser-org-requests',
@@ -85,7 +77,7 @@ export default function OrganizationApprovalsPage() {
   const [failure, setFailure] = useState('');
   const online = useOnlineStatus();
 
-  const requests = state.status === 'success' ? state.data : [];
+  const requests = useMemo(() => (state.status === 'success' ? state.data : []), [state]);
   const pendingCount = requests.filter((request) => request.status === 'pending').length;
   const reviewRequest =
     reviewingId === 'none'
@@ -146,7 +138,7 @@ export default function OrganizationApprovalsPage() {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-space-sm">
               <h1 className="font-headline-sm text-headline-sm tabular-nums text-on-surface">
-                {pendingCount} Pending Access {pendingCount === 1 ? 'Request' : 'Requests'}
+                {pendingCount} pending access {pendingCount === 1 ? 'request' : 'requests'}
               </h1>
               <span className="rounded-full bg-primary-container px-2.5 py-1 font-label-sm text-label-sm text-on-primary">
                 {pendingCount > 0 ? 'Requires adviser action' : 'Queue reviewed'}
@@ -180,7 +172,7 @@ export default function OrganizationApprovalsPage() {
           <Icon name="cloud_off" size={22} className="mt-0.5 shrink-0 text-secondary" />
           <div>
             <p className="font-body-sm-medium text-body-sm-medium text-on-surface">
-              System offline · cached mode active
+              System offline, cached mode active
             </p>
             <p className="font-caption text-caption text-text-secondary">
               Showing saved requests. Approval and rejection are disabled until the connection
@@ -206,7 +198,7 @@ export default function OrganizationApprovalsPage() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search applicant, student ID, or role…"
-            className="h-11 w-full rounded-lg border border-border-subtle bg-surface-container-lowest pl-10 pr-3 font-body-sm text-body-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+            className="h-11 w-full rounded-lg border border-border-subtle bg-surface-container-lowest pl-10 pr-3 font-body-sm text-base md:text-body-sm focus:border-primary focus:ring-2 focus:ring-primary/20"
           />
         </label>
 
@@ -221,7 +213,7 @@ export default function OrganizationApprovalsPage() {
               type="button"
               aria-pressed={filter === item.value}
               onClick={() => setFilter(item.value)}
-              className={`min-h-10 shrink-0 rounded-lg px-3 font-body-sm-medium text-body-sm-medium transition ${
+              className={`min-h-10 shrink-0 rounded-lg px-3 font-body-sm-medium text-body-sm-medium transition-colors duration-150 ${
                 filter === item.value
                   ? 'bg-primary-container text-on-primary'
                   : 'text-text-secondary hover:bg-surface-container-high'
@@ -328,7 +320,7 @@ export default function OrganizationApprovalsPage() {
                       </h2>
                       <p className="mt-0.5 font-body-sm text-body-sm text-text-secondary">
                         {request.studentId}
-                        {request.position ? ` · ${request.position}` : ''}
+                        {request.position ? `, ${request.position}` : ''}
                       </p>
                     </div>
                   </div>
@@ -381,10 +373,10 @@ export default function OrganizationApprovalsPage() {
                 <div className="flex flex-wrap items-center justify-between gap-space-sm font-caption text-caption text-text-secondary">
                   <span className="inline-flex items-center gap-1.5">
                     <Icon name="schedule" size={16} />
-                    Submitted {formatDate(request.requestedAt)}
+                    Submitted {formatMediumDateTime(request.requestedAt)}
                   </span>
                   {request.decidedAt && (
-                    <span>Decision recorded {formatDate(request.decidedAt)}</span>
+                    <span>Decision recorded {formatMediumDateTime(request.decidedAt)}</span>
                   )}
                 </div>
 
@@ -470,7 +462,7 @@ export default function OrganizationApprovalsPage() {
                   <div className="rounded-xl bg-surface-container-low p-space-md tabular-nums">
                     <p className="font-label-sm text-label-sm text-text-secondary">Candidate</p>
                     <p className="mt-1 font-body-sm-medium text-body-sm-medium text-on-surface">
-                      {reviewRequest.studentId} · {reviewRequest.position}
+                      {reviewRequest.studentId}, {reviewRequest.position}
                     </p>
                     <p className="font-caption text-caption text-text-secondary">
                       {reviewRequest.organizationId === 'ccs-council'
@@ -542,7 +534,7 @@ export default function OrganizationApprovalsPage() {
                       value={note}
                       onChange={(event) => setNote(event.target.value)}
                       placeholder="Provide constructive guidance or explain next steps…"
-                      className="resize-y rounded-xl border border-border-subtle bg-surface-container-low p-space-md font-body-sm text-body-sm font-normal text-on-surface outline-none placeholder:text-text-subtle focus:border-primary"
+                      className="resize-y rounded-xl border border-border-subtle bg-surface-container-low p-space-md font-body-sm text-base md:text-body-sm font-normal text-on-surface placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary/20"
                     />
                   </label>
 

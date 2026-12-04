@@ -6,6 +6,7 @@ import { PageContainer } from '../../../components/shell/PageContainer';
 import { Dialog } from '../../../components/ui/Dialog';
 import { ExportMenu } from '../../../components/ui/ExportMenu';
 import { Icon } from '../../../components/ui/Icon';
+import { SelectMenu } from '../../../components/ui/SelectMenu';
 import { LoadingRegion, RetryButton, Skeleton, StateMessage } from '../../../components/ui/StateMessage';
 import { useNow } from '../../../hooks/useNow';
 import { useOnlineStatus } from '../../../hooks/useOnlineStatus';
@@ -59,12 +60,12 @@ function ArchiveAttendanceMetrics({ seminar }: { seminar: OrgSeminar }) {
     { label: 'Registered', value: String(seminar.registeredCount), detail: `of ${seminar.capacity} seats` },
     {
       label: 'Students timed in',
-      value: ledgerAvailable ? String(timeIn) : ledger.state.status === 'loading' ? '…' : '—',
+      value: ledgerAvailable ? String(timeIn) : ledger.state.status === 'loading' ? '…' : '-',
       detail: ledger.state.status === 'error' ? 'Unavailable' : ledger.state.status === 'empty' ? 'No scan records' : 'With a recorded check-in',
     },
     {
       label: 'Students timed out',
-      value: ledgerAvailable ? String(timeOut) : ledger.state.status === 'loading' ? '…' : '—',
+      value: ledgerAvailable ? String(timeOut) : ledger.state.status === 'loading' ? '…' : '-',
       detail: ledger.state.status === 'error' ? 'Unavailable' : ledger.state.status === 'empty' ? 'No scan records' : 'With a recorded check-out',
     },
   ];
@@ -113,11 +114,11 @@ function ArchiveCard({
   const archived = seminar.publicationStatus === 'archived';
   const ended = new Date(getEffectiveEnd(seminar)).toISOString();
   return (
-    <article className="flex flex-col gap-space-lg rounded-xl border border-border-subtle bg-surface-card p-space-lg transition hover:shadow-card-hover xl:flex-row xl:items-center xl:justify-between">
+    <article className="flex flex-col gap-space-lg rounded-xl border border-border-subtle bg-surface-card p-space-lg transition-shadow duration-150 hover:shadow-card-hover xl:flex-row xl:items-center xl:justify-between">
       <div className="flex min-w-0 flex-1 items-start gap-space-md">
         <DateTile date={seminar.startsAt} cancelled={cancelled} />
         <div className="min-w-0 flex-1">
-          <div className="mb-1 flex flex-wrap items-center gap-space-xs tabular-nums">
+          <div className="mb-1 flex flex-wrap items-center gap-x-space-md gap-y-space-xs tabular-nums">
             {archived ? (
               <span className="rounded-md bg-surface-container-high px-2.5 py-1 font-label-sm text-label-sm text-text-secondary">
                 Archived
@@ -125,18 +126,12 @@ function ArchiveCard({
             ) : (
               <OrgStatusBadge status={getOrgLifecycle(seminar, now)} />
             )}
-            <span aria-hidden="true" className="text-text-subtle">
-              ·
-            </span>
             <span className="font-caption text-caption text-text-secondary">
               {cancelled
                 ? `Cancelled ${formatDate(seminar.cancellation?.at ?? seminar.startsAt)}`
                 : archived
                   ? 'Removed from participant catalog'
                   : `Concluded ${formatDateTime(ended)}`}
-            </span>
-            <span aria-hidden="true" className="text-text-subtle">
-              ·
             </span>
             <span className="font-caption text-caption text-text-secondary">Record #{seminar.reference}</span>
           </div>
@@ -258,9 +253,19 @@ export default function OrgHistoryPage() {
   if (now === null) {
     return (
       <PageContainer>
-        <p role="status" className="font-body-sm text-body-sm text-text-secondary">
-          Loading current seminar times…
-        </p>
+        <LoadingRegion label="Loading current seminar times…" className="flex flex-col gap-space-xl">
+          <div className="flex flex-wrap items-end justify-between gap-space-md">
+            <Skeleton className="h-10 w-72 max-w-full" />
+            <Skeleton className="h-11 w-36 rounded-lg" />
+          </div>
+          <Skeleton className="h-24 w-full rounded-xl" />
+          <Skeleton className="h-20 w-full rounded-xl" />
+          <div className="flex flex-col gap-space-md">
+            {[0, 1, 2].map((key) => (
+              <Skeleton key={key} className="h-48 w-full rounded-xl" />
+            ))}
+          </div>
+        </LoadingRegion>
       </PageContainer>
     );
   }
@@ -282,7 +287,7 @@ export default function OrgHistoryPage() {
         <div className="flex flex-wrap items-end justify-between gap-space-md">
           <div>
             <h1 className="font-headline-xl text-headline-xl-mobile text-primary md:text-headline-xl">
-              Seminar History &amp; Archives
+              Seminar history &amp; archives
             </h1>
           </div>
           <ExportMenu
@@ -317,25 +322,20 @@ export default function OrgHistoryPage() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search title, speaker, reference, or venue…"
-            className="h-12 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest pl-10 pr-3 font-body-sm text-body-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+            className="h-12 w-full rounded-xl border border-outline-variant/60 bg-surface-container-lowest pl-10 pr-3 font-body-sm text-base md:text-body-sm focus:border-primary focus:ring-2 focus:ring-primary/20"
           />
         </form>
         <div className="flex flex-col gap-space-sm sm:flex-row sm:items-center">
-          <label htmlFor="archive-sort" className="sr-only">
-            Sort archived seminars
-          </label>
-          <select
+          <SelectMenu
             id="archive-sort"
+            ariaLabel="Sort archived seminars"
+            leadingIcon="swap_vert"
+            size="lg"
             value={sort}
-            onChange={(event) => setSort(event.target.value as ArchiveSort)}
-            className="h-12 rounded-xl border border-outline-variant/60 bg-surface-container-lowest px-3 font-body-sm-medium text-body-sm-medium text-on-surface outline-none focus:border-primary"
-          >
-            {SORT_OPTIONS.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </select>
+            onChange={(value) => setSort(value as ArchiveSort)}
+            options={SORT_OPTIONS}
+            className="min-w-[180px]"
+          />
           <div className="flex items-center gap-1 overflow-x-auto rounded-xl bg-surface-container-high p-1.5" role="group" aria-label="Filter archived seminars">
             {FILTERS.map((item) => (
               <button
@@ -345,7 +345,7 @@ export default function OrgHistoryPage() {
                 onClick={() => setFilter(item.value)}
                 className={`min-h-11 shrink-0 rounded-xl px-3 font-body-sm-medium text-body-sm-medium ${
                   filter === item.value
-                    ? 'bg-surface-container-lowest text-primary shadow-sm'
+                    ? 'bg-surface-container-lowest text-primary shadow-card'
                     : 'text-text-secondary hover:bg-surface-container-highest'
                 }`}
               >

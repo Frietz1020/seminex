@@ -7,14 +7,17 @@ vi.mock('./serverTime', () => ({ getServerTime: mocked.getServerTime }));
 
 import {
   createOrgEditDraft,
+  decodeCursor,
   deleteOrgDraft,
   archiveOrgSeminar,
+  getOrgSeminarDraft,
   getTicket,
   listAvailableSeminars,
   listHistory,
   listMySeminars,
   listOrgSeminars,
   registerForSeminar,
+  sanitizePostgrestSearch,
   uploadOrgSeminarCover,
   removeOrgSeminarCover,
 } from './seminars';
@@ -75,6 +78,7 @@ function makeClient(tables: Record<string, ReturnType<typeof query>>, rpcResult:
   return {
     from: vi.fn((table: string) => tables[table]?.builder),
     rpc: vi.fn(async () => rpcResult),
+    functions: { invoke: vi.fn() },
     storage: { from: vi.fn() },
     auth: { getUser: vi.fn(async (): Promise<{ data: { user: { id: string } | null }; error: { message: string } | null }> => ({ data: { user: { id: 'user-1' } }, error: null })) },
   };
@@ -158,59 +162,75 @@ describe('Supabase seminar API', () => {
     expect(drafts.calls.delete).toHaveLength(0);
   });
 
-  it('uploads a cover under the organization and draft returned by RLS', async () => {
-    const drafts = query({ data: { organization_id: 'org-1' }, error: null });
-    const upload = vi.fn(async () => ({ data: { path: 'ignored' }, error: null }));
-    const getPublicUrl = vi.fn((path: string) => ({ data: { publicUrl: `https://project.test/storage/v1/object/public/seminar-covers/${path}` } }));
-    const client = makeClient({ seminar_drafts: drafts });
-    client.storage.from = vi.fn(() => ({ upload, getPublicUrl, remove: vi.fn() })) as typeof client.storage.from;
+  it('uploads a cover through the upload-seminar-cover Edge Function and returns publicUrl and objectPath', async () => {
+    const objectPath = 'org-1/draft-1/00000000-0000-4000-8000-000000000851.png';
+    const publicUrl = `https://project.test/storage/v1/object/public/seminar-covers/${objectPath}`;
+    const client = makeClient({});
+    client.functions.invoke.mockResolvedValue({ data: { publicUrl, objectPath }, error: null });
     mocked.getSupabaseClient.mockReturnValue(client);
 
-    const result = await uploadOrgSeminarCover('draft-1', new File(['cover'], 'cover.png', { type: 'image/png' }));
+    const file = new File(['cover'], 'cover.png', { type: 'image/png' });
+    const result = await uploadOrgSeminarCover('draft-1', file);
 
-    expect(drafts.calls.eq).toContainEqual(['id', 'draft-1']);
-    expect(drafts.calls.is).toContainEqual(['published_seminar_id', null]);
-    expect(upload).toHaveBeenCalledOnce();
-    const [objectPath, file, options] = upload.mock.calls[0] as unknown as [string, File, { contentType: string; upsert: boolean }];
-    expect(objectPath).toMatch(/^org-1\/draft-1\/[0-9a-f-]+\.png$/i);
-    expect(file).toBeInstanceOf(File);
-    expect(options).toEqual({ contentType: 'image/png', upsert: false });
-    expect(result).toEqual({ ok: true, data: { publicUrl: `https://project.test/storage/v1/object/public/seminar-covers/${objectPath}`, objectPath } });
+    expect(client.storage.from).not.toHaveBeenCalled();
+    expect(client.functions.invoke).toHaveBeenCalledOnce();
+    const [functionName, options] = client.functions.invoke.mock.calls[0] as [string, { body: FormData }];
+    expect(functionName).toBe('upload-seminar-cover');
+    expect(options.body).toBeInstanceOf(FormData);
+    expect(options.body.get('draftId')).toBe('draft-1');
+    expect(options.body.get('file')).toBeInstanceOf(File);
+    expect(result).toEqual({ ok: true, data: { publicUrl, objectPath } });
   });
 
   it.each([
     ['image/gif', 1],
     ['image/png', 0],
     ['image/jpeg', 5 * 1024 * 1024 + 1],
-  ])('rejects invalid cover files before Storage calls', async (type, size) => {
-    const drafts = query({ data: { organization_id: 'org-1' }, error: null });
-    const client = makeClient({ seminar_drafts: drafts });
-    client.storage.from = vi.fn();
+  ])('rejects invalid cover files before invoking the Edge Function', async (type, size) => {
+    const client = makeClient({});
     mocked.getSupabaseClient.mockReturnValue(client);
     const file = new File([new Uint8Array(size)], 'cover.bin', { type });
 
     await expect(uploadOrgSeminarCover('draft-1', file)).resolves.toMatchObject({ ok: false, error: { code: 'validation_failed' } });
+    expect(client.functions.invoke).not.toHaveBeenCalled();
     expect(client.storage.from).not.toHaveBeenCalled();
   });
 
-  it('does not upload when the draft is missing or already published', async () => {
-    const drafts = query({ data: null, error: null });
-    const client = makeClient({ seminar_drafts: drafts });
+  it.each([
+    ['not_found', 404],
+    ['forbidden', 403],
+    ['validation_failed', 400],
+    ['session_expired', 401],
+    ['network', 502],
+  ] as const)('maps Edge Function %s errors from upload-seminar-cover', async (code, status) => {
+    const client = makeClient({});
+    client.functions.invoke.mockResolvedValue({
+      data: null,
+      error: {
+        message: 'Edge Function returned a non-2xx status code',
+        context: new Response(JSON.stringify({ code }), { status, headers: { 'Content-Type': 'application/json' } }),
+      },
+    });
     mocked.getSupabaseClient.mockReturnValue(client);
 
-    await expect(uploadOrgSeminarCover('draft-1', new File(['cover'], 'cover.png', { type: 'image/png' }))).resolves.toEqual({ ok: false, error: { code: 'not_found' } });
-    expect(client.storage.from).not.toHaveBeenCalled();
+    await expect(uploadOrgSeminarCover('draft-1', new File(['cover'], 'cover.png', { type: 'image/png' }))).resolves.toEqual({
+      ok: false,
+      error: { code },
+    });
   });
 
-  it('returns storage upload authorization errors without exposing a public URL', async () => {
-    const drafts = query({ data: { organization_id: 'org-1' }, error: null });
-    const upload = vi.fn(async () => ({ data: null, error: { code: '42501', message: 'permission denied' } }));
-    const client = makeClient({ seminar_drafts: drafts });
-    client.storage.from = vi.fn(() => ({ upload, getPublicUrl: vi.fn(), remove: vi.fn() })) as typeof client.storage.from;
+  it('maps Edge Function transport failures to network without exposing a public URL', async () => {
+    const client = makeClient({});
+    client.functions.invoke.mockResolvedValue({
+      data: null,
+      error: { message: 'Failed to send a request to the Edge Function' },
+    });
     mocked.getSupabaseClient.mockReturnValue(client);
 
-    await expect(uploadOrgSeminarCover('draft-1', new File(['cover'], 'cover.png', { type: 'image/png' }))).resolves.toEqual({ ok: false, error: { code: 'forbidden' } });
-    expect(upload).toHaveBeenCalledOnce();
+    await expect(uploadOrgSeminarCover('draft-1', new File(['cover'], 'cover.png', { type: 'image/png' }))).resolves.toEqual({
+      ok: false,
+      error: { code: 'network' },
+    });
   });
 
   it('removes a valid cover object only under the visible unpublished draft', async () => {
@@ -469,5 +489,139 @@ describe('Supabase seminar API', () => {
 
     expect(client.rpc).toHaveBeenCalledWith('create_org_edit_draft', { p_seminar_id: 'seminar-1' });
     expect(result).toMatchObject({ ok: true, data: { editingSeminarId: 'seminar-1', details: { joinUrl: 'https://meet.example.test/private' }, certificate: { backgroundUrl: 'private/template.png' } } });
+  });
+
+  it.each([
+    'Jan 1, 2026',
+    '2026-01-01 (x)',
+    '2026-01-01',
+    '2026-01-01T00:00:00Z,id.eq.1',
+    '2026-13-01T00:00:00Z',
+  ])('rejects non-ISO-8601 cursor key %s', (key) => {
+    const cursor = encodeURIComponent(JSON.stringify({
+      key,
+      id: '00000000-0000-4000-8000-000000000001',
+    }));
+    expect(decodeCursor(cursor)).toBe(false);
+  });
+
+  it.each([
+    'seminar-1',
+    '00000000-0000-4000-8000-000000000001,starts_at.gt.2000-01-01T00:00:00Z',
+    '00000000-0000-4000-8000-00000000000',
+    'not-a-uuid',
+  ])('rejects non-UUID cursor id %s', (id) => {
+    const cursor = encodeURIComponent(JSON.stringify({
+      key: '2027-01-02T02:00:00.000Z',
+      id,
+    }));
+    expect(decodeCursor(cursor)).toBe(false);
+  });
+
+  it.each([
+    '2027-01-02T02:00:00.000Z',
+    '2026-11-06T07:00:00Z',
+    '2026-11-06T07:00:00.123456+00:00',
+    '2026-11-06T07:00:00-08:00',
+  ])('accepts valid ISO-8601 cursor key %s with UUID id', (key) => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    const cursor = encodeURIComponent(JSON.stringify({ key, id }));
+    expect(decodeCursor(cursor)).toEqual({ key, id });
+  });
+
+  it('rejects crafted cursor in listAvailableSeminars before querying Supabase', async () => {
+    const client = makeClient({});
+    mocked.getSupabaseClient.mockReturnValue(client);
+    const badCursor = encodeURIComponent(JSON.stringify({
+      key: 'Jan 1, 2026',
+      id: '00000000-0000-4000-8000-000000000001',
+    }));
+
+    await expect(listAvailableSeminars({ cursor: badCursor })).resolves.toEqual({
+      ok: false,
+      error: { code: 'validation_failed' },
+    });
+    expect(client.from).not.toHaveBeenCalled();
+  });
+
+  it('strips PostgREST .or(...) delimiters and backslashes in sanitizePostgrestSearch', () => {
+    expect(sanitizePostgrestSearch('  "Speaker", (CCS)\\test  ')).toBe('Speaker CCStest');
+    expect(sanitizePostgrestSearch('a",id.eq.1),title.ilike."b')).toBe('aid.eq.1title.ilike.b');
+    expect(sanitizePostgrestSearch(',()\\"')).toBe('');
+  });
+
+  it('prevents PostgREST .or(...) filter injection in listOrgSeminars search', async () => {
+    const seminars = query({ data: [], error: null });
+    const drafts = query({ data: [], error: null });
+    mocked.getSupabaseClient.mockReturnValue(makeClient({ seminars, seminar_drafts: drafts }));
+
+    await listOrgSeminars({
+      seminars: { search: 'foo",id.eq.00000000-0000-4000-8000-000000000001),title.ilike."bar\\', pageSize: 10 },
+      drafts: { search: ',,,()\\"', pageSize: 10 },
+    });
+
+    const orClause = seminars.calls.or?.[0]?.[0] as string;
+    expect(orClause).toBeDefined();
+    expect(orClause).toContain('"%fooid.eq.00000000-0000-4000-8000-000000000001title.ilike.bar%"');
+    expect(orClause).not.toContain('\\"');
+    expect(orClause).not.toContain('(');
+    expect(orClause).not.toContain(')');
+    expect(drafts.calls.or).toHaveLength(0);
+  });
+
+  it('omits certificate_template and survey_definition from listOrgSeminars draft projection', async () => {
+    const seminars = query({ data: [], error: null });
+    const drafts = query({ data: [], error: null });
+    mocked.getSupabaseClient.mockReturnValue(makeClient({ seminars, seminar_drafts: drafts }));
+
+    await listOrgSeminars();
+
+    const selectArg = drafts.calls.select?.[0]?.[0] as string;
+    expect(selectArg).toBeDefined();
+    expect(selectArg).not.toBe('*');
+    expect(selectArg).not.toContain('certificate_template');
+    expect(selectArg).not.toContain('survey_definition');
+    expect(selectArg).toContain('details');
+  });
+
+  it('fetches full draft including certificate_template and survey_definition via getOrgSeminarDraft', async () => {
+    const draftRow = {
+      id: 'draft-1',
+      organization_id: 'org-1',
+      created_by: 'user-1',
+      details: { title: 'Draft Title' },
+      certificate_template: { backgroundUrl: 'data:image/png;base64,AAA' },
+      survey_definition: { id: 's-1', version: 1, seminarId: 'draft-1', title: 'Eval', instructions: '', sections: [] },
+      created_at: '2026-11-01T10:00:00.000Z',
+      updated_at: '2026-11-01T10:00:00.000Z',
+    };
+    const drafts = query({ data: draftRow, error: null });
+    mocked.getSupabaseClient.mockReturnValue(makeClient({ seminar_drafts: drafts }));
+
+    const result = await getOrgSeminarDraft('draft-1');
+
+    const selectArg = drafts.calls.select?.[0]?.[0] as string;
+    expect(selectArg).toContain('certificate_template');
+    expect(selectArg).toContain('survey_definition');
+    expect(drafts.calls.eq).toContainEqual(['id', 'draft-1']);
+    expect(drafts.calls.is).toContainEqual(['published_seminar_id', null]);
+    expect(result).toMatchObject({
+      ok: true,
+      data: {
+        id: 'draft-1',
+        certificate: { backgroundUrl: 'data:image/png;base64,AAA' },
+        survey: { id: 's-1' },
+      },
+    });
+  });
+
+  it('returns not_found from getOrgSeminarDraft when no unpublished draft matches', async () => {
+    const drafts = query({ data: null, error: null });
+    mocked.getSupabaseClient.mockReturnValue(makeClient({ seminar_drafts: drafts }));
+
+    await expect(getOrgSeminarDraft('missing-draft')).resolves.toEqual({
+      ok: false,
+      error: { code: 'not_found' },
+    });
   });
 });

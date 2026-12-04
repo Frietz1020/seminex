@@ -5,6 +5,8 @@ vi.mock('./supabaseClient', () => ({ getSupabaseClient: mocks.getSupabaseClient 
 
 import {
   decideAdviserOrgRequest,
+  getAdviserSeminarDashboard,
+  listAdviserAuditEvents,
   listAdviserOrgMembers,
   listAdviserOrgRequests,
   removeAdviserMember,
@@ -145,5 +147,101 @@ describe('Supabase adviser adapter', () => {
     mocks.getSupabaseClient.mockReturnValue({ rpc: vi.fn().mockResolvedValue({ data: [adviser], error: null }) });
 
     await expect(listAdviserOrgMembers()).resolves.toEqual({ ok: true, data: [adviser] });
+  });
+
+  it('loads batched adviser seminar dashboard metrics via get_adviser_seminar_dashboard', async () => {
+    const payload = {
+      items: [{
+        seminar: {
+          id: 'sem-1',
+          organizationId: 'org-1',
+          reference: 'SEM-001',
+          title: 'Systems Architecture',
+          description: 'Deep dive',
+          seminarType: 'seminar',
+          speaker: { name: 'Dr. Rivera', role: 'Guest' },
+          venue: 'Main Hall',
+          department: 'CCS',
+          topics: ['Systems'],
+          startsAt: '2026-11-12T08:00:00Z',
+          endsAt: '2026-11-12T10:00:00Z',
+          capacity: 50,
+          registeredCount: 10,
+          requiredAttendancePercent: 60,
+          confirmationOpensMinutesBefore: 1440,
+          confirmationClosesMinutesBefore: 60,
+          publicationStatus: 'published',
+        },
+        metrics: {
+          registrationCount: 10,
+          confirmedCount: 9,
+          timeInCount: 8,
+          completedCount: 7,
+          evaluationCount: 6,
+          issuedCertificateCount: 5,
+          attendanceRate: 80,
+        },
+      }],
+      nextCursor: '2026-11-12T08:00:00Z|sem-1',
+    };
+    const client = { rpc: vi.fn().mockResolvedValue({ data: payload, error: null }) };
+    mocks.getSupabaseClient.mockReturnValue(client);
+
+    const result = await getAdviserSeminarDashboard({ pageSize: 20 });
+
+    expect(client.rpc).toHaveBeenCalledWith('get_adviser_seminar_dashboard', {
+      p_cursor: null,
+      p_page_size: 20,
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      data: {
+        items: [{
+          seminar: { id: 'sem-1', title: 'Systems Architecture', registrationClosed: false },
+          metrics: { registrationCount: 10, attendanceRate: 80, issuedCertificateCount: 5 },
+        }],
+        nextCursor: '2026-11-12T08:00:00Z|sem-1',
+      },
+    });
+  });
+
+  it('loads batched adviser audit events via list_adviser_audit_events', async () => {
+    const event = {
+      id: 'req-1:submitted',
+      at: '2026-11-12T09:00:00Z',
+      actionKey: 'request',
+      action: 'Access Request Submitted',
+      actor: 'Test Student',
+      role: 'Organization applicant',
+      target: 'Secretary',
+      targetId: '209999901',
+      context: 'CCS Student Council',
+      reason: 'Applying as officer.',
+    };
+    const client = { rpc: vi.fn().mockResolvedValue({ data: { items: [event], nextCursor: null }, error: null }) };
+    mocks.getSupabaseClient.mockReturnValue(client);
+
+    const result = await listAdviserAuditEvents({ actionKey: 'request', pageSize: 50 });
+
+    expect(client.rpc).toHaveBeenCalledWith('list_adviser_audit_events', {
+      p_cursor: null,
+      p_page_size: 50,
+      p_action_key: 'request',
+      p_from: null,
+      p_through: null,
+    });
+    expect(result).toEqual({ ok: true, data: { items: [event], nextCursor: null } });
+  });
+
+  it('rejects malformed audit events returned by list_adviser_audit_events', async () => {
+    const client = {
+      rpc: vi.fn().mockResolvedValue({
+        data: { items: [{ id: 'bad', at: '2026-11-12T09:00:00Z', actionKey: 'unknown_key' }], nextCursor: null },
+        error: null,
+      }),
+    };
+    mocks.getSupabaseClient.mockReturnValue(client);
+
+    await expect(listAdviserAuditEvents()).resolves.toEqual({ ok: false, error: { code: 'network' } });
   });
 });

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api, type AttendanceProof, type Registration, type Seminar } from '../../../api/client';
 import { WEBINAR_TIME_IN_START_OFFSET_MINUTES, WEBINAR_TIME_OUT_END_OFFSET_MINUTES, WEBINAR_TIME_OUT_START_OFFSET_MINUTES } from '../../../config';
 import { actionPrimary, actionTonal } from '../../../components/ui/actionStyles';
@@ -18,7 +18,7 @@ import {
   formatFullName,
   programName,
 } from '../format';
-import { AttendanceQr } from '../AttendanceQr';
+import { AttendanceQr, useAttendanceChallenge } from '../AttendanceQr';
 import { getAttendance, getLifecycle } from '../status';
 import { useOnlineStatus } from '../../../hooks/useOnlineStatus';
 
@@ -74,7 +74,7 @@ function CheckpointCard({
           <Icon name={style.icon} size={20} />
           <span>{title}</span>
         </h3>
-        <span className={cx('rounded-sm px-2 py-0.5 font-label-sm text-label-sm font-semibold uppercase', style.tag)}>
+        <span className={cx('rounded-sm px-2 py-0.5 font-label-sm text-label-sm font-semibold', style.tag)}>
           {style.label}
         </span>
       </div>
@@ -91,17 +91,32 @@ interface TicketTabProps {
 
 export function TicketTab({ seminar, registration, now }: TicketTabProps) {
   const { state: profileState, reload: reloadProfile } = useProfile();
-  const ticket = useResource(() => api.getTicket(seminar.id), `ticket-${seminar.id}`);
+  const isWebinar = seminar.seminarType === 'webinar';
+  const ticket = useResource(
+    () => (isWebinar ? Promise.resolve({ ok: true as const, data: null }) : api.getTicket(seminar.id)),
+    isWebinar ? `ticket-skip-${seminar.id}` : `ticket-${seminar.id}`,
+  );
   const [qrOpen, setQrOpen] = useState(false);
   const [proofMessage, setProofMessage] = useState<string | null>(null);
+  const proofIdempotencyRef = useRef<Partial<Record<'time_in' | 'time_out', { signature: string; key: string }>>>({});
   const online = useOnlineStatus();
-  const proofResource = useResource(() => api.listMyWebinarProofs(seminar.id), `my-webinar-proofs-${seminar.id}`);
+  const proofResource = useResource(
+    () => (isWebinar ? api.listMyWebinarProofs(seminar.id) : Promise.resolve({ ok: true as const, data: [] })),
+    isWebinar ? `my-webinar-proofs-${seminar.id}` : `my-webinar-proofs-skip-${seminar.id}`,
+  );
 
   const lifecycle = getLifecycle(seminar, now);
   const finished = lifecycle === 'finished';
   const attendance = getAttendance(seminar, registration, now);
   const profile = profileState.status === 'success' ? profileState.data : null;
   const ticketData = ticket.state.status === 'success' ? ticket.state.data : null;
+  const qrController = useAttendanceChallenge({
+    seminarId: seminar.id,
+    acknowledged: Boolean(registration.attendanceAckAt),
+    endsAt: seminar.endsAt,
+    serverNow: now,
+    enabled: !isWebinar && Boolean(ticketData),
+  });
   const fromCache = ticket.state.status === 'success' && ticket.state.fromCache;
   const proofs = proofResource.state.status === 'success'
     ? proofResource.state.data.reduce<Partial<Record<'time_in' | 'time_out', AttendanceProof>>>((latest, proof) => {
@@ -130,9 +145,16 @@ export function TicketTab({ seminar, registration, now }: TicketTabProps) {
       setProofMessage('Choose a PNG or JPG image no larger than 5 MB.');
       return;
     }
-    const result = await api.uploadWebinarProof(seminar.id, kind, file);
-    if (result.ok) { proofResource.reload(); setProofMessage(null); }
-    else setProofMessage(result.error.code === 'network' ? 'Connect to the internet before uploading attendance proof.' : errorText(result.error.code));
+    const signature = `${seminar.id}:${kind}:${file.name}:${file.size}:${file.lastModified}`;
+    const existing = proofIdempotencyRef.current[kind];
+    const idempotencyKey = existing?.signature === signature ? existing.key : crypto.randomUUID();
+    proofIdempotencyRef.current[kind] = { signature, key: idempotencyKey };
+    const result = await api.uploadWebinarProof(seminar.id, kind, file, idempotencyKey);
+    if (result.ok) {
+      delete proofIdempotencyRef.current[kind];
+      proofResource.reload();
+      setProofMessage(null);
+    } else setProofMessage(result.error.code === 'network' ? 'Connect to the internet before uploading attendance proof.' : errorText(result.error.code));
   }
 
   return (
@@ -184,7 +206,7 @@ export function TicketTab({ seminar, registration, now }: TicketTabProps) {
               {([
                 { kind: 'time_in' as const, label: 'Time-In proof', open: now >= Date.parse(seminar.startsAt) + WEBINAR_TIME_IN_START_OFFSET_MINUTES * 60_000 && now <= Date.parse(seminar.endsAt) && !registration.timeIn },
                 { kind: 'time_out' as const, label: 'Time-Out proof', open: now >= Date.parse(seminar.endsAt) - WEBINAR_TIME_OUT_START_OFFSET_MINUTES * 60_000 && now <= Date.parse(seminar.endsAt) + WEBINAR_TIME_OUT_END_OFFSET_MINUTES * 60_000 && !registration.timeOut },
-              ]).map(({ kind, label, open }) => <div key={kind} className="flex flex-col gap-space-sm rounded-lg border border-border-subtle bg-surface-card p-space-md"><h4 className="font-body-sm-medium text-body-sm-medium text-on-surface">{label}</h4>{proofResource.state.status === 'loading' ? <p role="status" className="font-caption text-caption text-text-secondary">Loading proof status.</p> : proofs[kind] && proofs[kind]?.status !== 'rejected' ? <p role="status" className="font-caption text-caption text-text-secondary">Proof submitted. Review status: {proofs[kind]?.status}.</p> : <>{proofs[kind]?.rejectionReason && <p role="status" className="font-caption text-caption text-danger">Proof rejected: {proofs[kind]?.rejectionReason}</p>}{open && proofResource.state.status === 'success' && registration.status === 'confirmed' && online ? <label className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-outline-variant px-space-md font-body-sm-medium text-body-sm-medium text-primary">Upload screenshot<input type="file" accept="image/png,image/jpeg" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; void submitProof(kind, file); }} className="sr-only" /></label> : <p className="font-caption text-caption text-text-secondary">{!online ? 'Connect to upload proof.' : 'This upload window is closed.'}</p>}</>}</div>)}
+              ]).map(({ kind, label, open }) => <div key={kind} className="flex flex-col gap-space-sm rounded-lg border border-border-subtle bg-surface-card p-space-md"><h4 className="font-body-sm-medium text-body-sm-medium text-on-surface">{label}</h4>{proofResource.state.status === 'loading' ? <p role="status" className="font-caption text-caption text-text-secondary">Loading proof status.</p> : proofs[kind] && proofs[kind]?.status !== 'rejected' ? <p role="status" className="font-caption text-caption text-text-secondary">Proof submitted. Review status: {proofs[kind]?.status}.</p> : <>{proofs[kind]?.rejectionReason && <p role="status" className="font-caption text-caption text-danger">Proof rejected: {proofs[kind]?.rejectionReason}</p>}{open && proofResource.state.status === 'success' && registration.status === 'confirmed' && online ? <label className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-outline-variant/80 bg-surface-card px-space-md font-body-sm-medium text-body-sm-medium text-primary shadow-card transition-[background-color,border-color,transform] duration-150 ease-out hover:border-primary/50 hover:bg-maroon-container/40 focus-within:ring-2 focus-within:ring-primary/30 motion-safe:active:scale-[0.97]">Upload screenshot<input type="file" accept="image/png,image/jpeg" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; void submitProof(kind, file); }} className="sr-only" /></label> : <p className="font-caption text-caption text-text-secondary">{!online ? 'Connect to upload proof.' : 'This upload window is closed.'}</p>}</>}</div>)}
             </div>
             {proofResource.state.status === 'error' && <p role="alert" className="mt-space-sm font-caption text-caption text-danger">Proof status could not be loaded. <button type="button" onClick={proofResource.reload} className="underline">Retry</button></p>}
             {proofMessage && <p role="alert" className="mt-space-sm font-caption text-caption text-danger">{proofMessage}</p>}
@@ -208,7 +230,7 @@ export function TicketTab({ seminar, registration, now }: TicketTabProps) {
         {ticketData && (
           <>
             <div className="flex w-full flex-col items-center justify-center">
-              <AttendanceQr seminarId={seminar.id} title={seminar.title} size={220} acknowledged={Boolean(registration.attendanceAckAt)} endsAt={seminar.endsAt} serverNow={now} />
+              <AttendanceQr seminarId={seminar.id} title={seminar.title} size={220} acknowledged={Boolean(registration.attendanceAckAt)} endsAt={seminar.endsAt} serverNow={now} controller={qrController} />
             </div>
 
             {fromCache && (
@@ -328,7 +350,7 @@ export function TicketTab({ seminar, registration, now }: TicketTabProps) {
         </p>
         {ticketData && (
           <div className="mx-auto my-space-lg flex flex-col items-center justify-center">
-            <AttendanceQr seminarId={seminar.id} title={seminar.title} size={260} acknowledged={Boolean(registration.attendanceAckAt)} endsAt={seminar.endsAt} serverNow={now} />
+            <AttendanceQr seminarId={seminar.id} title={seminar.title} size={260} acknowledged={Boolean(registration.attendanceAckAt)} endsAt={seminar.endsAt} serverNow={now} controller={qrController} />
           </div>
         )}
         {profile && (

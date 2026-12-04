@@ -20,6 +20,41 @@ function validate(field: FieldName, value: string): string | undefined {
   return field === 'studentId' ? validateStudentId(value) : validateSignInPassword(value);
 }
 
+function signInErrorCopy(code: ApiErrorCode): { title: string; message: string } {
+  switch (code) {
+    case 'rate_limited':
+      return {
+        title: 'Too many sign-in attempts',
+        message: 'Wait a moment before trying to sign in again.',
+      };
+    case 'validation_failed':
+      return {
+        title: 'Check your details',
+        message: 'Verify your Student ID and password format, then try again.',
+      };
+    case 'forbidden':
+      return {
+        title: 'Access denied',
+        message: 'This account cannot sign in to the student portal. Contact your administrator if this is unexpected.',
+      };
+    case 'conflict':
+      return {
+        title: 'Account conflict',
+        message: 'Your account state changed while signing in. Reload the page and try again.',
+      };
+    case 'server_error':
+      return {
+        title: 'Service unavailable',
+        message: 'Seminex could not complete your sign-in right now. Wait a moment and try again.',
+      };
+    default:
+      return {
+        title: 'Sign-in could not be completed',
+        message: 'Seminex could not process your sign-in request. Please try again in a moment.',
+      };
+  }
+}
+
 export default function SignInPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -89,7 +124,19 @@ export default function SignInPage() {
     finish(await api.signIn({ studentId: values.studentId, password: values.password }));
   }
 
-  const showAlerts = !online || sessionExpired || failure === 'invalid_credentials' || failure === 'network' || failure === 'configuration_error';
+  const otherFailure =
+    failure !== null &&
+    failure !== 'session_expired' &&
+    failure !== 'invalid_credentials' &&
+    failure !== 'network' &&
+    failure !== 'configuration_error';
+  const showAlerts =
+    !online ||
+    sessionExpired ||
+    failure === 'invalid_credentials' ||
+    (failure === 'network' && online) ||
+    failure === 'configuration_error' ||
+    otherFailure;
 
   return (
     <AuthLayout
@@ -140,6 +187,11 @@ export default function SignInPage() {
           {failure === 'configuration_error' && (
             <Alert variant="error" icon="warning" title="Sign in is not configured">
               Set the Supabase project URL and publishable key in the app environment, then reload.
+            </Alert>
+          )}
+          {otherFailure && (
+            <Alert variant="error" icon="warning" title={signInErrorCopy(failure).title}>
+              {signInErrorCopy(failure).message}
             </Alert>
           )}
         </div>

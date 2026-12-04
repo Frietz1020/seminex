@@ -8,6 +8,7 @@ export const RESUME_STALE_MS = 30_000;
 export const SLEEP_JUMP_THRESHOLD_MS = 5_000;
 
 const RETRY_DELAYS_MS = [1_000, 2_000, 5_000, 15_000, 30_000] as const;
+const PERSISTED_OFFSET_KEY = 'seminex.serverClock.offsetMs';
 
 type ClockAnchor = {
   serverEpochMs: number;
@@ -15,10 +16,41 @@ type ClockAnchor = {
   syncedWallMs: number;
 };
 
+export type ProvisionalNow = {
+  now: number;
+  authoritative: boolean;
+};
+
 type SyncOptions = {
   force?: boolean;
   maxAgeMs?: number;
 };
+
+function isOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
+function readPersistedOffsetMs(): number {
+  try {
+    if (typeof localStorage === 'undefined') return 0;
+    const raw = localStorage.getItem(PERSISTED_OFFSET_KEY);
+    if (raw === null) return 0;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function persistOffsetMs(offsetMs: number): void {
+  if (!Number.isFinite(offsetMs)) return;
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(PERSISTED_OFFSET_KEY, String(Math.round(offsetMs)));
+  } catch {
+    // Storage unavailable; provisional offline clock falls back to 0 offset.
+  }
+}
 
 let anchor: ClockAnchor | null = null;
 let inFlight: Promise<number | null> | null = null;
@@ -91,6 +123,25 @@ export function getEstimatedServerNow(): number | null {
 }
 
 /**
+ * Read-only clock for rendering cached views.
+ * Returns `{ now, authoritative: true }` when anchored to server time.
+ * When offline and unanchored (e.g. cold start in airplane mode), falls back to
+ * `Date.now() + persistedOffset` (or `Date.now()` if no offset was ever saved)
+ * with `authoritative: false`. Write paths and QR issuance must use
+ * `getEstimatedServerNow()` instead.
+ */
+export function getProvisionalNow(): ProvisionalNow | null {
+  const authoritativeNow = getEstimatedServerNow();
+  if (authoritativeNow !== null) {
+    return { now: authoritativeNow, authoritative: true };
+  }
+  if (isOffline()) {
+    return { now: Math.round(Date.now() + readPersistedOffsetMs()), authoritative: false };
+  }
+  return null;
+}
+
+/**
  * Checks whether the current anchor was invalidated by OS sleep/suspend.
  * Call from effects or interval ticks (never during render) so stale anchors are
  * cleared and a deduplicated resync is triggered.
@@ -145,6 +196,7 @@ export function syncServerClock(options: SyncOptions = {}): Promise<number | nul
             syncedPerfMs: reqStartPerf + rttHalf,
             syncedWallMs: Date.now() - rttHalf,
           };
+          persistOffsetMs(anchor.serverEpochMs - anchor.syncedWallMs);
           retryIndex = 0;
           clearRetryTimer();
           notifySubscribers();
@@ -184,6 +236,12 @@ function handleOnline(): void {
   void syncServerClock({ force: anchor === null, maxAgeMs: RESUME_STALE_MS });
 }
 
+function handleOffline(): void {
+  if (anchor === null) {
+    notifySubscribers();
+  }
+}
+
 function attachGlobalListeners(): void {
   if (listenersAttached) return;
   listenersAttached = true;
@@ -192,6 +250,7 @@ function attachGlobalListeners(): void {
   }
   if (typeof window !== 'undefined') {
     window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
   }
   driftTimer = setInterval(() => {
     void syncServerClock({ maxAgeMs: DRIFT_RESYNC_MS });
@@ -206,6 +265,7 @@ function detachGlobalListeners(): void {
   }
   if (typeof window !== 'undefined') {
     window.removeEventListener('online', handleOnline);
+    window.removeEventListener('offline', handleOffline);
   }
   clearDriftTimer();
   clearRetryTimer();

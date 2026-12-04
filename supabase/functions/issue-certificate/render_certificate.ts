@@ -6,7 +6,13 @@ import { initWasm, Resvg } from 'npm:@resvg/resvg-wasm@2.6.2';
 import decodeWebp, { init as initWebpDecoder } from '@jsquash/webp/decode';
 import { PNG } from 'pngjs';
 import { CERTIFICATE_RENDER_LIMITS, isCertificateCanvasWithinLimits } from '../_shared/certificateConstraints.ts';
-import { isCertificateWebpWithinLimits, normalizeCertificateRasterMimeType, type CertificateRasterMimeType } from '../_shared/certificateImage.ts';
+import {
+  isCertificateRasterWithinLimits,
+  isCertificateRenderedSizeWithinLimits,
+  isCertificateWebpWithinLimits,
+  normalizeCertificateRasterMimeType,
+  type CertificateRasterMimeType,
+} from '../_shared/certificateImage.ts';
 
 const wasmBytes = await Deno.readFile(new URL('./resvg.wasm', import.meta.url));
 await initWasm(wasmBytes);
@@ -191,8 +197,7 @@ function decodeDataImage(value: string, acceptedMimeTypes: string[]): DataImage 
     if (/<script\b|<foreignObject\b|javascript:|<!ENTITY/i.test(svg)) throw new CertificateValidationError('background');
   } else {
     const normalizedMimeType = normalizeCertificateRasterMimeType(declaredMimeType as CertificateRasterMimeType, bytes);
-    if (!normalizedMimeType) throw new CertificateValidationError('background');
-    if (normalizedMimeType === 'image/webp' && !isCertificateWebpWithinLimits(bytes)) {
+    if (!normalizedMimeType || !isCertificateRasterWithinLimits(normalizedMimeType, bytes)) {
       throw new CertificateValidationError('background');
     }
     mimeType = normalizedMimeType;
@@ -231,12 +236,15 @@ async function renderWebpDataImage(bytes: Uint8Array): Promise<string> {
   return `data:image/png;base64,${encodeBase64(png)}`;
 }
 
-async function renderSvgDataImage(bytes: Uint8Array, width: number, height: number): Promise<string> {
+async function renderSvgDataImage(bytes: Uint8Array, width: number, _height: number): Promise<string> {
   const svg = new TextDecoder().decode(bytes);
   const renderer = new Resvg(svg, {
     fitTo: { mode: 'width', value: width },
     font: { fontBuffers: [outfitFont], defaultFontFamily: 'Outfit', loadSystemFonts: true },
   });
+  if (!isCertificateRenderedSizeWithinLimits(renderer.width, renderer.height)) {
+    throw new CertificateValidationError('background');
+  }
   rejectExternalImages(renderer.imagesToResolve());
   const png = renderer.render().asPng();
   if (png.byteLength > 20 * 1024 * 1024) throw new CertificateValidationError('output_size');

@@ -1,4 +1,5 @@
 import { forwardRef, useState } from 'react';
+import { cx } from './cx';
 import { Icon } from './Icon';
 import { TextField, type TextFieldProps } from './TextField';
 
@@ -13,6 +14,7 @@ export const PasswordField = forwardRef<HTMLInputElement, PasswordFieldProps>(fu
   return (
     <TextField
       {...props}
+      className={cx('font-mono', props.className)}
       ref={ref}
       type={visible ? 'text' : 'password'}
       trailing={

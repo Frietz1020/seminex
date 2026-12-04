@@ -12,24 +12,28 @@ export function AttendancePrompt() {
   const now = useNow(15_000);
   const online = useOnlineStatus();
   const seminars = useResource(() => api.listSeminars(), 'attendance-prompt-seminars');
+  const { reload: reloadSeminars } = seminars;
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [dismissedId, setDismissedId] = useState<string | null>(null);
+  const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => new Set());
   const focusRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    const refresh = () => seminars.reload();
+    const refresh = () => reloadSeminars();
+    const refreshOnVisible = () => {
+      if (document.visibilityState === 'visible') reloadSeminars();
+    };
     window.addEventListener('seminex:registrations-changed', refresh);
     window.addEventListener('focus', refresh);
-    document.addEventListener('visibilitychange', refresh);
+    document.addEventListener('visibilitychange', refreshOnVisible);
     return () => {
       window.removeEventListener('seminex:registrations-changed', refresh);
       window.removeEventListener('focus', refresh);
-      document.removeEventListener('visibilitychange', refresh);
+      document.removeEventListener('visibilitychange', refreshOnVisible);
     };
-  }, [seminars.reload]);
+  }, [reloadSeminars]);
   const due = useMemo(() => seminars.state.status === 'success'
     ? seminars.state.data.find(({ seminar, registration }) => {
-      if (now === null || seminar.id === dismissedId || !registration
+      if (now === null || dismissedIds.has(seminar.id) || !registration
         || registration.status === 'released' || registration.status === 'cancelled'
         || registration.attendanceAckAt || !registration.confirmedAt) return false;
       const startsAt = Date.parse(seminar.startsAt);
@@ -42,7 +46,7 @@ export function AttendancePrompt() {
       const lateSignup = Number.isFinite(confirmedAt) && confirmedAt >= closesAt;
       return now >= startsAt - 60 * 60_000 || lateSignup;
     }) ?? null
-    : null, [seminars.state, now, dismissedId]);
+    : null, [seminars.state, now, dismissedIds]);
 
   async function answer(attending: boolean) {
     if (!due || pending) return;
@@ -54,7 +58,7 @@ export function AttendancePrompt() {
     setMessage(null);
   }
 
-  return <Dialog open={Boolean(due)} onClose={() => { if (due) setDismissedId(due.seminar.id); }} title="Still attending?" initialFocusRef={focusRef}>
+  return <Dialog open={Boolean(due)} onClose={() => { if (due) setDismissedIds((current) => new Set(current).add(due.seminar.id)); }} title="Still attending?" initialFocusRef={focusRef}>
     <p className="mt-space-sm font-body-sm text-body-sm text-text-secondary">{due?.seminar.title}</p>
     <p className="mt-space-sm font-body-sm text-body-sm text-text-secondary">Confirm that you still plan to attend. You can cancel now if your plans changed.</p>
     {message && <p role="alert" className="mt-space-md font-body-sm text-body-sm text-danger">{message}</p>}

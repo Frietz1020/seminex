@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { api } from '../api/client';
 import type { SessionIdentity } from '../api/types';
 import { subscribeAuthState } from '../api/supabaseClient';
+import { getEstimatedServerNow, getProvisionalNow } from '../hooks/serverClock';
 import { clearPrivateUserData } from './privateData';
 import {
   clearSession,
@@ -30,15 +31,20 @@ export function useSessionState(isOnline: boolean): SessionState {
   useEffect(() => {
     let active = true;
     let requestId = 0;
+    const isCurrent = (id: number) => active && id === requestId;
     const load = async () => {
       const currentRequest = ++requestId;
       const result = await api.getSession();
-      if (!active || currentRequest !== requestId) return;
+      if (!isCurrent(currentRequest)) return;
       if (result.ok) {
         if (result.data) {
-          if (result.data.expiresAt <= Date.now()) {
+          const now = getEstimatedServerNow() ?? getProvisionalNow()?.now ?? Date.now();
+          if (result.data.expiresAt <= now) {
             const departing = getCachedIdentity();
-            if (departing) await clearPrivateUserData(departing.studentId);
+            if (departing) {
+              await clearPrivateUserData(departing.studentId);
+              if (!isCurrent(currentRequest)) return;
+            }
             expireSession();
             setState({ status: 'signedOut' });
             return;
@@ -46,13 +52,17 @@ export function useSessionState(isOnline: boolean): SessionState {
           const previous = getCachedIdentity();
           if (previous && previous.studentId !== result.data.studentId) {
             await clearPrivateUserData(previous.studentId);
+            if (!isCurrent(currentRequest)) return;
           }
           saveCachedIdentity(result.data);
           setState({ status: 'signedIn', identity: result.data });
           return;
         }
         const departing = getCachedIdentity();
-        if (departing) await clearPrivateUserData(departing.studentId);
+        if (departing) {
+          await clearPrivateUserData(departing.studentId);
+          if (!isCurrent(currentRequest)) return;
+        }
         clearSession();
         setState({ status: 'signedOut' });
         return;
@@ -63,13 +73,19 @@ export function useSessionState(isOnline: boolean): SessionState {
       }
       if (result.error.code === 'session_expired') {
         const departing = getCachedIdentity();
-        if (departing) await clearPrivateUserData(departing.studentId);
+        if (departing) {
+          await clearPrivateUserData(departing.studentId);
+          if (!isCurrent(currentRequest)) return;
+        }
         expireSession();
         setState({ status: 'signedOut' });
         return;
       }
       const departing = getCachedIdentity();
-      if (departing) await clearPrivateUserData(departing.studentId);
+      if (departing) {
+        await clearPrivateUserData(departing.studentId);
+        if (!isCurrent(currentRequest)) return;
+      }
       clearSession();
       setState({ status: 'signedOut' });
     };
@@ -77,8 +93,12 @@ export function useSessionState(isOnline: boolean): SessionState {
 
     const unsubscribe = subscribeSession(() => {
       const identity = getSessionIdentity();
-      if (identity) setState({ status: 'signedIn', identity });
-      else setState({ status: 'signedOut' });
+      if (!identity) {
+        setState({ status: 'signedOut' });
+        return;
+      }
+      const offline = !isOnline || (typeof navigator !== 'undefined' && !navigator.onLine);
+      setState(offline ? { status: 'offline', identity } : { status: 'signedIn', identity });
     });
     const refreshAfterAuth = () => {
       if (active) void load();

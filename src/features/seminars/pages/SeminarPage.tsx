@@ -3,9 +3,10 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../../../api/client';
 import { getConfirmationWindow } from '../confirmationWindow';
 import { PageContainer } from '../../../components/shell/PageContainer';
-import { actionPrimary } from '../../../components/ui/actionStyles';
+import { actionPrimary, actionTonal } from '../../../components/ui/actionStyles';
 import { errorText } from '../../../components/ui/errorText';
 import { Icon } from '../../../components/ui/Icon';
+import { safeExternalHref } from '../../../lib/safeUrl';
 import { LoadingRegion, RetryButton, Skeleton, StateMessage } from '../../../components/ui/StateMessage';
 import { Tabs, type TabItem } from '../../../components/ui/Tabs';
 import { useNow } from '../../../hooks/useNow';
@@ -15,11 +16,10 @@ import { getDefaultTab, getEvaluationAccess, type SeminarTab } from '../seminarT
 import { getPrimaryStatus } from '../status';
 import { EvaluationTab } from '../tabs/EvaluationTab';
 import { TicketTab } from '../tabs/TicketTab';
-import { actionTonal } from '../../../components/ui/actionStyles';
 
 export default function SeminarPage() {
   const { id = '' } = useParams();
-  const now = useNow(15_000);
+  const now = useNow(1_000);
   const [params, setParams] = useSearchParams();
   const [confirmMessage, setConfirmMessage] = useState<string | null>(null);
   const [confirmPending, setConfirmPending] = useState(false);
@@ -28,11 +28,12 @@ export default function SeminarPage() {
   const seminar = useResource(() => api.getSeminar(id), `seminar-${id}`);
   const item = seminar.state.status === 'success' ? seminar.state.data : null;
 
+  const reloadSeminar = seminar.reload;
   useEffect(() => {
-    const refreshRegistration = () => seminar.reload();
+    const refreshRegistration = () => reloadSeminar();
     window.addEventListener('seminex:registrations-changed', refreshRegistration);
     return () => window.removeEventListener('seminex:registrations-changed', refreshRegistration);
-  }, [seminar.reload]);
+  }, [reloadSeminar]);
 
   useEffect(() => {
     document.title = item ? `${item.seminar.title} - Seminex` : 'Seminar - Seminex';
@@ -172,7 +173,7 @@ export default function SeminarPage() {
       {released && <p role="status" className="rounded-lg border border-danger-soft bg-danger-surface p-space-md font-body-sm text-body-sm text-danger-ink">Your registration was released because it was not confirmed before the confirmation window closed. Your ticket is no longer valid.</p>}
       {!released && registration.status === 'registered' && <section aria-live="polite" className="flex flex-col gap-space-sm rounded-xl border border-border-subtle bg-surface-card p-space-md"><h2 className="font-body-sm-medium text-body-sm-medium text-on-surface">Confirm your place</h2>{now < opensAt ? <p className="font-body-sm text-body-sm tabular-nums text-text-secondary">Confirmation opens in {countdown(opensAt)}.</p> : confirmationOpen ? <><p className="font-body-sm text-body-sm tabular-nums text-text-secondary">The confirmation window is open. It closes in {countdown(closesAt)}.</p><button type="button" disabled={confirmPending} onClick={() => void confirmAttendance()} className={actionPrimary}>{confirmPending ? 'Confirming…' : 'Confirm attendance'}</button></> : <p className="font-body-sm text-body-sm text-text-secondary">The confirmation window has closed.</p>}{confirmMessage && <p role="status" className="font-caption text-caption text-text-secondary">{confirmMessage}</p>}</section>}
       {details.seminarType === 'webinar' && <span className="w-fit rounded-full bg-surface-container-low px-3 py-1 font-label-sm text-label-sm text-primary">Webinar</span>}
-      {details.seminarType === 'webinar' && registration.status === 'confirmed' && now >= Date.parse(details.startsAt) - 60 * 60_000 && now <= Date.parse(details.endsAt) && details.joinUrl && <a href={details.joinUrl} target="_blank" rel="noreferrer" className={actionTonal}>Join webinar</a>}
+      {details.seminarType === 'webinar' && registration.status === 'confirmed' && now >= Date.parse(details.startsAt) - 60 * 60_000 && now <= Date.parse(details.endsAt) && safeExternalHref(details.joinUrl) && <a href={safeExternalHref(details.joinUrl)!} target="_blank" rel="noopener noreferrer" className={actionTonal}>Join webinar</a>}
 
       {seminar.state.status === 'success' && seminar.state.fromCache && (
         <p

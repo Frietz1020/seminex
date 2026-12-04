@@ -5,7 +5,12 @@ import { Icon } from '../../components/ui/Icon';
 import type { IconName } from '../../components/ui/icons';
 import { cx } from '../../components/ui/cx';
 
-export type PolicyKind = 'terms' | 'security';
+export type PolicyKind = 'terms' | 'privacy' | 'security';
+
+export const CCS_SUPPORT_EMAIL = 'ccs@gordoncollege.edu.ph';
+export const CCS_SUPPORT_MAILTO = `mailto:${CCS_SUPPORT_EMAIL}`;
+export const CCS_INSTITUTIONAL_ADDRESS =
+  'College of Computer Studies, Gordon College, Olongapo City Sports Complex, East Tapinac, Olongapo City, Zambales 2200, Philippines';
 
 interface PolicySection {
   id: string;
@@ -14,15 +19,19 @@ interface PolicySection {
   points: readonly string[];
 }
 
+interface PolicyCompanion {
+  to: string;
+  label: string;
+  summary: string;
+}
+
 interface PolicyDocument {
   title: string;
   pageTitle: string;
   lead: string;
   icon: IconName;
   appliesTo: string;
-  companionTo: string;
-  companionLabel: string;
-  companionSummary: string;
+  companions: readonly PolicyCompanion[];
   sections: readonly PolicySection[];
 }
 
@@ -33,9 +42,18 @@ const DOCUMENTS: Record<PolicyKind, PolicyDocument> = {
     lead: 'Clear expectations for students, organization officers, and faculty advisers using Seminex for CCS Gordon College seminars.',
     icon: 'description',
     appliesTo: 'Participants, Student Organizations, and Faculty Advisers',
-    companionTo: '/security',
-    companionLabel: 'Security Policy',
-    companionSummary: 'Learn how accounts, QR tickets, role permissions, and shared-device sign-out work.',
+    companions: [
+      {
+        to: '/privacy',
+        label: 'Privacy Policy',
+        summary: 'See what personal information Seminex collects, how it is stored, and how to request deletion.',
+      },
+      {
+        to: '/security',
+        label: 'Security Policy',
+        summary: 'Learn how accounts, QR tickets, role permissions, and shared-device sign-out work.',
+      },
+    ],
     sections: [
       {
         id: 'purpose',
@@ -94,15 +112,110 @@ const DOCUMENTS: Record<PolicyKind, PolicyDocument> = {
       },
     ],
   },
+  privacy: {
+    title: 'Privacy Policy',
+    pageTitle: 'Privacy Policy - Seminex',
+    lead: 'How Seminex collects, stores, uses, and protects your academic and seminar participation records for the College of Computer Studies at Gordon College.',
+    icon: 'lock',
+    appliesTo: 'Participants, Student Organizations, and Faculty Advisers',
+    companions: [
+      {
+        to: '/terms',
+        label: 'Terms of Use',
+        summary: 'Review guidelines for registration, attendance eligibility, evaluations, and portal conduct.',
+      },
+      {
+        to: '/security',
+        label: 'Security Policy',
+        summary: 'Learn how accounts, QR tickets, role permissions, and shared-device sign-out work.',
+      },
+    ],
+    sections: [
+      {
+        id: 'data-collected',
+        title: 'Personal information we collect',
+        summary:
+          'Seminex collects only the academic and participation details needed to register you for seminars, verify attendance, and issue certificates.',
+        points: [
+          'Account and profile information: student number, full name, institutional email address, academic program, year level, block, and optional profile avatar.',
+          'Seminar participation records: seminar registrations, Time-In and Time-Out attendance timestamps, and webinar proof images uploaded for online sessions.',
+          'Feedback and credentials: anonymous seminar evaluation responses and issued seminar certificates tied to your verified attendance.',
+        ],
+      },
+      {
+        id: 'processors',
+        title: 'Service providers and data sharing',
+        summary:
+          'Seminex relies on vetted infrastructure providers to operate the portal and does not sell or share student information for advertising.',
+        points: [
+          'Supabase provides authentication, database storage, and file storage for profile avatars, webinar proof uploads, and seminar assets.',
+          'Vercel hosts and delivers the Seminex web application.',
+          'Authorized organization officers and faculty advisers can view roster and attendance records only for seminars within their assigned organization.',
+        ],
+      },
+      {
+        id: 'retention',
+        title: 'Data retention schedule',
+        summary:
+          'Seminar participation and certificate records are maintained to support academic verification and institutional reporting.',
+        points: [
+          'Academic seminar registrations, attendance logs, and issued certificate records are retained by the College of Computer Studies for institutional verification.',
+          'Webinar proof uploads are kept as part of the attendance verification audit trail for the corresponding seminar.',
+          'Read-only offline caches stored on your browser are cleared automatically when you sign out of Seminex.',
+        ],
+      },
+      {
+        id: 'browser-storage',
+        title: 'Browser storage and cookies',
+        summary:
+          'Seminex uses browser storage strictly to keep your portal session working and to let you view tickets when campus connectivity is limited.',
+        points: [
+          'Session authentication state and read-only offline caches (tickets, seminar summaries, profile details, and evaluation drafts) are stored in browser localStorage and CacheStorage.',
+          'Seminex does not place third-party advertising cookies, behavioral analytics trackers, or cross-site tracking scripts.',
+        ],
+      },
+      {
+        id: 'rights',
+        title: 'Your data rights',
+        summary:
+          'Under the Philippine Data Privacy Act of 2012 (Republic Act No. 10173), you have rights over your personal information processed in Seminex.',
+        points: [
+          'Access: view your profile details, seminar registrations, attendance status, and issued certificates directly inside the portal.',
+          'Correction: update your editable name, academic program, year level, block, and avatar from your Profile page.',
+          'Deletion and export: request account removal, record correction for locked fields, or a copy of your data by emailing ccs@gordoncollege.edu.ph from your institutional account.',
+        ],
+      },
+      {
+        id: 'breach-notification',
+        title: 'Data breach notification procedure',
+        summary:
+          'The College of Computer Studies treats unauthorized access or disclosure of student records as a high-priority incident.',
+        points: [
+          'If a security incident compromises personal data in Seminex, CCS will investigate the scope immediately, revoke affected sessions or credentials, and secure the affected systems.',
+          'Affected users and Gordon College administration will be notified through official institutional channels with clear guidance on protective actions.',
+          'Incidents meeting statutory thresholds will be reported in accordance with Republic Act No. 10173 and National Privacy Commission rules.',
+        ],
+      },
+    ],
+  },
   security: {
     title: 'Security Policy',
     pageTitle: 'Security Policy - Seminex',
-    lead: 'How Seminex protects student accounts, attendance tickets, and role boundaries—and what you should do to keep your account safe.',
+    lead: 'How Seminex protects student accounts, attendance tickets, and role boundaries, and what you should do to keep your account safe.',
     icon: 'verified_user',
     appliesTo: 'All Seminex portal accounts and shared campus devices',
-    companionTo: '/terms',
-    companionLabel: 'Terms of Use',
-    companionSummary: 'Review guidelines for registration, attendance eligibility, evaluations, and portal conduct.',
+    companions: [
+      {
+        to: '/terms',
+        label: 'Terms of Use',
+        summary: 'Review guidelines for registration, attendance eligibility, evaluations, and portal conduct.',
+      },
+      {
+        to: '/privacy',
+        label: 'Privacy Policy',
+        summary: 'See what personal information Seminex collects, how it is stored, and how to request deletion.',
+      },
+    ],
     sections: [
       {
         id: 'credentials',
@@ -145,7 +258,7 @@ const DOCUMENTS: Record<PolicyKind, PolicyDocument> = {
         points: [
           'Signing out clears locally cached tickets, seminar records, and evaluation drafts from that browser.',
           'Avoid staying signed in on public or borrowed devices where another user could view cached ticket details.',
-          'Actions that modify records—such as registration, attendance scanning, and proof review—always require a live connection.',
+          'Actions that modify records (such as registration, attendance scanning, and proof review) always require a live connection.',
         ],
       },
       {
@@ -176,10 +289,10 @@ export function PolicyPage({ kind }: { kind: PolicyKind }) {
         <div className="flex min-h-16 w-full items-center justify-between gap-space-md px-gutter md:px-margin">
           <Link to="/" className="flex min-h-11 items-center gap-space-sm rounded-lg">
             <BrandMark size={34} />
-            <span className="font-title-md text-title-md tracking-tight text-primary">Seminex</span>
+            <span className="font-title-md text-title-md text-primary">Seminex</span>
           </Link>
 
-          <nav aria-label="Policy documents" className="flex items-center gap-1 sm:gap-2">
+          <nav aria-label="Policy documents" className="flex flex-wrap items-center gap-1 sm:gap-2">
             <Link
               to="/terms"
               aria-current={kind === 'terms' ? 'page' : undefined}
@@ -191,6 +304,18 @@ export function PolicyPage({ kind }: { kind: PolicyKind }) {
               )}
             >
               Terms of Use
+            </Link>
+            <Link
+              to="/privacy"
+              aria-current={kind === 'privacy' ? 'page' : undefined}
+              className={cx(
+                'inline-flex min-h-11 items-center rounded-lg px-3 font-body-sm-medium text-body-sm-medium transition-colors',
+                kind === 'privacy'
+                  ? 'bg-maroon-container text-primary'
+                  : 'text-text-secondary hover:bg-surface-container hover:text-on-surface',
+              )}
+            >
+              Privacy Policy
             </Link>
             <Link
               to="/security"
@@ -233,7 +358,7 @@ export function PolicyPage({ kind }: { kind: PolicyKind }) {
             >
               <Icon name={doc.icon} size={24} />
             </span>
-            <h1 className="font-headline-xl text-headline-xl-mobile tracking-[-0.02em] text-on-primary md:text-headline-xl">
+            <h1 className="font-headline-xl text-headline-xl-mobile text-on-primary md:text-headline-xl">
               {doc.title}
             </h1>
           </div>
@@ -244,7 +369,7 @@ export function PolicyPage({ kind }: { kind: PolicyKind }) {
 
           <div className="mt-space-lg flex flex-wrap items-center gap-x-space-xl gap-y-2 border-t border-on-primary/15 pt-space-md font-body-sm text-body-sm text-on-primary/75">
             <span>Applies to: {doc.appliesTo}</span>
-            <span>College of Computer Studies · Gordon College</span>
+            <span>College of Computer Studies, Gordon College</span>
           </div>
         </div>
       </section>
@@ -308,22 +433,61 @@ export function PolicyPage({ kind }: { kind: PolicyKind }) {
               ))}
             </div>
 
-            <div className="flex flex-col justify-between gap-space-md rounded-xl border border-border-subtle bg-surface-card p-space-lg transition duration-200 hover:-translate-y-0.5 hover:border-outline-variant hover:shadow-card sm:flex-row sm:items-center">
-              <div className="flex flex-col gap-1">
-                <span className="font-title-md text-title-md text-on-surface">
-                  Also read: {doc.companionLabel}
-                </span>
-                <span className="font-body-sm text-body-sm text-text-secondary">
-                  {doc.companionSummary}
-                </span>
-              </div>
-              <Link
-                to={doc.companionTo}
-                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary-container px-5 font-body-sm-medium text-body-sm-medium text-on-primary transition-colors hover:bg-maroon-dark"
-              >
-                <span>{doc.companionLabel}</span>
-                <Icon name="arrow_forward" size={18} />
-              </Link>
+            <section
+              aria-labelledby="legal-contact-heading"
+              className="rounded-xl border border-border-subtle bg-surface-card p-space-lg md:p-space-xl"
+            >
+              <h2 id="legal-contact-heading" className="font-headline-sm text-headline-sm text-on-surface">
+                Contact and institutional office
+              </h2>
+              <p className="mt-space-xs font-body-sm text-body-sm leading-relaxed text-text-secondary">
+                For policy questions, privacy requests, account deletion, or security reports, contact the College of
+                Computer Studies:
+              </p>
+              <dl className="mt-space-md grid grid-cols-1 gap-space-md sm:grid-cols-2">
+                <div className="rounded-lg bg-surface-container-low p-space-md">
+                  <dt className="font-caption text-caption font-semibold text-text-subtle">Official email</dt>
+                  <dd className="mt-1">
+                    <a
+                      href={CCS_SUPPORT_MAILTO}
+                      className="inline-flex min-h-11 items-center font-body-sm-medium text-body-sm-medium text-primary underline underline-offset-2 hover:text-maroon-dark"
+                    >
+                      {CCS_SUPPORT_EMAIL}
+                    </a>
+                  </dd>
+                </div>
+                <div className="rounded-lg bg-surface-container-low p-space-md">
+                  <dt className="font-caption text-caption font-semibold text-text-subtle">Institutional address</dt>
+                  <dd className="mt-1 font-body-sm text-body-sm leading-relaxed text-on-surface">
+                    {CCS_INSTITUTIONAL_ADDRESS}
+                  </dd>
+                </div>
+              </dl>
+            </section>
+
+            <div className="grid grid-cols-1 gap-space-md md:grid-cols-2">
+              {doc.companions.map((companion) => (
+                <div
+                  key={companion.to}
+                  className="flex flex-col justify-between gap-space-md rounded-xl border border-border-subtle bg-surface-card p-space-lg transition-[border-color,box-shadow,transform] duration-150 ease-out motion-safe:hover:-translate-y-0.5 hover:border-outline-variant hover:shadow-card"
+                >
+                  <div className="flex flex-col gap-1">
+                    <span className="font-title-md text-title-md text-on-surface">
+                      Also read: {companion.label}
+                    </span>
+                    <span className="font-body-sm text-body-sm text-text-secondary">
+                      {companion.summary}
+                    </span>
+                  </div>
+                  <Link
+                    to={companion.to}
+                    className="inline-flex min-h-11 w-fit shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary-container px-5 font-body-sm-medium text-body-sm-medium text-on-primary transition-colors hover:bg-maroon-dark"
+                  >
+                    <span>{companion.label}</span>
+                    <Icon name="arrow_forward" size={18} />
+                  </Link>
+                </div>
+              ))}
             </div>
           </article>
         </div>
@@ -334,6 +498,10 @@ export function PolicyPage({ kind }: { kind: PolicyKind }) {
 
 export function TermsOfUsePage() {
   return <PolicyPage kind="terms" />;
+}
+
+export function PrivacyPolicyPage() {
+  return <PolicyPage kind="privacy" />;
 }
 
 export function SecurityPolicyPage() {

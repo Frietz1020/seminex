@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { api } from '../../../api/client';
 import { PageContainer } from '../../../components/shell/PageContainer';
+import { LoadingRegion, Skeleton } from '../../../components/ui/StateMessage';
 import { useNow } from '../../../hooks/useNow';
 import { useResource } from '../../../hooks/useResource';
 import { useRegistration } from '../../seminars/useRegistration';
@@ -35,7 +36,18 @@ export default function HomePage() {
   }, []);
 
   if (now === null) {
-    return <PageContainer><p role="status" className="font-body-sm text-body-sm text-text-secondary">Loading current seminar times…</p></PageContainer>;
+    return (
+      <PageContainer>
+        <LoadingRegion label="Loading current seminar times…" className="flex flex-col gap-space-xl">
+          <div className="flex flex-col gap-2 border-b border-border-subtle pb-space-lg">
+            <Skeleton className="h-10 w-64 max-w-full" />
+            <Skeleton className="h-5 w-80 max-w-full" />
+          </div>
+          <Skeleton className="h-28 w-full rounded-xl" />
+          <Skeleton className="h-64 w-full rounded-xl" />
+        </LoadingRegion>
+      </PageContainer>
+    );
   }
 
   return (

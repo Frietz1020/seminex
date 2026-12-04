@@ -16,7 +16,7 @@ interface ProgressBarProps {
 }
 
 export function ProgressBar({ value, max, label, tone = 'maroon' }: ProgressBarProps) {
-  const percent = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
+  const ratio = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
   return (
     <div
       role="progressbar"
@@ -27,8 +27,8 @@ export function ProgressBar({ value, max, label, tone = 'maroon' }: ProgressBarP
       className="h-1.5 w-full overflow-hidden rounded-full bg-surface-container-high"
     >
       <div
-        className={cx('h-full rounded-full motion-safe:transition-[width]', TONES[tone])}
-        style={{ width: `${percent}%` }}
+        className={cx('h-full w-full origin-left rounded-full motion-safe:transition-transform', TONES[tone])}
+        style={{ transform: `scaleX(${ratio})` }}
       />
     </div>
   );

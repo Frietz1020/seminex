@@ -124,7 +124,7 @@ export default function OrganizationSignInPage() {
   return (
     <AuthLayout
       fixed
-      brandMessage="Create and streamline your organization's seminars with Seminex."
+      brandMessage="Create and streamline your organization's seminars with Seminex"
       brandSupportingText="Coordinate events, manage registrations, and support student participation in one place."
       footer={
         <p className="text-sm text-charcoal-700">
@@ -177,7 +177,7 @@ export default function OrganizationSignInPage() {
           )}
           {failure !== null && failure !== 'invalid_credentials' && failure !== 'network' && failure !== 'configuration_error' && failure !== 'session_expired' && (
             <Alert variant="error" icon="warning" title="Authentication failed">
-              Something went wrong. Try again.
+              We could not complete your sign-in right now. Check your connection and try again.
             </Alert>
           )}
           {noAccess && (
@@ -250,9 +250,9 @@ export default function OrganizationSignInPage() {
         </p>
       </form>
 
-      <Dialog open={showSignupPrompt} onClose={() => setShowSignupPrompt(false)} title="Do you already have an account in the applicant domain?">
+      <Dialog open={showSignupPrompt} onClose={() => setShowSignupPrompt(false)} title="Do you already have a participant account?">
         <p className="mt-space-sm font-body-sm text-body-sm text-text-secondary">
-          Are you already signed in on the applicant side? If so, we can use your student profile to set up organization access.
+          If you already have a Seminex participant account, we can use your student profile to set up organization access.
         </p>
         <div className="mt-space-lg flex flex-col-reverse gap-space-sm sm:flex-row sm:justify-end">
           <Button variant="secondary" onClick={() => { setShowSignupPrompt(false); navigate('/organization/sign-up'); }}>No, create an account</Button>

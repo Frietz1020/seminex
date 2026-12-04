@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ClipboardEvent } from 'react';
 import type { AuthoredQuestion, AuthoredSection, AuthoredSurvey } from '../../../api/orgTypes';
 import type { SurveyOption } from '../../../api/types';
 import { Icon } from '../../../components/ui/Icon';
+import { SelectMenu } from '../../../components/ui/SelectMenu';
 import { sanitizeRichText } from '../../evaluation/richText';
 
 type QuestionKind = AuthoredQuestion['type'];
@@ -44,8 +45,114 @@ function makeBlankSection(index: number): AuthoredSection {
   };
 }
 
+const PROMPT_FORMAT_TAGS = {
+  bold: 'strong',
+  italic: 'em',
+  underline: 'u',
+} as const;
+
+function findAncestorTag(node: Node, tagName: string, root: HTMLElement): HTMLElement | null {
+  let current: Node | null = node;
+  while (current && current !== root) {
+    if (current instanceof HTMLElement && current.tagName.toLowerCase() === tagName) {
+      return current;
+    }
+    current = current.parentNode;
+  }
+  return null;
+}
+
+function collectIntermediateTags(node: Node, stopAt: HTMLElement): string[] {
+  const tags: string[] = [];
+  let current: Node | null = node instanceof Element ? node : node.parentElement;
+  while (current && current !== stopAt) {
+    if (current instanceof HTMLElement) tags.push(current.tagName.toLowerCase());
+    current = current.parentElement;
+  }
+  return tags;
+}
+
+function wrapFragmentWithTags(fragment: DocumentFragment, tags: string[]): DocumentFragment {
+  if (tags.length === 0) return fragment;
+  let inner: Node = fragment;
+  for (const tag of tags) {
+    const el = document.createElement(tag);
+    el.appendChild(inner);
+    inner = el;
+  }
+  const wrapped = document.createDocumentFragment();
+  wrapped.appendChild(inner);
+  return wrapped;
+}
+
+function selectNodes(selection: Selection, first: Node, last: Node) {
+  const nextRange = document.createRange();
+  nextRange.setStartBefore(first);
+  nextRange.setEndAfter(last);
+  selection.removeAllRanges();
+  selection.addRange(nextRange);
+}
+
 function applyPromptFormat(command: 'bold' | 'italic' | 'underline') {
-  document.execCommand(command, false);
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0) return;
+
+  const range = selection.getRangeAt(0);
+  const anchor = range.commonAncestorContainer;
+  const element = anchor instanceof Element ? anchor : anchor.parentElement;
+  const editor = element?.closest<HTMLElement>('[data-prompt-editor]');
+  if (!editor || range.collapsed) return;
+
+  const tagName = PROMPT_FORMAT_TAGS[command];
+  const existingTag = findAncestorTag(anchor, tagName, editor);
+
+  if (existingTag) {
+    const intermediateTags = collectIntermediateTags(anchor, existingTag);
+    const afterRange = document.createRange();
+    afterRange.setStart(range.endContainer, range.endOffset);
+    afterRange.setEnd(existingTag, existingTag.childNodes.length);
+    const afterFragment = afterRange.extractContents();
+    const selectedFragment = wrapFragmentWithTags(range.extractContents(), intermediateTags);
+    const selectedNodes = Array.from(selectedFragment.childNodes);
+
+    const parent = existingTag.parentNode;
+    if (!parent) return;
+
+    const anchorNode = document.createComment('');
+    parent.insertBefore(anchorNode, existingTag.nextSibling);
+
+    if (!existingTag.textContent && !existingTag.querySelector('br')) {
+      existingTag.remove();
+    }
+
+    if (selectedNodes.length > 0) {
+      for (const node of selectedNodes) {
+        parent.insertBefore(node, anchorNode);
+      }
+      selectNodes(selection, selectedNodes[0], selectedNodes[selectedNodes.length - 1]);
+    }
+
+    if (afterFragment.textContent || afterFragment.querySelector('br')) {
+      const trailingTag = document.createElement(tagName);
+      trailingTag.appendChild(afterFragment);
+      parent.insertBefore(trailingTag, anchorNode);
+    }
+
+    anchorNode.remove();
+  } else {
+    const wrapper = document.createElement(tagName);
+    wrapper.appendChild(range.extractContents());
+    wrapper.querySelectorAll(tagName).forEach((nested) => {
+      nested.replaceWith(...nested.childNodes);
+    });
+    range.insertNode(wrapper);
+    const nextRange = document.createRange();
+    nextRange.selectNodeContents(wrapper);
+    selection.removeAllRanges();
+    selection.addRange(nextRange);
+  }
+
+  editor.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 interface EvaluationBuilderProps {
@@ -181,7 +288,7 @@ export function EvaluationBuilder({ survey, onChange }: EvaluationBuilderProps) 
       <div
         role="toolbar"
         aria-label="Form builder tools"
-        className="flex h-fit items-center gap-1 rounded-xl border border-border-subtle bg-surface-card p-1.5 shadow-sm md:sticky md:top-24 md:flex-col"
+        className="flex h-fit items-center gap-1 rounded-xl border border-border-subtle bg-surface-card p-1.5 shadow-card md:sticky md:top-24 md:flex-col"
       >
         <button
           type="button"
@@ -229,15 +336,15 @@ export function EvaluationBuilder({ survey, onChange }: EvaluationBuilderProps) 
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
-      {/* Form Title & Description Card — clean, no red top bar */}
+      {/* Form Title & Description Card (clean, no red top bar) */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_3.25rem] md:items-start">
         <article
           onPointerDown={() => setActiveId('form-header')}
           onFocusCapture={() => setActiveId('form-header')}
-          className={`rounded-2xl border bg-surface-card p-6 transition-all ${
+          className={`rounded-2xl border bg-surface-card p-6 transition-[border-color,box-shadow] duration-150 ${
             activeId === 'form-header'
               ? 'border-border-subtle border-l-[3px] border-l-primary shadow-card'
-              : 'border-border-subtle shadow-sm'
+              : 'border-border-subtle shadow-card'
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -246,7 +353,7 @@ export function EvaluationBuilder({ survey, onChange }: EvaluationBuilderProps) 
               Evaluation form
             </span>
             <span className="font-caption text-caption text-text-secondary tabular-nums">
-              {hasMultipleSections ? `${sections.length} sections · ` : ''}
+              {hasMultipleSections ? `${sections.length} sections, ` : ''}
               {totalQuestions} {totalQuestions === 1 ? 'question' : 'questions'}
             </span>
           </div>
@@ -256,7 +363,7 @@ export function EvaluationBuilder({ survey, onChange }: EvaluationBuilderProps) 
             value={survey.title}
             onChange={(event) => onChange({ ...survey, title: event.target.value })}
             placeholder="Untitled form"
-            className="mt-4 w-full border-b border-transparent bg-transparent pb-1.5 font-headline-sm text-headline-sm text-on-surface outline-none transition-colors placeholder:text-text-subtle hover:border-border-subtle focus:border-primary"
+            className="mt-4 w-full border-b border-transparent bg-transparent pb-1.5 font-headline-sm text-headline-sm text-on-surface transition-colors placeholder:text-text-subtle hover:border-border-subtle focus:border-primary"
           />
           <textarea
             aria-label="Form description"
@@ -264,7 +371,7 @@ export function EvaluationBuilder({ survey, onChange }: EvaluationBuilderProps) 
             value={survey.instructions}
             onChange={(event) => onChange({ ...survey, instructions: event.target.value })}
             placeholder="Form description"
-            className="mt-2 w-full resize-none border-b border-transparent bg-transparent py-1 font-body-sm text-body-sm text-text-secondary outline-none transition-colors placeholder:text-text-subtle hover:border-border-subtle focus:border-primary"
+            className="mt-2 w-full resize-none border-b border-transparent bg-transparent py-1 font-body-sm text-base md:text-body-sm text-text-secondary transition-colors placeholder:text-text-subtle hover:border-border-subtle focus:border-primary"
           />
         </article>
         {activeId === 'form-header' ? renderFloatingRail(0) : <div aria-hidden="true" className="hidden md:block" />}
@@ -285,10 +392,10 @@ export function EvaluationBuilder({ survey, onChange }: EvaluationBuilderProps) 
                 <article
                   onPointerDown={() => setActiveId(section.id)}
                   onFocusCapture={() => setActiveId(section.id)}
-                  className={`rounded-2xl rounded-tl-none border bg-surface-card p-5 transition-all ${
+                  className={`rounded-2xl rounded-tl-none border bg-surface-card p-5 transition-[border-color,box-shadow] duration-150 ${
                     activeId === section.id
                       ? 'border-border-subtle border-l-[3px] border-l-primary shadow-card'
-                      : 'border-border-subtle shadow-sm'
+                      : 'border-border-subtle shadow-card'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -298,14 +405,14 @@ export function EvaluationBuilder({ survey, onChange }: EvaluationBuilderProps) 
                         value={section.title}
                         onChange={(event) => updateSection(sectionIndex, { title: event.target.value })}
                         placeholder="Untitled section"
-                        className="w-full border-b border-transparent bg-transparent pb-1 font-title-md text-title-md text-on-surface outline-none transition-colors placeholder:text-text-subtle hover:border-border-subtle focus:border-primary"
+                        className="w-full border-b border-transparent bg-transparent pb-1 font-title-md text-title-md text-on-surface transition-colors placeholder:text-text-subtle hover:border-border-subtle focus:border-primary"
                       />
                       <input
                         aria-label={`Section ${sectionIndex + 1} description`}
                         value={section.description ?? ''}
                         onChange={(event) => updateSection(sectionIndex, { description: event.target.value })}
                         placeholder="Description (optional)"
-                        className="mt-1.5 w-full border-b border-transparent bg-transparent py-1 font-body-sm text-body-sm text-text-secondary outline-none transition-colors placeholder:text-text-subtle hover:border-border-subtle focus:border-primary"
+                        className="mt-1.5 w-full border-b border-transparent bg-transparent py-1 font-body-sm text-base md:text-body-sm text-text-secondary transition-colors placeholder:text-text-subtle hover:border-border-subtle focus:border-primary"
                       />
                     </div>
                     <div className="flex shrink-0 items-center gap-0.5">
@@ -372,7 +479,7 @@ export function EvaluationBuilder({ survey, onChange }: EvaluationBuilderProps) 
                   <button
                     type="button"
                     onClick={() => addQuestionToSection(sectionIndex)}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 font-label-md text-label-md text-on-primary shadow-sm transition-colors hover:bg-primary-container"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 font-label-md text-label-md text-on-primary shadow-card transition-colors hover:bg-primary-container"
                   >
                     <Icon name="add" size={18} />
                     <span>Add question</span>
@@ -437,7 +544,7 @@ export function EvaluationBuilder({ survey, onChange }: EvaluationBuilderProps) 
         </div>
       ))}
 
-      {/* Quick bottom bar — hidden when the last section is empty (its empty state already has these actions) */}
+      {/* Quick bottom bar (hidden when the last section is empty; its empty state already has these actions) */}
       {(sections[sections.length - 1]?.questions.length ?? 0) > 0 && (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_3.25rem]">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-subtle bg-surface-card/80 px-4 py-2.5">
@@ -508,7 +615,26 @@ function QuestionCard({
 
   function onPromptPaste(event: ClipboardEvent<HTMLDivElement>) {
     event.preventDefault();
-    document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
+    const text = event.clipboardData.getData('text/plain');
+    const editor = promptRef.current;
+    if (!editor) return;
+    const selection = window.getSelection();
+    if (!selection || selection.rangeCount === 0) {
+      editor.appendChild(document.createTextNode(text));
+      onPromptInput();
+      return;
+    }
+    const range = selection.getRangeAt(0);
+    if (!editor.contains(range.commonAncestorContainer)) return;
+    range.deleteContents();
+    const textNode = document.createTextNode(text);
+    range.insertNode(textNode);
+    const nextRange = document.createRange();
+    nextRange.setStartAfter(textNode);
+    nextRange.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(nextRange);
+    onPromptInput();
   }
 
   function addOption() {
@@ -523,10 +649,10 @@ function QuestionCard({
     <article
       onPointerDown={onActivate}
       onFocusCapture={onActivate}
-      className={`rounded-2xl border bg-surface-card p-5 transition-all ${
+      className={`rounded-2xl border bg-surface-card p-5 transition-[border-color,box-shadow] duration-150 ${
         active
           ? 'border-border-subtle border-l-[3px] border-l-primary shadow-card'
-          : 'border-border-subtle shadow-sm hover:border-outline-variant'
+          : 'border-border-subtle shadow-card hover:border-outline-variant'
       }`}
     >
       <div className="flex flex-col gap-4">
@@ -543,20 +669,21 @@ function QuestionCard({
             onInput={onPromptInput}
             onPaste={onPromptPaste}
             data-placeholder="Question"
-            className="min-h-11 min-w-0 flex-1 rounded-t-lg border-b-2 border-border-subtle bg-surface-container-low/80 px-3.5 py-2.5 font-body-base text-body-base text-on-surface outline-none transition-colors focus:border-primary focus:bg-surface-container-low empty:before:pointer-events-none empty:before:content-[attr(data-placeholder)] empty:before:text-text-subtle"
+            className="min-h-11 min-w-0 flex-1 rounded-t-lg border-b-2 border-border-subtle bg-surface-container-low/80 px-3.5 py-2.5 font-body-base text-body-base text-on-surface transition-colors focus:border-primary focus:bg-surface-container-low empty:before:pointer-events-none empty:before:content-[attr(data-placeholder)] empty:before:text-text-subtle"
           />
-          <select
-            aria-label="Question type"
+          <SelectMenu
+            ariaLabel="Question type"
             value={question.type}
-            onChange={(event) => onChange(createQuestionType(question, event.target.value as QuestionKind))}
-            className="h-11 w-full shrink-0 rounded-lg border border-border-subtle bg-surface-light px-3 font-body-sm text-body-sm text-on-surface outline-none transition-colors focus:border-primary sm:w-44"
-          >
-            <option value="choice">Multiple choice</option>
-            <option value="checkbox">Checkboxes</option>
-            <option value="paragraph">Paragraph</option>
-            <option value="scale">Linear scale</option>
-            <option value="rating">Rating</option>
-          </select>
+            onChange={(value) => onChange(createQuestionType(question, value as QuestionKind))}
+            className="w-full shrink-0 sm:w-44"
+            options={[
+              { value: 'choice', label: 'Multiple choice' },
+              { value: 'checkbox', label: 'Checkboxes' },
+              { value: 'paragraph', label: 'Paragraph' },
+              { value: 'scale', label: 'Linear scale' },
+              { value: 'rating', label: 'Rating' },
+            ]}
+          />
         </div>
 
         {/* Paragraph preview */}
@@ -595,7 +722,7 @@ function QuestionCard({
                     }
                   }}
                   placeholder={`Option ${optionIndex + 1}`}
-                  className="h-9 min-w-0 flex-1 border-b border-transparent bg-transparent font-body-sm text-body-sm text-on-surface outline-none transition-colors hover:border-border-subtle focus:border-primary"
+                  className="h-9 min-w-0 flex-1 border-b border-transparent bg-transparent font-body-sm text-base md:text-body-sm text-on-surface transition-colors hover:border-border-subtle focus:border-primary"
                 />
                 <button
                   type="button"
@@ -635,34 +762,32 @@ function QuestionCard({
         {question.type === 'scale' && (
           <div className="flex flex-col gap-3 rounded-xl bg-surface-container-low/70 p-4">
             <div className="flex flex-wrap items-center gap-2.5">
-              <select
-                aria-label="Scale minimum"
-                value={question.min}
-                onChange={(event) => {
-                  const min = Number(event.target.value);
+              <SelectMenu
+                ariaLabel="Scale minimum"
+                size="sm"
+                value={String(question.min)}
+                onChange={(value) => {
+                  const min = Number(value);
                   if (min < question.max) onChange({ ...question, min });
                 }}
-                className="h-9 rounded-lg border border-border-subtle bg-surface-card px-2.5 font-body-sm text-body-sm text-on-surface tabular-nums"
-              >
-                <option value={0}>0</option>
-                <option value={1}>1</option>
-              </select>
+                className="w-20 tabular-nums"
+                options={[
+                  { value: '0', label: '0' },
+                  { value: '1', label: '1' },
+                ]}
+              />
               <span className="font-body-sm text-body-sm text-text-secondary">to</span>
-              <select
-                aria-label="Scale maximum"
-                value={question.max}
-                onChange={(event) => {
-                  const max = Number(event.target.value);
+              <SelectMenu
+                ariaLabel="Scale maximum"
+                size="sm"
+                value={String(question.max)}
+                onChange={(value) => {
+                  const max = Number(value);
                   if (max > question.min) onChange({ ...question, max });
                 }}
-                className="h-9 rounded-lg border border-border-subtle bg-surface-card px-2.5 font-body-sm text-body-sm text-on-surface tabular-nums"
-              >
-                {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((val) => (
-                  <option key={val} value={val}>
-                    {val}
-                  </option>
-                ))}
-              </select>
+                className="w-20 tabular-nums"
+                options={[2, 3, 4, 5, 6, 7, 8, 9, 10].map((val) => ({ value: String(val), label: String(val) }))}
+              />
             </div>
 
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -674,7 +799,7 @@ function QuestionCard({
                   value={question.startLabel}
                   onChange={(event) => onChange({ ...question, startLabel: event.target.value })}
                   placeholder="Label (optional)"
-                  className="h-9 min-w-0 flex-1 border-b border-border-subtle bg-transparent px-1 font-body-sm text-body-sm text-on-surface outline-none focus:border-primary"
+                  className="h-9 min-w-0 flex-1 border-b border-border-subtle bg-transparent px-1 font-body-sm text-base md:text-body-sm text-on-surface focus:border-primary"
                 />
               </label>
               <label className="flex items-center gap-2 font-caption text-caption text-text-secondary">
@@ -685,7 +810,7 @@ function QuestionCard({
                   value={question.endLabel}
                   onChange={(event) => onChange({ ...question, endLabel: event.target.value })}
                   placeholder="Label (optional)"
-                  className="h-9 min-w-0 flex-1 border-b border-border-subtle bg-transparent px-1 font-body-sm text-body-sm text-on-surface outline-none focus:border-primary"
+                  className="h-9 min-w-0 flex-1 border-b border-border-subtle bg-transparent px-1 font-body-sm text-base md:text-body-sm text-on-surface focus:border-primary"
                 />
               </label>
             </div>
@@ -696,7 +821,7 @@ function QuestionCard({
               value={question.description ?? ''}
               onChange={(event) => onChange({ ...question, description: event.target.value })}
               placeholder="Helper description (optional)"
-              className="h-8 border-b border-transparent bg-transparent px-1 font-caption text-caption text-text-secondary outline-none hover:border-border-subtle focus:border-primary"
+              className="h-8 border-b border-transparent bg-transparent px-1 font-caption text-base md:text-caption text-text-secondary hover:border-border-subtle focus:border-primary"
             />
           </div>
         )}
@@ -709,24 +834,20 @@ function QuestionCard({
                 <Icon key={idx} name="star" size={22} />
               ))}
             </div>
-            <label className="flex items-center gap-2 font-caption text-caption text-text-secondary">
-              Levels
-              <select
-                aria-label="Max rating"
-                value={question.max}
-                onChange={(event) => {
-                  const max = Number(event.target.value);
+            <div className="flex items-center gap-2 font-caption text-caption text-text-secondary">
+              <span>Levels</span>
+              <SelectMenu
+                ariaLabel="Max rating"
+                size="sm"
+                value={String(question.max)}
+                onChange={(value) => {
+                  const max = Number(value);
                   onChange({ ...question, max, descriptors: question.descriptors.slice(0, max) });
                 }}
-                className="h-8 rounded-lg border border-border-subtle bg-surface-card px-2 font-body-sm text-body-sm text-on-surface tabular-nums"
-              >
-                {[3, 4, 5, 6, 7, 8, 9, 10].map((val) => (
-                  <option key={val} value={val}>
-                    {val}
-                  </option>
-                ))}
-              </select>
-            </label>
+                className="w-20 tabular-nums"
+                options={[3, 4, 5, 6, 7, 8, 9, 10].map((val) => ({ value: String(val), label: String(val) }))}
+              />
+            </div>
           </div>
         )}
 
@@ -784,7 +905,7 @@ function QuestionCard({
               }`}
             >
               <span
-                className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform ${
+                className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-card transition-transform ${
                   question.required ? 'translate-x-4.5' : 'translate-x-1'
                 }`}
               />

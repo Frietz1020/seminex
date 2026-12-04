@@ -1,10 +1,11 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { AdviserDirectoryMember } from '../../../api/client';
 import { api } from '../../../api/client';
 import { PageContainer } from '../../../components/shell/PageContainer';
 import { actionPrimary, actionTonal } from '../../../components/ui/actionStyles';
 import { Dialog } from '../../../components/ui/Dialog';
 import { Icon } from '../../../components/ui/Icon';
+import { SelectMenu } from '../../../components/ui/SelectMenu';
 import {
   LoadingRegion,
   RetryButton,
@@ -13,6 +14,7 @@ import {
 } from '../../../components/ui/StateMessage';
 import { useOnlineStatus } from '../../../hooks/useOnlineStatus';
 import { useResource } from '../../../hooks/useResource';
+import { formatMediumDate, getInitials } from '../../../shared/format';
 
 type DirectoryFilter = 'all' | 'member' | 'adviser';
 type StatusFilter = 'active' | 'removed';
@@ -28,20 +30,8 @@ const POSITIONS = [
   'General Member',
 ];
 
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase();
-}
-
 function date(value: string) {
-  return value
-    ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value))
-    : 'Faculty adviser';
+  return value ? formatMediumDate(value) : 'Faculty adviser';
 }
 
 function MemberAvatar({ member }: { member: AdviserDirectoryMember }) {
@@ -54,7 +44,7 @@ function MemberAvatar({ member }: { member: AdviserDirectoryMember }) {
           : 'bg-primary-fixed text-on-primary-fixed'
       }`}
     >
-      {initials(member.fullName)}
+      {getInitials(member.fullName)}
     </span>
   );
 }
@@ -69,6 +59,7 @@ function StatusPill({ status }: { status: AdviserDirectoryMember['status'] }) {
       }`}
     >
       <span
+        aria-hidden="true"
         className={`h-1.5 w-1.5 rounded-full ${
           status === 'active' ? 'bg-status-available' : 'bg-text-subtle'
         }`}
@@ -79,6 +70,10 @@ function StatusPill({ status }: { status: AdviserDirectoryMember['status'] }) {
 }
 
 export default function AdminMembersPage() {
+  useEffect(() => {
+    document.title = 'Members - Seminex';
+  }, []);
+
   const { state, reload } = useResource(
     () => api.listAdviserOrgMembers(),
     'admin-members',
@@ -93,9 +88,34 @@ export default function AdminMembersPage() {
   const [working, setWorking] = useState(false);
   const [failure, setFailure] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersMenuId = useId();
+  const filtersContainerRef = useRef<HTMLDivElement>(null);
+  const filtersButtonRef = useRef<HTMLButtonElement>(null);
   const online = useOnlineStatus();
 
-  const members = state.status === 'success' ? state.data : [];
+  useEffect(() => {
+    if (!filtersOpen) return;
+    function onPointerDown(event: PointerEvent) {
+      if (!filtersContainerRef.current?.contains(event.target as Node)) {
+        setFiltersOpen(false);
+      }
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setFiltersOpen(false);
+        filtersButtonRef.current?.focus();
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [filtersOpen]);
+
+  const members = useMemo(() => (state.status === 'success' ? state.data : []), [state]);
   const activeMembers = members.filter((member) => member.status === 'active');
   const signingOfficers = activeMembers.filter((member) => member.category === 'member');
 
@@ -155,7 +175,7 @@ export default function AdminMembersPage() {
             Workspace roster console
           </p>
           <h1 className="font-headline-xl text-headline-xl-mobile text-primary md:text-headline-xl">
-            Organization Members
+            Organization members
           </h1>
           <p className="mt-1 font-body-base text-body-base text-text-secondary">
             Manage active student officers, faculty advisers, and committee personnel for your
@@ -241,7 +261,7 @@ export default function AdminMembersPage() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search by student number, name, or role…"
-            className="h-11 w-full rounded-xl border border-border-subtle bg-surface-container-lowest pl-11 pr-4 font-body-sm text-body-sm text-on-surface outline-none placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary/20"
+            className="h-11 w-full rounded-xl border border-border-subtle bg-surface-container-lowest pl-11 pr-4 font-body-sm text-base text-on-surface placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary/20 md:text-body-sm"
           />
         </label>
 
@@ -263,7 +283,7 @@ export default function AdminMembersPage() {
                 type="button"
                 aria-pressed={category === value}
                 onClick={() => setCategory(value)}
-                className={`flex min-h-9 items-center gap-2 rounded-lg px-space-sm font-body-sm-medium text-body-sm-medium ${
+                className={`flex min-h-11 items-center gap-2 rounded-lg px-space-sm font-body-sm-medium text-body-sm-medium ${
                   category === value
                     ? 'bg-surface-card text-primary'
                     : 'text-text-secondary hover:text-on-surface'
@@ -280,18 +300,26 @@ export default function AdminMembersPage() {
             ))}
           </div>
 
-          <div className="relative">
+          <div ref={filtersContainerRef} className="relative">
             <button
+              ref={filtersButtonRef}
               type="button"
+              aria-haspopup="menu"
               aria-expanded={filtersOpen}
+              aria-controls={filtersOpen ? filtersMenuId : undefined}
               onClick={() => setFiltersOpen((open) => !open)}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-surface-container-low px-space-md font-body-sm-medium text-body-sm-medium text-on-surface-variant transition hover:bg-surface-container-high"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-surface-container-low px-space-md font-body-sm-medium text-body-sm-medium text-on-surface-variant transition-colors duration-150 hover:bg-surface-container-high"
             >
               <Icon name="filter_list" size={18} />
               <span>Filters</span>
             </button>
             {filtersOpen && (
-              <div className="absolute right-0 z-20 mt-2 w-48 rounded-xl border border-border-subtle bg-surface-card p-2 shadow-lg tabular-nums">
+              <div
+                id={filtersMenuId}
+                role="menu"
+                aria-label="Roster status"
+                className="absolute right-0 z-20 mt-2 w-48 rounded-xl border border-border-subtle bg-surface-card p-2 shadow-overlay tabular-nums"
+              >
                 <p className="px-2 py-1 font-caption text-caption font-semibold text-text-secondary">
                   Roster status
                 </p>
@@ -304,11 +332,14 @@ export default function AdminMembersPage() {
                   <button
                     key={value}
                     type="button"
+                    role="menuitemradio"
+                    aria-checked={status === value}
                     onClick={() => {
                       setStatus(value);
                       setFiltersOpen(false);
+                      filtersButtonRef.current?.focus();
                     }}
-                    className={`flex min-h-10 w-full items-center justify-between rounded-lg px-2 font-body-sm text-body-sm ${
+                    className={`flex min-h-11 w-full items-center justify-between rounded-lg px-2 font-body-sm text-body-sm ${
                       status === value
                         ? 'bg-surface-container-low text-primary'
                         : 'text-on-surface hover:bg-surface-container-low'
@@ -323,16 +354,6 @@ export default function AdminMembersPage() {
               </div>
             )}
           </div>
-
-          <button
-            type="button"
-            disabled
-            title="New member invitations are not supported by the current access-request flow."
-            className="inline-flex min-h-11 cursor-not-allowed items-center gap-2 rounded-xl bg-primary-container px-space-md font-body-sm-medium text-body-sm-medium text-on-primary opacity-60"
-          >
-            <Icon name="person_add" size={18} />
-            Add member
-          </button>
         </div>
       </section>
 
@@ -425,7 +446,7 @@ export default function AdminMembersPage() {
                         </div>
                       </td>
                       <td className="px-space-md py-space-md font-body-sm-medium text-body-sm-medium text-text-secondary">
-                        {member.studentId ?? '—'}
+                        {member.studentId ?? '-'}
                       </td>
                       <td className="px-space-md py-space-md">
                         <span className="block font-body-sm-medium text-body-sm-medium text-primary">
@@ -448,7 +469,7 @@ export default function AdminMembersPage() {
                               type="button"
                               disabled={!online || member.status !== 'active'}
                               onClick={() => openEdit(member)}
-                              className="min-h-10 rounded-lg bg-surface-container px-3 font-body-sm-medium text-body-sm-medium text-primary hover:bg-primary-fixed disabled:cursor-not-allowed disabled:opacity-50"
+                              className="min-h-11 rounded-lg bg-surface-container px-3 font-body-sm-medium text-body-sm-medium text-primary hover:bg-primary-fixed disabled:cursor-not-allowed disabled:opacity-50"
                             >
                               Change position
                             </button>
@@ -461,7 +482,7 @@ export default function AdminMembersPage() {
                                   setFailure('');
                                   setRemoving(member);
                                 }}
-                                className="flex h-10 w-10 items-center justify-center rounded-lg text-text-secondary hover:bg-danger-surface hover:text-danger-ink"
+                                className="flex h-11 w-11 items-center justify-center rounded-lg text-text-secondary hover:bg-danger-surface hover:text-danger-ink"
                               >
                                 <Icon name="group_off" size={18} />
                               </button>
@@ -489,7 +510,7 @@ export default function AdminMembersPage() {
                       {member.fullName}
                     </h2>
                     <p className="truncate font-body-sm text-body-sm text-text-secondary">
-                      {member.studentId ? `${member.studentId} · ` : ''}
+                      {member.studentId ? `${member.studentId}, ` : ''}
                       {member.email}
                     </p>
                     <span className="mt-1 inline-flex max-w-full truncate rounded-md bg-secondary-fixed/50 px-2 py-0.5 font-label-sm text-label-sm text-on-secondary-fixed">
@@ -542,6 +563,7 @@ export default function AdminMembersPage() {
           if (!working) setEditing(null);
         }}
         title="Update member position"
+        hideCloseButton
       >
         {editing && (
           <form
@@ -560,28 +582,22 @@ export default function AdminMembersPage() {
               </div>
             </div>
 
-            <label
-              className="flex flex-col gap-1.5 font-label-sm text-label-sm font-semibold text-text-secondary"
-              htmlFor="member-position"
-            >
-              Organizational role
-              <select
+            <div className="flex flex-col gap-1.5 font-label-sm text-label-sm font-semibold text-text-secondary">
+              <label htmlFor="member-position">Organizational role</label>
+              <SelectMenu
                 id="member-position"
+                ariaLabel="Organizational role"
                 value={position}
-                onChange={(event) => setPosition(event.target.value)}
-                className="h-11 rounded-lg border border-border-subtle bg-surface-container-lowest px-3 font-body-sm text-body-sm text-on-surface outline-none focus:border-primary"
-              >
-                {!POSITIONS.includes(position) && <option value={position}>{position}</option>}
-                {POSITIONS.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </label>
+                onChange={setPosition}
+                options={[
+                  ...(!POSITIONS.includes(position) && position ? [{ value: position, label: position }] : []),
+                  ...POSITIONS.map((item) => ({ value: item, label: item })),
+                ]}
+              />
+            </div>
 
             <p className="font-caption text-caption text-text-secondary">
-              Position changes are saved to the Seminex database.
+              Position changes are saved to your organization roster.
             </p>
 
             <div className="flex flex-col-reverse gap-space-sm sm:flex-row sm:justify-end">
@@ -612,6 +628,7 @@ export default function AdminMembersPage() {
           if (!working) setRemoving(null);
         }}
         title={`Remove ${removing?.fullName ?? 'member'}?`}
+        hideCloseButton
       >
         {removing && (
           <div className="mt-space-md flex flex-col gap-space-md">
@@ -625,7 +642,7 @@ export default function AdminMembersPage() {
               </p>
             </div>
             <p className="rounded-lg bg-surface-container-low p-space-sm font-caption text-caption text-text-secondary">
-              This action is recorded in the Seminex database.
+              This action is recorded in the audit log.
             </p>
             <div className="flex flex-col-reverse gap-space-sm sm:flex-row sm:justify-end">
               <button

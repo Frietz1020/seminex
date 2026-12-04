@@ -1,0 +1,18 @@
+# Seminex
+
+> Seminar management portal for the College of Computer Studies (CCS) at Gordon College.
+
+## Overview
+
+Seminex helps Gordon College CCS students, student organizations, and faculty advisers manage academic seminars end to end:
+
+- **Participants:** Discover scheduled seminars, reserve seats, present live QR attendance tickets, submit post-seminar evaluations, and download issued certificates.
+- **Student Organizations:** Create and publish seminars, scan Time-In and Time-Out attendance, review webinar proofs, author evaluation forms, and design certificates.
+- **Faculty Advisers:** Approve officer access requests, manage organization rosters, oversee seminar attendance, and review audit logs.
+
+## Public Pages
+
+- https://seminex.vercel.app/ : Portal selection landing page
+- https://seminex.vercel.app/terms : Terms of Use
+- https://seminex.vercel.app/privacy : Privacy Policy
+- https://seminex.vercel.app/security : Security Policy

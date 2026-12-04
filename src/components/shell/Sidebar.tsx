@@ -1,13 +1,11 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { api, type OrgIdentity } from '../../api/client';
-import { actionPrimary, actionTonal } from '../ui/actionStyles';
+import type { OrgIdentity } from '../../api/client';
 import { Icon } from '../ui/Icon';
 import { cx } from '../ui/cx';
-import { Dialog } from '../ui/Dialog';
-import { Spinner } from '../ui/Spinner';
 import { WorkspaceSwitcher } from './org/WorkspaceSwitcher';
 import { BrandMark } from './BrandMark';
+import { SignOutDialog } from './SignOutDialog';
 import { isNavItemActive, NAV_ITEMS } from './navItems';
 
 /** Collapsible desktop sidebar (lg and up). */
@@ -22,18 +20,11 @@ export function Sidebar({
 }) {
   const { pathname } = useLocation();
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
-
-  async function handleSignOut() {
-    if (signingOut) return;
-    setSigningOut(true);
-    await api.signOut();
-  }
 
   return (
     <aside
       className={cx(
-        'fixed left-0 top-0 z-50 hidden h-dvh flex-col border-r border-border-subtle bg-surface-card pb-space-lg pt-space-md transition-[width] duration-200 lg:flex',
+        'fixed left-0 top-0 z-50 hidden h-dvh flex-col border-r border-border-subtle bg-surface-card pb-space-lg pt-space-md lg:flex',
         collapsed ? 'w-[72px]' : 'w-64',
       )}
     >
@@ -47,7 +38,7 @@ export function Sidebar({
           <BrandMark size={collapsed ? 34 : 38} />
           {!collapsed && (
             <div className="flex min-w-0 flex-col">
-              <span className="truncate font-title-md text-title-md tracking-tight text-primary">Seminex</span>
+              <span className="truncate font-title-md text-title-md text-primary">Seminex</span>
               <span className="truncate font-caption text-caption text-text-subtle">Student portal</span>
             </div>
           )}
@@ -111,27 +102,7 @@ export function Sidebar({
         </button>
       </div>
 
-      <Dialog open={confirmingSignOut} onClose={() => setConfirmingSignOut(false)} title="Sign out of Seminex?">
-        <p className="mt-space-sm font-body-sm text-body-sm text-text-secondary">
-          Tickets and drafts saved on this device are removed. You need an internet connection to sign in again and
-          get your tickets back.
-        </p>
-        <div className="mt-space-lg flex flex-col-reverse gap-space-sm sm:flex-row sm:justify-end">
-          <button type="button" onClick={() => setConfirmingSignOut(false)} className={actionTonal}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleSignOut()}
-            aria-disabled={signingOut || undefined}
-            aria-busy={signingOut || undefined}
-            className={cx(actionPrimary, signingOut && 'cursor-wait opacity-90')}
-          >
-            {signingOut && <Spinner />}
-            <span>{signingOut ? 'Signing out' : 'Sign out'}</span>
-          </button>
-        </div>
-      </Dialog>
+      <SignOutDialog open={confirmingSignOut} onClose={() => setConfirmingSignOut(false)} />
     </aside>
   );
 }

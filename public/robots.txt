@@ -1,0 +1,17 @@
+User-agent: *
+Allow: /
+Allow: /terms
+Allow: /privacy
+Allow: /security
+Disallow: /home
+Disallow: /seminars
+Disallow: /my-seminars
+Disallow: /history
+Disallow: /profile
+Disallow: /guidelines
+Disallow: /org
+Disallow: /organization/request-access
+Disallow: /organization/request-status
+Disallow: /admin
+
+Sitemap: https://seminex.vercel.app/sitemap.xml

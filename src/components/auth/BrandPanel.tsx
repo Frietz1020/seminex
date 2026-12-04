@@ -3,7 +3,7 @@ import { BrandMark } from '../shell/BrandMark';
 
 /** Desktop left panel (md and up). */
 export function BrandPanel({
-  message = 'Join seminars, scan in, and get your certificate.',
+  message = 'Join seminars, scan in, and get your certificate',
   supportingText,
   footer = 'College of Computer Studies Student Council',
 }: {
@@ -19,7 +19,7 @@ export function BrandPanel({
       <div className="flex items-center gap-3">
         <BrandMark size={48} variant="onDark" />
         <div>
-          <span className="block font-heading text-2xl font-bold leading-none tracking-tight">Seminex</span>
+          <span className="block font-heading text-2xl font-bold leading-none">Seminex</span>
           <span className="mt-1 block font-caption text-caption text-cream-200">
             CCS Gordon College
           </span>
@@ -43,7 +43,7 @@ export function MobileBrandHeader() {
     <header className="flex items-center gap-3 pb-8 pt-2 md:hidden">
       <BrandMark size={40} />
       <div>
-        <span className="block font-heading text-xl font-bold leading-none tracking-tight text-charcoal-900">
+        <span className="block font-heading text-xl font-bold leading-none text-charcoal-900">
           Seminex
         </span>
         <span className="mt-1 block font-caption text-caption text-burnt">

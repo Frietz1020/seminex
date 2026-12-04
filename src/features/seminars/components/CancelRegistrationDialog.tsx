@@ -66,7 +66,7 @@ export function CancelRegistrationDialog({ seminar, onClose, onCancelled }: Canc
   }
 
   return (
-    <Dialog open={seminar !== null} onClose={handleClose} title="Cancel your registration?" initialFocusRef={keepRef}>
+    <Dialog open={seminar !== null} onClose={handleClose} title="Cancel your registration?" initialFocusRef={keepRef} hideCloseButton>
       <p className="mt-space-sm font-body-sm-medium text-body-sm-medium text-primary">{seminar?.title}</p>
       <p className="mt-space-sm font-body-sm text-body-sm leading-relaxed text-text-secondary">
         Your seat will be released and your QR ticket will stop working. You can register again if seats remain.

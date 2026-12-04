@@ -113,7 +113,7 @@ export function Menu({ label, items }: MenuProps) {
           role="menu"
           aria-label={label}
           onKeyDown={handleMenuKeyDown}
-          className="absolute right-0 top-full z-20 mt-1 min-w-56 rounded-lg border border-border-subtle bg-surface-card p-1 shadow-overlay"
+          className="ui-popover origin-top-right absolute right-0 top-full z-20 mt-1 min-w-56 rounded-lg border border-border-subtle bg-surface-card p-1 shadow-overlay"
         >
           {items.map((item, index) => (
             <button

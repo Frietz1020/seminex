@@ -56,6 +56,51 @@ const ALL_FIELDS: readonly FieldName[] = [...STEP_ONE_FIELDS, ...STEP_TWO_FIELDS
 
 const REASON_ID = 'create-account-reason';
 
+function signUpErrorCopy(code: ApiErrorCode): { title: string; message: string } {
+  switch (code) {
+    case 'configuration_error':
+      return {
+        title: 'Sign-up is not configured',
+        message: 'Set the Supabase project URL and publishable key in the app environment, then reload.',
+      };
+    case 'validation_failed':
+      return {
+        title: 'Check your details',
+        message: 'Some account details could not be validated. Review your entries and try again.',
+      };
+    case 'conflict':
+      return {
+        title: 'Account already exists',
+        message: 'An account with these details already exists. Try signing in instead.',
+      };
+    case 'forbidden':
+      return {
+        title: 'Sign-up not permitted',
+        message: 'This Student ID is not eligible to register right now. Contact your administrator if this is unexpected.',
+      };
+    case 'rate_limited':
+      return {
+        title: 'Too many attempts',
+        message: 'Wait a moment before submitting your registration again.',
+      };
+    case 'session_expired':
+      return {
+        title: 'Verification expired',
+        message: 'Your verification session ended. Verify your email again and retry.',
+      };
+    case 'server_error':
+      return {
+        title: 'Service unavailable',
+        message: 'Seminex could not create your account right now. Wait a moment and try again.',
+      };
+    default:
+      return {
+        title: 'Account could not be created',
+        message: 'Seminex could not complete your registration. Review your details and try again.',
+      };
+  }
+}
+
 function validateField(field: FieldName, values: FormValues): string | undefined {
   switch (field) {
     case 'studentId':
@@ -109,19 +154,25 @@ export default function SignUpPage() {
   const resumeSignup = session?.onboardingComplete === false;
 
   const fieldRefs = useRef<Partial<Record<FieldName, HTMLInputElement | HTMLSelectElement | null>>>({});
+  const consentRef = useRef<HTMLInputElement>(null);
   const stepNavRef = useRef<HTMLElement>(null);
   const offlineRef = useRef<HTMLDivElement>(null);
 
   const [step, setStep] = useState<Step>(1);
+  const [stepDirection, setStepDirection] = useState<'forward' | 'backward' | null>(null);
   const [values, setValues] = useState<FormValues>(() => ({
     ...INITIAL_VALUES,
     studentId: resumeSignup ? session.studentId : '',
   }));
   const [errors, setErrors] = useState<FieldErrors>({});
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [termsError, setTermsError] = useState('');
   const [pending, setPending] = useState<Pending>(null);
   const [failure, setFailure] = useState<ApiErrorCode | null>(null);
   const [otpVerified, setOtpVerified] = useState(resumeSignup);
-  const [focusTarget, setFocusTarget] = useState<FieldName | 'step' | null>(null);
+  const [focusRequest, setFocusRequest] = useState<{ target: FieldName | 'step'; seq: number } | null>(null);
+  const scheduleFocus = (target: FieldName | 'step') =>
+    setFocusRequest((current) => ({ target, seq: (current?.seq ?? 0) + 1 }));
 
   useEffect(() => {
     document.title = 'Create an account - Seminex';
@@ -129,14 +180,13 @@ export default function SignUpPage() {
 
   // Focus is moved after the render that mounts the target, because the inactive step is not rendered on mobile.
   useEffect(() => {
-    if (!focusTarget) return;
-    if (focusTarget === 'step') {
+    if (!focusRequest) return;
+    if (focusRequest.target === 'step') {
       stepNavRef.current?.focus();
     } else {
-      fieldRefs.current[focusTarget]?.focus();
+      fieldRefs.current[focusRequest.target]?.focus();
     }
-    setFocusTarget(null);
-  }, [focusTarget, step]);
+  }, [focusRequest, step]);
 
   const locked = pending !== null;
   const allValid = ALL_FIELDS.every((field) => !validateField(field, values));
@@ -161,13 +211,20 @@ export default function SignUpPage() {
   }
 
   function requestFocus(field: FieldName) {
-    setStep(STEP_ONE_FIELDS.includes(field) ? 1 : 2);
-    setFocusTarget(field);
+    const nextStep: Step = STEP_ONE_FIELDS.includes(field) ? 1 : 2;
+    if (nextStep !== step) {
+      setStepDirection(nextStep > step ? 'forward' : 'backward');
+      setStep(nextStep);
+    }
+    scheduleFocus(field);
   }
 
   function goToStep(next: Step) {
-    setStep(next);
-    setFocusTarget('step');
+    if (next !== step) {
+      setStepDirection(next > step ? 'forward' : 'backward');
+      setStep(next);
+    }
+    scheduleFocus('step');
   }
 
   function validateFields(fields: readonly FieldName[]): FieldName | null {
@@ -185,7 +242,7 @@ export default function SignUpPage() {
     }
     if (!otpVerified) {
       setFailure('not_available');
-      setFocusTarget('step');
+      scheduleFocus('step');
       return;
     }
     setFailure(null);
@@ -203,6 +260,11 @@ export default function SignUpPage() {
     const firstInvalid = validateFields(ALL_FIELDS);
     if (firstInvalid) {
       requestFocus(firstInvalid);
+      return;
+    }
+    if (!acceptedTerms) {
+      setTermsError('Agree to the Terms of Use and Privacy Policy to create your account.');
+      consentRef.current?.focus();
       return;
     }
     if (!online) {
@@ -239,7 +301,9 @@ export default function SignUpPage() {
     setFailure(result.error.code);
   }
 
-  const showAlerts = !online || failure === 'network';
+  const otpGateFailure = !otpVerified && failure === 'not_available';
+  const otherFailure = failure !== null && failure !== 'network' && !otpGateFailure;
+  const showAlerts = !online || (failure === 'network' && online) || otherFailure;
 
   const createAccount = (
     <div>
@@ -308,6 +372,11 @@ export default function SignUpPage() {
               Seminex could not be reached. Check your connection and try again.
             </Alert>
           )}
+          {otherFailure && (
+            <Alert variant="error" icon="warning" title={signUpErrorCopy(failure).title}>
+              {signUpErrorCopy(failure).message}
+            </Alert>
+          )}
         </div>
       )}
 
@@ -323,8 +392,18 @@ export default function SignUpPage() {
       />
 
       <form noValidate onSubmit={handleSubmit} aria-busy={locked} className="space-y-5 md:space-y-6">
-        {showCredentials && (
-          <Section id="credentials-heading" title="Login credentials">
+        <div
+          key={step}
+          className={
+            stepDirection === 'forward'
+              ? 'ui-step-forward'
+              : stepDirection === 'backward'
+                ? 'ui-step-backward'
+                : undefined
+          }
+        >
+          {showCredentials && (
+            <Section id="credentials-heading" title="Login credentials">
             <StudentIdField
               ref={(element) => {
                 fieldRefs.current.studentId = element;
@@ -462,8 +541,56 @@ export default function SignUpPage() {
                 onBlur={() => handleBlur('block')}
               />
             </div>
+            <div className="border-t border-border-subtle pt-4">
+              <label
+                htmlFor="signup-consent"
+                className="flex min-h-11 cursor-pointer items-start gap-3 py-1 text-sm leading-relaxed text-charcoal-700"
+              >
+                <input
+                  ref={consentRef}
+                  id="signup-consent"
+                  type="checkbox"
+                  checked={acceptedTerms}
+                  disabled={locked}
+                  aria-invalid={termsError ? true : undefined}
+                  aria-describedby={termsError ? 'signup-consent-error' : undefined}
+                  onChange={(event) => {
+                    setAcceptedTerms(event.target.checked);
+                    if (event.target.checked) setTermsError('');
+                  }}
+                  className="mt-1 h-5 w-5 shrink-0 rounded border-charcoal-300 accent-maroon"
+                />
+                <span>
+                  I agree to the{' '}
+                  <Link
+                    to="/terms"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-maroon underline underline-offset-2 hover:text-maroon-dark"
+                  >
+                    Terms of Use
+                  </Link>{' '}
+                  and{' '}
+                  <Link
+                    to="/privacy"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-maroon underline underline-offset-2 hover:text-maroon-dark"
+                  >
+                    Privacy Policy
+                  </Link>
+                  .
+                </span>
+              </label>
+              {termsError && (
+                <p id="signup-consent-error" role="alert" className="mt-1 text-sm font-medium text-danger-ink">
+                  {termsError}
+                </p>
+              )}
+            </div>
           </Section>
-        )}
+          )}
+        </div>
 
         {step === 1 && (
           <div>

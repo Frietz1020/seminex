@@ -3,6 +3,8 @@ import type { SessionIdentity } from './types';
 
 const mocks = vi.hoisted(() => ({
   signIn: vi.fn(),
+  orgSignIn: vi.fn(),
+  getCurrentIdentity: vi.fn(),
   signOut: vi.fn(),
   getProfile: vi.fn(),
   getTicket: vi.fn(),
@@ -19,6 +21,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('./auth', () => ({
   signIn: mocks.signIn,
+  orgSignIn: mocks.orgSignIn,
+  getCurrentIdentity: mocks.getCurrentIdentity,
   signOut: mocks.signOut,
   getProfile: mocks.getProfile,
 }));
@@ -42,6 +46,8 @@ vi.mock('./adviser', () => ({
   updateAdviserMemberPosition: vi.fn(),
   removeAdviserMember: vi.fn(),
   decideAdviserOrgRequest: vi.fn(),
+  getAdviserSeminarDashboard: vi.fn(),
+  listAdviserAuditEvents: vi.fn(),
 }));
 vi.mock('./offlineCache', () => ({
   cacheTicket: mocks.cacheTicket,
@@ -70,6 +76,20 @@ describe('Supabase API client', () => {
     await expect(api.signIn({ studentId: identity.studentId, password: 'password' })).resolves.toEqual({ ok: true, data: identity });
     expect(JSON.parse(localStorage.getItem('seminex.identity') ?? 'null')).toEqual(identity);
     expect(localStorage.getItem('seminex.identity')).not.toContain('token');
+  });
+
+  it('stores a safe identity after orgSignIn succeeds', async () => {
+    const identity: SessionIdentity = {
+      studentId: '209999902', expiresAt: Date.now() + 60_000, role: 'org_member', organizationIds: ['org-1'],
+    };
+    mocks.orgSignIn.mockResolvedValue({ ok: true, data: { access: 'organization' } });
+    mocks.getCurrentIdentity.mockResolvedValue({ ok: true, data: identity });
+
+    await expect(api.orgSignIn({ identifier: identity.studentId, password: 'password' })).resolves.toEqual({
+      ok: true,
+      data: { access: 'organization' },
+    });
+    expect(JSON.parse(localStorage.getItem('seminex.identity') ?? 'null')).toEqual(identity);
   });
 
   it('uses Supabase ticket reads and caches successful results', async () => {

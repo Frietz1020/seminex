@@ -152,4 +152,62 @@ describe('attendance challenge timing', () => {
     expect(mocks.getServerTime.mock.calls.length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByRole('img', { name: /Attendance QR/i })).toBeNull();
   });
+
+  it('reschedules expiry checks with backoff after a transient server time failure', async () => {
+    const nowAtRequest = endsAt + 30 * 60_000;
+    vi.setSystemTime(nowAtRequest);
+    mocks.getServerTime
+      .mockResolvedValueOnce({ ok: true, data: { now: new Date(nowAtRequest).toISOString() } })
+      .mockResolvedValueOnce({ ok: false, error: { code: 'network' } })
+      .mockResolvedValueOnce({ ok: true, data: { now: new Date(Date.parse(expiresAt) + 1).toISOString() } });
+
+    render(<AttendanceQr
+      seminarId="seminar-1"
+      title="Active seminar"
+      size={128}
+      acknowledged
+      endsAt={new Date(endsAt).toISOString()}
+      serverNow={nowAtRequest}
+    />);
+
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.getByRole('img', { name: /Attendance QR/i })).not.toBeNull();
+
+    // Advance to the expiry check; first checkExpiry fails transiently.
+    await act(async () => { await vi.advanceTimersByTimeAsync(30 * 60_000 + 1); });
+    expect(mocks.getServerTime).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('img', { name: /Attendance QR/i })).not.toBeNull();
+
+    // Backoff retry fires and hides the expired QR once server time recovers.
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+    expect(mocks.getServerTime).toHaveBeenCalledTimes(3);
+    expect(screen.queryByRole('img', { name: /Attendance QR/i })).toBeNull();
+    expect(screen.getByRole('status').textContent).toContain('expired');
+  });
+
+  it('ignores challenge resolution after unmount without calling getServerTime', async () => {
+    let resolveChallenge: ((value: { ok: true; data: { challenge: string; expiresAt: string } }) => void) | undefined;
+    mocks.issueAttendanceChallenge.mockReturnValueOnce(
+      new Promise((resolve) => { resolveChallenge = resolve; }),
+    );
+
+    const view = render(<AttendanceQr
+      seminarId="seminar-1"
+      title="Active seminar"
+      size={128}
+      acknowledged
+      endsAt={new Date(endsAt).toISOString()}
+      serverNow={startsAt - 1_000}
+    />);
+
+    expect(mocks.issueAttendanceChallenge).toHaveBeenCalledTimes(1);
+    view.unmount();
+
+    await act(async () => {
+      resolveChallenge?.({ ok: true, data: { challenge: 'a'.repeat(64), expiresAt } });
+      await Promise.resolve();
+    });
+
+    expect(mocks.getServerTime).not.toHaveBeenCalled();
+  });
 });

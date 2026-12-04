@@ -1,12 +1,15 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { StubPage } from '../components/auth/StubPage';
+import { NotFoundPage } from './NotFoundPage';
 import { AppShell } from '../components/shell/AppShell';
+import { PageContainer } from '../components/shell/PageContainer';
+import { LoadingRegion, Skeleton } from '../components/ui/StateMessage';
 import { RequireSession } from './RequireSession';
 import { RequireRole } from './RequireRole';
 import { OrgShell } from '../components/shell/org/OrgShell';
 const LandingPage = lazy(() => import('../features/home/pages/LandingPage'));
 const TermsOfUsePage = lazy(() => import('../features/legal/PolicyPage').then((m) => ({ default: m.TermsOfUsePage })));
+const PrivacyPolicyPage = lazy(() => import('../features/legal/PolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })));
 const SecurityPolicyPage = lazy(() => import('../features/legal/PolicyPage').then((m) => ({ default: m.SecurityPolicyPage })));
 const SignInPage = lazy(() => import('../features/auth/pages/SignInPage'));
 const SignUpPage = lazy(() => import('../features/auth/pages/SignUpPage'));
@@ -41,12 +44,31 @@ const AdminSeminarsPage = lazy(() => import('../features/admin/pages/AdminSemina
 const AdminAuditLogPage = lazy(() => import('../features/admin/pages/AdminAuditLogPage'));
 const AdminProfilePage = lazy(() => import('../features/admin/pages/AdminProfilePage'));
 
+function PageLoading({ label }: { label: string }) {
+  return (
+    <PageContainer>
+      <LoadingRegion label={label} className="flex flex-col gap-space-lg">
+        <div className="flex flex-col gap-2 border-b border-border-subtle pb-space-lg">
+          <Skeleton className="h-10 w-64 max-w-full" />
+          <Skeleton className="h-5 w-96 max-w-full" />
+        </div>
+        <Skeleton className="h-32 w-full rounded-xl" />
+        <div className="grid grid-cols-1 gap-space-md md:grid-cols-2 lg:grid-cols-3">
+          <Skeleton className="h-48 w-full rounded-xl" />
+          <Skeleton className="h-48 w-full rounded-xl" />
+          <Skeleton className="h-48 w-full rounded-xl" />
+        </div>
+      </LoadingRegion>
+    </PageContainer>
+  );
+}
+
 function OrgPage({ children }: { children: ReactNode }) {
-  return <Suspense fallback={<div role="status" className="w-full px-gutter py-space-xl md:px-margin">Loading organization page…</div>}>{children}</Suspense>;
+  return <Suspense fallback={<PageLoading label="Loading organization page…" />}>{children}</Suspense>;
 }
 
 function StudentPage({ children }: { children: ReactNode }) {
-  return <Suspense fallback={<div role="status" className="w-full px-gutter py-space-xl md:px-margin">Loading page…</div>}>{children}</Suspense>;
+  return <Suspense fallback={<PageLoading label="Loading page…" />}>{children}</Suspense>;
 }
 
 export function AppRoutes() {
@@ -54,6 +76,7 @@ export function AppRoutes() {
     <Routes>
       <Route path="/" element={<StudentPage><LandingPage /></StudentPage>} />
       <Route path="/terms" element={<StudentPage><TermsOfUsePage /></StudentPage>} />
+      <Route path="/privacy" element={<StudentPage><PrivacyPolicyPage /></StudentPage>} />
       <Route path="/security" element={<StudentPage><SecurityPolicyPage /></StudentPage>} />
       <Route path="/sign-in" element={<StudentPage><SignInPage /></StudentPage>} />
       <Route path="/sign-up" element={<StudentPage><SignUpPage /></StudentPage>} />
@@ -109,10 +132,7 @@ export function AppRoutes() {
         </Route>
       </Route>
 
-      <Route
-        path="*"
-        element={<StubPage title="Page not found">The page you opened does not exist.</StubPage>}
-      />
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }

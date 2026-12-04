@@ -82,4 +82,38 @@ describe('organization certificate regeneration action', () => {
     expect(mocks.certificateReload).toHaveBeenCalledOnce();
     expect(await screen.findByRole('dialog', { name: 'Certificate replaced' })).toBeTruthy();
   });
+
+  it('defers roster, ledger, evaluation, and certificate fetches until their tab is active', () => {
+    mocks.useNow.mockReturnValue(Date.parse('2026-11-16T12:00:00.000Z'));
+    setPageResources();
+
+    render(
+      <MemoryRouter initialEntries={['/org/seminars/seminar-1']}>
+        <Routes>
+          <Route path="/org/seminars/:id" element={<OrgSeminarDetailsPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const requestedKeys = () => mocks.useResource.mock.calls.map((call) => call[1]);
+
+    expect(requestedKeys()).toEqual(['org-seminar-seminar-1']);
+    expect(requestedKeys()).not.toContain('org-roster-seminar-1');
+    expect(requestedKeys()).not.toContain('org-ledger-seminar-1');
+    expect(requestedKeys()).not.toContain('org-evaluation-seminar-1');
+    expect(requestedKeys()).not.toContain('org-certificates-seminar-1');
+
+    fireEvent.click(screen.getByRole('tab', { name: /Evaluation/ }));
+    expect(requestedKeys()).toContain('org-evaluation-seminar-1');
+    expect(requestedKeys()).not.toContain('org-certificates-seminar-1');
+    expect(requestedKeys()).not.toContain('org-roster-seminar-1');
+
+    fireEvent.click(screen.getByRole('tab', { name: /Registrations/ }));
+    expect(requestedKeys()).toContain('org-roster-seminar-1');
+    expect(requestedKeys()).toContain('org-ledger-seminar-1');
+    expect(requestedKeys()).not.toContain('org-certificates-seminar-1');
+
+    fireEvent.click(screen.getByRole('tab', { name: /Certificates/ }));
+    expect(requestedKeys()).toContain('org-certificates-seminar-1');
+  });
 });

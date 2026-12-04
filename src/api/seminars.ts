@@ -20,6 +20,13 @@ const REGISTRATION_COLUMNS = [
   'attendance_ack_at', 'time_in_at', 'time_out_at',
   'seminar_ends_at', 'evaluation_submitted_at',
 ].join(', ');
+const SEMINAR_DRAFT_SUMMARY_COLUMNS = [
+  'id', 'organization_id', 'created_by', 'created_at', 'updated_at',
+  'details', 'editing_seminar_id', 'deletion_requested_at',
+].join(', ');
+const SEMINAR_DRAFT_COLUMNS = [
+  SEMINAR_DRAFT_SUMMARY_COLUMNS, 'certificate_template', 'survey_definition',
+].join(', ');
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_API_ROWS = 1000;
 const SEMINAR_COVER_BUCKET = 'seminar-covers';
@@ -153,20 +160,30 @@ async function settle<T>(request: PromiseLike<DbResult>, map: (data: unknown) =>
   }
 }
 
-interface Cursor {
+export interface Cursor {
   key: string;
   id: string;
 }
+
+const ISO_TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}(?::?\d{2})?)$/;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function encodeCursor(key: string, id: string): string {
   return encodeURIComponent(JSON.stringify({ key, id } satisfies Cursor));
 }
 
-function decodeCursor(cursor: string | undefined): Cursor | null | false {
-  if (!cursor) return null;
+export function decodeCursor(raw: string | undefined): Cursor | null | false {
+  if (!raw) return null;
   try {
-    const value: unknown = JSON.parse(decodeURIComponent(cursor));
-    if (!isRow(value) || typeof value.key !== 'string' || !Number.isFinite(Date.parse(value.key)) || typeof value.id !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(value.id)) return false;
+    const value: unknown = JSON.parse(decodeURIComponent(raw));
+    if (
+      !isRow(value)
+      || typeof value.key !== 'string'
+      || !ISO_TIMESTAMP_PATTERN.test(value.key)
+      || !Number.isFinite(Date.parse(value.key))
+      || typeof value.id !== 'string'
+      || !UUID_PATTERN.test(value.id)
+    ) return false;
     return { key: value.key, id: value.id };
   } catch {
     return false;
@@ -197,8 +214,13 @@ function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, '\\$&');
 }
 
+export function sanitizePostgrestSearch(input: string): string {
+  return input.replace(/[,()"\\]/g, '').replace(/\s+/g, ' ').trim();
+}
+
 function searchFilter(fields: string[], value: string): string {
-  const pattern = `%${escapeLike(value).replaceAll('"', '\\"')}%`;
+  const sanitized = sanitizePostgrestSearch(value);
+  const pattern = `%${escapeLike(sanitized)}%`;
   return fields.map((field) => `${field}.ilike."${pattern}"`).join(',');
 }
 
@@ -456,7 +478,7 @@ export async function listOrgSeminars(request?: OrgSeminarListingRequest): Promi
   if (seminarRequest === false || draftRequest === false) return failure('validation_failed');
   try {
     let seminarQuery = supabase.from('seminars').select(SEMINAR_COLUMNS).neq('publication_status', 'draft');
-    const seminarSearch = request?.seminars?.search?.trim();
+    const seminarSearch = sanitizePostgrestSearch(request?.seminars?.search ?? '');
     if (seminarSearch) seminarQuery = seminarQuery.or(searchFilter(['title', 'speaker_name', 'venue', 'reference', 'department'], seminarSearch));
     if (seminarRequest.cursor) {
       const { key, id } = seminarRequest.cursor;
@@ -464,8 +486,8 @@ export async function listOrgSeminars(request?: OrgSeminarListingRequest): Promi
     }
     seminarQuery = seminarQuery.order('starts_at', { ascending: false }).order('id', { ascending: false }).limit(seminarRequest.size + 1);
 
-    let draftQuery = supabase.from('seminar_drafts').select('*').is('published_seminar_id', null);
-    const draftSearch = request?.drafts?.search?.trim();
+    let draftQuery = supabase.from('seminar_drafts').select(SEMINAR_DRAFT_SUMMARY_COLUMNS).is('published_seminar_id', null);
+    const draftSearch = sanitizePostgrestSearch(request?.drafts?.search ?? '');
     if (draftSearch) draftQuery = draftQuery.or(searchFilter(['details->>title', 'details->>speakerName', 'details->>venue', 'details->>department'], draftSearch));
     if (draftRequest.cursor) {
       const { key, id } = draftRequest.cursor;
@@ -497,6 +519,24 @@ export async function listOrgSeminars(request?: OrgSeminarListingRequest): Promi
   }
 }
 
+export async function getOrgSeminarDraft(draftId: string): Promise<ApiResult<SeminarDraft>> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return failure('configuration_error');
+  const result = await settle(
+    supabase
+      .from('seminar_drafts')
+      .select(SEMINAR_DRAFT_COLUMNS)
+      .eq('id', draftId)
+      .is('published_seminar_id', null)
+      .maybeSingle(),
+    (data) => data,
+  );
+  if (!result.ok) return result;
+  if (!result.data) return failure('not_found');
+  const draft = draftFromRow(result.data);
+  return draft ? { ok: true, data: draft } : failure('validation_failed');
+}
+
 export async function createOrgDraft(): Promise<ApiResult<SeminarDraft>> {
   const supabase = getSupabaseClient();
   if (!supabase) return failure('configuration_error');
@@ -512,7 +552,7 @@ export async function createOrgDraft(): Promise<ApiResult<SeminarDraft>> {
     sections: [],
   };
   return settle(
-    supabase.from('seminar_drafts').insert({ organization_id: organizationId, details: {}, certificate_template: null, survey_definition: survey }).select('*').single(),
+    supabase.from('seminar_drafts').insert({ organization_id: organizationId, details: {}, certificate_template: null, survey_definition: survey }).select(SEMINAR_DRAFT_COLUMNS).single(),
     (data) => draftFromRow(data) ?? (() => { throw new Error('Invalid seminar draft response'); })(),
   );
 }
@@ -585,6 +625,21 @@ async function coverDraftOrganization(draftId: string): Promise<ApiResult<string
   return draft.data ? { ok: true, data: draft.data } : failure('not_found');
 }
 
+async function functionErrorCode(error: { message: string; context?: unknown }): Promise<ApiErrorCode> {
+  if (error.context instanceof Response) {
+    try {
+      const body: unknown = await error.context.clone().json();
+      if (isRow(body) && typeof body.code === 'string') {
+        if (body.code === 'network' || body.code === 'configuration_error') return body.code;
+        return apiError({ message: body.code });
+      }
+    } catch {
+      return 'network';
+    }
+  }
+  return 'network';
+}
+
 export async function uploadOrgSeminarCover(
   draftId: string,
   file: File,
@@ -593,26 +648,22 @@ export async function uploadOrgSeminarCover(
   if (!extension || file.size < 1 || file.size > MAX_SEMINAR_COVER_BYTES) return failure('validation_failed');
   const supabase = getSupabaseClient();
   if (!supabase) return failure('configuration_error');
-  const draft = await coverDraftOrganization(draftId);
-  if (!draft.ok) return draft;
 
-  const objectPath = `${draft.data}/${draftId}/${crypto.randomUUID()}.${extension}`;
-  const storage = supabase.storage.from(SEMINAR_COVER_BUCKET);
-  const uploaded = await settle(
-    storage.upload(objectPath, file, { contentType: file.type, upsert: false }),
-    () => undefined,
-  );
-  if (!uploaded.ok) return uploaded;
-
+  const form = new FormData();
+  form.set('draftId', draftId);
+  form.set('file', file, file.name);
   try {
-    const publicUrl = storage.getPublicUrl(objectPath).data.publicUrl;
-    if (!publicUrl) {
-      await storage.remove([objectPath]);
+    const { data, error } = await supabase.functions.invoke('upload-seminar-cover', { body: form });
+    if (error) return failure(await functionErrorCode(error));
+    if (
+      !isRow(data)
+      || typeof data.publicUrl !== 'string' || !data.publicUrl
+      || typeof data.objectPath !== 'string' || !data.objectPath
+    ) {
       return failure('network');
     }
-    return { ok: true, data: { publicUrl, objectPath } };
+    return { ok: true, data: { publicUrl: data.publicUrl, objectPath: data.objectPath } };
   } catch {
-    try { await storage.remove([objectPath]); } catch { /* Preserve upload failure result. */ }
     return failure('network');
   }
 }
@@ -638,7 +689,7 @@ export async function saveOrgDraft(draft: SeminarDraft): Promise<ApiResult<Semin
       details: draft.details,
       certificate_template: draft.certificate,
       survey_definition: draft.survey,
-    }).eq('id', draft.id).is('published_seminar_id', null).select('*').maybeSingle(),
+    }).eq('id', draft.id).is('published_seminar_id', null).select(SEMINAR_DRAFT_COLUMNS).maybeSingle(),
     (data) => draftFromRow(data) ?? (() => { throw new Error('Draft not found'); })(),
   );
 }

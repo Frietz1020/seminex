@@ -60,7 +60,7 @@ export function SeminarHeader({ seminar, registration, primaryStatus }: SeminarH
   return (
     <div className="flex flex-col gap-space-lg">
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 font-caption text-caption text-text-secondary">
-        <Link to="/my-seminars" className="hover:text-primary">
+        <Link to="/my-seminars" className="inline-flex min-h-11 items-center hover:text-primary">
           My seminars
         </Link>
         <Icon name="chevron_right" size={16} />
@@ -102,7 +102,7 @@ export function SeminarHeader({ seminar, registration, primaryStatus }: SeminarH
 
       <section
         aria-label="Seminar cover"
-        className="grid grid-cols-1 overflow-hidden rounded-2xl border border-border-subtle bg-surface-card shadow-sm lg:grid-cols-[minmax(0,32rem)_minmax(0,1fr)]"
+        className="grid grid-cols-1 overflow-hidden rounded-2xl border border-border-subtle bg-surface-card shadow-card lg:grid-cols-[minmax(0,32rem)_minmax(0,1fr)]"
       >
         <div className="relative aspect-video w-full overflow-hidden bg-inverse-surface">
           {seminar.imageUrl ? (

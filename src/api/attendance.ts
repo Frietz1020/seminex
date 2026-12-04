@@ -5,6 +5,11 @@ import type { OrgRegistration, RecordOrgChallengeScanInput, RecordOrgScanInput, 
 type Row = Record<string, unknown>;
 type DbError = { code?: string; message: string };
 
+const WEBINAR_PROOF_COLUMNS = [
+  'id', 'seminar_id', 'student_id', 'kind', 'object_path',
+  'submitted_at', 'status', 'reviewed_at', 'reviewed_by', 'rejection_reason',
+].join(', ');
+
 function isRow(value: unknown): value is Row {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -268,13 +273,18 @@ export async function recordOrgChallengeScan(input: RecordOrgChallengeScanInput)
   }
 }
 
-export async function uploadWebinarProof(seminarId: string, kind: ProofKind, file: File): Promise<ApiResult<AttendanceProof>> {
+export async function uploadWebinarProof(
+  seminarId: string,
+  kind: ProofKind,
+  file: File,
+  idempotencyKey?: string,
+): Promise<ApiResult<AttendanceProof>> {
   const supabase = getSupabaseClient();
   if (!supabase) return failure('configuration_error');
   const form = new FormData();
   form.set('seminarId', seminarId);
   form.set('kind', kind);
-  form.set('idempotencyKey', crypto.randomUUID());
+  form.set('idempotencyKey', idempotencyKey || crypto.randomUUID());
   form.set('file', file, file.name);
   try {
     const { data, error } = await supabase.functions.invoke('upload-webinar-proof', { body: form });
@@ -308,7 +318,7 @@ export async function listMyWebinarProofs(seminarId: string): Promise<ApiResult<
   const supabase = getSupabaseClient();
   if (!supabase) return failure('configuration_error');
   try {
-    const { data, error } = await supabase.from('webinar_proofs').select('*').eq('seminar_id', seminarId).order('submitted_at');
+    const { data, error } = await supabase.from('webinar_proofs').select(WEBINAR_PROOF_COLUMNS).eq('seminar_id', seminarId).order('submitted_at');
     if (error) return failure(apiError(error));
     if (!Array.isArray(data)) return failure('network');
     return signProofRows(supabase, data);

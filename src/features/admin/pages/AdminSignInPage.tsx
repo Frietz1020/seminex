@@ -53,9 +53,9 @@ export default function AdminSignInPage() {
   return (
     <div className="min-h-dvh bg-cream-50 md:flex">
       <BrandPanel
-        message="Governance and administration for student organizations."
+        message="Governance and administration for student organizations"
         supportingText="Faculty advisers review officer appointments and help guide recognized CCS organizations."
-        footer="Gordon College · College of Computer Studies"
+        footer="College of Computer Studies, Gordon College"
       />
 
       <main className="flex min-h-dvh flex-1 items-center justify-center px-5 py-8 sm:px-10 md:py-12">
@@ -73,7 +73,7 @@ export default function AdminSignInPage() {
             {failure === 'invalid_credentials' && <Alert variant="error" icon="warning" title="Authentication failed">Invalid faculty credentials. Check your email and password.</Alert>}
             {failure === 'network' && online && <Alert variant="error" icon="warning" title="Connection problem">Seminex could not be reached. Check your connection and try again.</Alert>}
             {failure === 'not_adviser' && <Alert variant="error" icon="warning" title="Faculty adviser access required">This account does not have faculty adviser access.</Alert>}
-            {failure !== null && failure !== 'invalid_credentials' && failure !== 'network' && failure !== 'not_adviser' && <Alert variant="error" icon="warning" title="Sign in failed">Something went wrong. Try again.</Alert>}
+            {failure !== null && failure !== 'invalid_credentials' && failure !== 'network' && failure !== 'not_adviser' && <Alert variant="error" icon="warning" title="Sign in failed">We could not verify your faculty credentials right now. Check your connection and try again.</Alert>}
           </div>
 
           <form noValidate onSubmit={submit} aria-busy={pending} className="space-y-5 rounded-2xl border border-border-subtle bg-surface-card p-5 md:p-7">

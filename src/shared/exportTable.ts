@@ -1,18 +1,21 @@
+import { saveBlob } from './saveBlob';
+
 export type ExportFormat = 'csv' | 'md' | 'xlsx';
 
 export type CellValue = string | number | null | undefined;
 
-function triggerDownload(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
+const CSV_FORMULA_PREFIX = /^[=+\-@\t\r]|^\s+[=+\-@]/;
+const XML_ILLEGAL_CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g;
+
+function sanitizeCsvCell(value: CellValue): string {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  const text = String(value);
+  return CSV_FORMULA_PREFIX.test(text) ? `'${text}` : text;
 }
 
-function buildCsv(rows: CellValue[][]): Blob {
-  const quote = (value: CellValue) => `"${String(value ?? '').replaceAll('"', '""')}"`;
+export function buildCsv(rows: CellValue[][]): Blob {
+  const quote = (value: CellValue) => `"${sanitizeCsvCell(value).replaceAll('"', '""')}"`;
   const text = rows.map((row) => row.map(quote).join(',')).join('\r\n');
   return new Blob(['\uFEFF', text], { type: 'text/csv;charset=utf-8' });
 }
@@ -38,8 +41,9 @@ function buildMarkdown(rows: CellValue[][]): Blob {
 
 // ---- Minimal standards-compliant OOXML (.xlsx) generator (zero dependencies) ----
 
-function xmlEscape(value: string): string {
+export function xmlEscape(value: string): string {
   return value
+    .replace(XML_ILLEGAL_CONTROL_CHARS, '')
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
@@ -158,7 +162,10 @@ function makeStoredZip(entries: Array<{ name: string; content: string }>): Uint8
 }
 
 function buildXlsx(rows: CellValue[][], sheetName: string): Blob {
-  const safeSheet = xmlEscape(sheetName.replace(/[\\/?*[\]:]/g, '').slice(0, 31) || 'Export');
+  const safeSheet = xmlEscape(
+    sheetName.replace(XML_ILLEGAL_CONTROL_CHARS, '').replace(/[\\/?*[\]:]/g, '').slice(0, 31) ||
+      'Export',
+  );
   const sheetRows = rows
     .map((row, rowIdx) => {
       const rNum = rowIdx + 1;
@@ -252,12 +259,12 @@ export function exportTable(
 ) {
   const cleanBase = baseFilename.replace(/\.(csv|md|xlsx)$/i, '');
   if (format === 'csv') {
-    triggerDownload(buildCsv(rows), `${cleanBase}.csv`);
+    saveBlob(buildCsv(rows), `${cleanBase}.csv`);
     return;
   }
   if (format === 'md') {
-    triggerDownload(buildMarkdown(rows), `${cleanBase}.md`);
+    saveBlob(buildMarkdown(rows), `${cleanBase}.md`);
     return;
   }
-  triggerDownload(buildXlsx(rows, sheetName), `${cleanBase}.xlsx`);
+  saveBlob(buildXlsx(rows, sheetName), `${cleanBase}.xlsx`);
 }

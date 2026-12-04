@@ -20,7 +20,7 @@ export function BottomNav({ items = NAV_ITEMS }: { items?: readonly NavItem[] })
             to={item.to}
             aria-label={item.label}
             aria-current={active ? 'page' : undefined}
-            className="flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5"
+            className="flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 transition-transform duration-150 ease-out motion-safe:active:scale-[0.97]"
           >
             <span
               className={cx(

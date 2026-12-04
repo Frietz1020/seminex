@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { api, type OrgIdentity } from '../../../api/client';
-import { Dialog } from '../../ui/Dialog';
+import type { OrgIdentity } from '../../../api/client';
 import { Icon } from '../../ui/Icon';
 import { cx } from '../../ui/cx';
-import { orgActionPrimary, orgActionTonal } from '../../../features/org/orgActionStyles';
-import { Spinner } from '../../ui/Spinner';
 import { BrandMark } from '../BrandMark';
+import { SignOutDialog } from '../SignOutDialog';
 import { isNavItemActive, type NavItem } from '../navItems';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 
@@ -25,20 +23,12 @@ export function OrgSidebar({
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
   const adviser = identity?.role === 'adviser';
-
-  async function signOut() {
-    if (signingOut) return;
-    setSigningOut(true);
-    await api.signOut();
-    navigate('/organization/sign-in', { replace: true });
-  }
 
   return (
     <aside
       className={cx(
-        'fixed left-0 top-0 z-50 hidden h-dvh flex-col border-r border-border-subtle bg-surface-card pb-space-lg pt-space-md transition-[width] duration-200 lg:flex',
+        'fixed left-0 top-0 z-50 hidden h-dvh flex-col border-r border-border-subtle bg-surface-card pb-space-lg pt-space-md lg:flex',
         collapsed ? 'w-[72px]' : adviser ? 'w-72' : 'w-64',
       )}
     >
@@ -52,7 +42,7 @@ export function OrgSidebar({
           <BrandMark size={collapsed ? 34 : 38} />
           {!collapsed && (
             <div className="flex min-w-0 flex-col">
-              <span className="truncate font-title-md text-title-md tracking-tight text-primary">Seminex</span>
+              <span className="truncate font-title-md text-title-md text-primary">Seminex</span>
               <span className="truncate font-caption text-caption text-text-subtle">
                 {adviser ? 'Faculty adviser portal' : 'Organization portal'}
               </span>
@@ -101,7 +91,7 @@ export function OrgSidebar({
           {adviser ? (
             <div className="flex flex-col gap-0.5 rounded-xl bg-surface-container p-space-md">
               <span className="font-body-sm-medium text-body-sm-medium text-on-surface">
-                {identity?.organization.department ?? 'Gordon College · CCS'}
+                {identity?.organization.department ?? 'Gordon College, CCS'}
               </span>
               <span className="font-caption text-caption text-text-secondary">Faculty adviser</span>
             </div>
@@ -127,19 +117,12 @@ export function OrgSidebar({
         </button>
       </div>
 
-      <Dialog
+      <SignOutDialog
         open={confirmingSignOut}
         onClose={() => setConfirmingSignOut(false)}
-        title="Sign out of Seminex?"
-      >
-        <div className="mt-space-md flex flex-col gap-space-md">
-          <p className="font-body-sm text-body-sm text-text-secondary">Signing out ends this organization session on this device.</p>
-          <div className="flex flex-col-reverse gap-space-sm sm:flex-row sm:justify-end">
-            <button type="button" onClick={() => setConfirmingSignOut(false)} className={orgActionTonal}>Cancel</button>
-            <button type="button" onClick={() => void signOut()} disabled={signingOut} className={orgActionPrimary}>{signingOut && <Spinner />}{signingOut ? 'Signing out…' : 'Sign out'}</button>
-          </div>
-        </div>
-      </Dialog>
+        description="Signing out ends this organization session on this device."
+        onSignedOut={() => navigate('/organization/sign-in', { replace: true })}
+      />
     </aside>
   );
 }

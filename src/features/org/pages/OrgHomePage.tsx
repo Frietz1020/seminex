@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, type OrgSeminar, type SeminarDraft } from '../../../api/client';
 import { PageContainer } from '../../../components/shell/PageContainer';
@@ -8,20 +8,17 @@ import { ProgressBar } from '../../../components/ui/ProgressBar';
 import { LoadingRegion, RetryButton, Skeleton, StateMessage } from '../../../components/ui/StateMessage';
 import { useNow } from '../../../hooks/useNow';
 import { useResource } from '../../../hooks/useResource';
+import { formatMediumDateTime } from '../../../shared/format';
 import { useOrgIdentity } from '../../../session/OrgIdentityProvider';
 import { OrgStatusBadge } from '../components/OrgStatusBadge';
 import { getDraftReadiness } from '../readiness';
 import { getOrgLifecycle, isOrgRecentlyFinished } from '../seminarStatus';
 
-function dateTime(value: string) {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
-}
-
 function SeminarCard({ seminar, now }: { seminar: OrgSeminar; now: number }) {
   const status = getOrgLifecycle(seminar, now);
   const remaining = Math.max(0, seminar.capacity - seminar.registeredCount);
   return (
-    <article className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-card transition hover:shadow-card-hover">
+    <article className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-card transition-shadow duration-150 hover:shadow-card-hover">
       <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-surface-container-low">
         {seminar.imageUrl ? (
           <img src={seminar.imageUrl} alt="" className="h-full w-full object-cover" />
@@ -39,7 +36,7 @@ function SeminarCard({ seminar, now }: { seminar: OrgSeminar; now: number }) {
           <div className="mt-space-sm flex flex-col gap-1.5 font-body-sm text-body-sm text-text-secondary">
             <p className="flex items-start gap-2 tabular-nums">
               <Icon name="schedule" size={16} className="mt-0.5 shrink-0" />
-              {dateTime(seminar.startsAt)}
+              {formatMediumDateTime(seminar.startsAt)}
             </p>
             <p className="flex items-start gap-2">
               <Icon name="location_on" size={16} className="mt-0.5 shrink-0" />
@@ -91,7 +88,7 @@ function AttentionDraft({ draft }: { draft: SeminarDraft }) {
   return (
     <Link
       to={`/org/seminars/${draft.id}/edit`}
-      className="flex flex-col justify-between gap-space-md px-space-lg py-space-md transition hover:bg-surface-container-low sm:flex-row sm:items-center"
+      className="flex flex-col justify-between gap-space-md px-space-lg py-space-md transition-colors duration-150 hover:bg-surface-container-low sm:flex-row sm:items-center"
     >
       <div className="flex min-w-0 items-start gap-space-md">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface-container-low text-primary">
@@ -120,6 +117,10 @@ function AttentionDraft({ draft }: { draft: SeminarDraft }) {
 }
 
 export default function OrgHomePage() {
+  useEffect(() => {
+    document.title = 'Organization home - Seminex';
+  }, []);
+
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState(false);
@@ -129,9 +130,18 @@ export default function OrgHomePage() {
   if (now === null) {
     return (
       <PageContainer>
-        <p role="status" className="font-body-sm text-body-sm text-text-secondary">
-          Loading current seminar times…
-        </p>
+        <LoadingRegion label="Loading current seminar times…" className="flex flex-col gap-space-xl">
+          <div className="flex flex-col justify-between gap-space-lg md:flex-row md:items-end">
+            <Skeleton className="h-10 w-64 max-w-full" />
+            <Skeleton className="h-11 w-40 rounded-lg" />
+          </div>
+          <div className="grid gap-space-md sm:grid-cols-2 xl:grid-cols-4">
+            {[0, 1, 2, 3].map((key) => (
+              <Skeleton key={key} className="h-32 rounded-xl" />
+            ))}
+          </div>
+          <Skeleton className="h-64 w-full rounded-xl" />
+        </LoadingRegion>
       </PageContainer>
     );
   }
@@ -224,7 +234,7 @@ export default function OrgHomePage() {
               <Link
                 key={metric.label}
                 to={metric.to}
-                className="group flex flex-col justify-between gap-space-sm p-space-lg transition hover:bg-surface-container-low"
+                className="group flex flex-col justify-between gap-space-sm p-space-lg transition-colors duration-150 hover:bg-surface-container-low"
               >
                 <span className="font-body-sm-medium text-body-sm-medium text-text-secondary group-hover:text-primary">
                   {metric.label}
@@ -242,7 +252,7 @@ export default function OrgHomePage() {
             >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-space-lg py-space-md">
                 <div className="flex items-center gap-space-sm">
-                  <span className="h-2.5 w-2.5 rounded-full bg-secondary" />
+                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-secondary" />
                   <h2 id="attention-heading" className="font-headline-sm text-headline-sm text-on-surface">
                     Drafts needing attention
                   </h2>
@@ -287,7 +297,7 @@ export default function OrgHomePage() {
                         {seminar.title}
                       </h3>
                       <p className="mt-0.5 font-caption text-caption tabular-nums text-text-secondary">
-                        {seminar.registeredCount} of {seminar.capacity} registered · {seminar.venue}
+                        {seminar.registeredCount} of {seminar.capacity} registered, {seminar.venue}
                       </p>
                     </div>
                     <Link
@@ -352,14 +362,14 @@ export default function OrgHomePage() {
                   <Link
                     key={seminar.id}
                     to={`/org/my-seminars/${seminar.id}`}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface-card p-space-md transition hover:border-primary hover:shadow-card-hover"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface-card p-space-md transition-[border-color,box-shadow] duration-150 hover:border-primary hover:shadow-card-hover"
                   >
                     <span className="min-w-0">
                       <span className="block truncate font-body-sm-medium text-body-sm-medium text-on-surface">
                         {seminar.title}
                       </span>
                       <span className="mt-1 block font-caption text-caption tabular-nums text-text-secondary">
-                        Finished {dateTime(seminar.endsAt)}
+                        Finished {formatMediumDateTime(seminar.endsAt)}
                       </span>
                     </span>
                     <Icon name="arrow_forward" size={18} className="shrink-0 text-primary" />

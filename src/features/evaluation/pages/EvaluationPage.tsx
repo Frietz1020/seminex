@@ -121,7 +121,7 @@ export default function EvaluationPage() {
         <nav aria-label="Breadcrumb">
           <ol className="flex items-center gap-space-xs font-caption text-caption text-text-secondary">
             <li>
-              <Link to="/my-seminars" className="rounded underline-offset-2 hover:text-primary hover:underline">
+              <Link to="/my-seminars" className="inline-flex min-h-11 items-center rounded underline-offset-2 hover:text-primary hover:underline">
                 My seminars
               </Link>
             </li>
@@ -133,10 +133,6 @@ export default function EvaluationPage() {
             </li>
           </ol>
         </nav>
-        <span className="inline-flex w-fit items-center gap-space-xs rounded-full bg-status-finished-container px-3 py-1 font-label-sm text-label-sm uppercase text-status-finished">
-          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-status-finished" />
-          Mandatory clearance
-        </span>
       </div>
 
       {seminar.state.status === 'loading' && (
@@ -167,7 +163,7 @@ export default function EvaluationPage() {
         </StateMessage>
       )}
 
-      {now === null && <StateMessage icon="schedule" title="Current seminar time is unavailable">Reconnect to load authoritative seminar time before checking evaluation eligibility.</StateMessage>}
+      {seminar.state.status !== 'loading' && now === null && <StateMessage icon="schedule" title="Current seminar time is unavailable">Reconnect to load authoritative seminar time before checking evaluation eligibility.</StateMessage>}
 
       {item && !item.registration && (
         <StateMessage

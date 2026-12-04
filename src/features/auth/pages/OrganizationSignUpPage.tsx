@@ -23,11 +23,11 @@ import { useSession } from '../../../session/useSession';
 import { sanitizeMiddleInitial, validateNewPassword, validateRequiredName, validateSelection, validateStudentId } from '../validation';
 
 type Step = 1 | 2 | 3;
-type Values = { studentId: string; firstName: string; lastName: string; middleInitial: string; program: string; yearLevel: string; block: string; password: string; confirmPassword: string; organization: string; role: string };
+type Values = { studentId: string; firstName: string; lastName: string; middleInitial: string; program: string; yearLevel: string; block: string; password: string; organization: string; role: string };
 type Field = keyof Values;
 type Errors = Partial<Record<Field, string>>;
 
-const INITIAL: Values = { studentId: '', firstName: '', lastName: '', middleInitial: '', program: '', yearLevel: '', block: '', password: '', confirmPassword: '', organization: '', role: '' };
+const INITIAL: Values = { studentId: '', firstName: '', lastName: '', middleInitial: '', program: '', yearLevel: '', block: '', password: '', organization: '', role: '' };
 const ROLES = [
   'President', 'Vice President', 'Secretary / Documentation Officer', 'Treasurer', 'Auditor',
   'Committee Head / Event Director', 'Public Relations Officer',
@@ -42,7 +42,6 @@ function validate(field: Field, values: Values): string | undefined {
     case 'yearLevel': return validateSelection(values.yearLevel, 'Year level');
     case 'block': return validateSelection(values.block, 'Block');
     case 'password': return validateNewPassword(values.password);
-    case 'confirmPassword': return values.confirmPassword === values.password ? undefined : 'Passwords do not match.';
     case 'organization': return validateSelection(values.organization, 'Organization');
     case 'role': return validateSelection(values.role, 'Role');
     default: return undefined;
@@ -69,44 +68,49 @@ export default function OrganizationSignUpPage() {
   const { state: orgState, reload: reloadOrgs } = useResource(() => api.listOrganizations(), 'organizations');
   const organizations = orgState.status === 'success' ? orgState.data.map((item) => ({ value: item.id, label: item.name })) : [];
   const [step, setStep] = useState<Step>(applicantSession ? 3 : verifiedIncompleteSignup ? 2 : 1);
-  const [values, setValues] = useState<Values>(() => ({
-    ...INITIAL,
-    ...(verifiedIncompleteSignup && session ? { studentId: session.studentId } : {}),
-  }));
+  const [edits, setEdits] = useState<Partial<Values>>({});
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<ApiErrorCode | null>(null);
   const [pending, setPending] = useState(false);
   const [otpVerified, setOtpVerified] = useState(verifiedIncompleteSignup);
   const [otpError, setOtpError] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [termsError, setTermsError] = useState('');
+  const consentRef = useRef<HTMLInputElement>(null);
   const offlineRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { document.title = 'Organization sign up - Seminex'; }, []);
 
-  useEffect(() => {
-    if (!applicantSession || applicantProfile.state.status !== 'success' || !applicantProfile.state.data) return;
-    const profile = applicantProfile.state.data;
-    setValues((current) => ({
-      ...current,
-      studentId: profile.studentId,
-      firstName: profile.firstName,
-      lastName: profile.lastName,
-      middleInitial: profile.middleInitial,
-      program: profile.program,
-      yearLevel: String(profile.yearLevel),
-      block: profile.block,
-    }));
-    setStep(3);
-  }, [applicantSession, applicantProfile.state]);
+  const loadedApplicantProfile =
+    applicantSession && applicantProfile.state.status === 'success'
+      ? applicantProfile.state.data
+      : null;
+
+  const values: Values = {
+    ...INITIAL,
+    ...(verifiedIncompleteSignup && session ? { studentId: session.studentId } : {}),
+    ...(loadedApplicantProfile
+      ? {
+          studentId: loadedApplicantProfile.studentId,
+          firstName: loadedApplicantProfile.firstName,
+          lastName: loadedApplicantProfile.lastName,
+          middleInitial: loadedApplicantProfile.middleInitial,
+          program: loadedApplicantProfile.program,
+          yearLevel: String(loadedApplicantProfile.yearLevel),
+          block: loadedApplicantProfile.block,
+        }
+      : {}),
+    ...edits,
+  };
 
   function setField(field: Field, value: string) {
     const next = { ...values, [field]: value };
-    setValues(next);
+    setEdits((current) => ({ ...current, [field]: value }));
     if (field === 'studentId' && value !== values.studentId) {
       setOtpVerified(false);
       setOtpError('');
     }
     if (errors[field]) setErrors((current) => ({ ...current, [field]: validate(field, next) }));
-    if (field === 'password' && values.confirmPassword) setErrors((current) => ({ ...current, confirmPassword: validate('confirmPassword', next) }));
   }
 
   function validateFields(fields: Field[]): boolean {
@@ -119,7 +123,7 @@ export default function OrganizationSignUpPage() {
   function continueStep(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (step === 1) {
-      if (!validateFields(['studentId', 'password', 'confirmPassword'])) return;
+      if (!validateFields(['studentId', 'password'])) return;
       if (!otpVerified) {
         setOtpError('Send and verify an OTP to continue.');
         return;
@@ -134,6 +138,11 @@ export default function OrganizationSignUpPage() {
   async function submitRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!validateFields(['organization', 'role'])) return;
+    if (!acceptedTerms) {
+      setTermsError('Agree to the Terms of Use and Privacy Policy before submitting.');
+      consentRef.current?.focus();
+      return;
+    }
     if (!applicantSession && !otpVerified) {
       setOtpError('Verify the OTP before creating your organization request.');
       setStep(1);
@@ -178,12 +187,12 @@ export default function OrganizationSignUpPage() {
   const organizationLabel = organizations.find((item) => item.value === values.organization)?.label;
   const identityName = [values.firstName, values.middleInitial && `${values.middleInitial}.`, values.lastName].filter(Boolean).join(' ');
   const personalFields: Field[] = ['firstName', 'lastName', 'program', 'yearLevel', 'block'];
-  const stepTitle = step === 1 ? 'Create Officer Account' : step === 2 ? 'Personal Information' : 'Your Organization';
+  const stepTitle = step === 1 ? 'Create officer account' : step === 2 ? 'Personal details' : 'Organization details';
 
   return (
     <div className="min-h-dvh bg-cream-50 md:flex">
       <BrandPanel
-        message="Create and streamline your organization's seminars with Seminex."
+        message="Create and streamline your organization's seminars with Seminex"
         supportingText="Coordinate events, manage registrations, and support student participation in one place."
       />
 
@@ -218,9 +227,9 @@ export default function OrganizationSignUpPage() {
           {failure === 'network' && online && <div className="mb-4"><Alert variant="error" icon="warning" title="Connection problem">Seminex could not be reached. Check your connection and try again.</Alert></div>}
 
           {applicantSession && (applicantProfile.state.status === 'loading' || (applicantProfile.state.status === 'success' && !applicantProfile.state.data)) ? (
-            <p role="status" className="rounded-xl border border-border-subtle bg-surface-card p-5 text-sm text-charcoal-700">Loading your applicant profile…</p>
+            <p role="status" className="rounded-xl border border-border-subtle bg-surface-card p-5 text-sm text-charcoal-700">Loading your student profile…</p>
           ) : applicantSession && applicantProfile.state.status === 'error' ? (
-            <InlineError onRetry={applicantProfile.reload}>Your applicant profile could not be loaded.</InlineError>
+            <InlineError onRetry={applicantProfile.reload}>Your student profile could not be loaded.</InlineError>
           ) : step === 1 ? (
             <form noValidate onSubmit={continueStep} className="space-y-5 rounded-2xl border border-border-subtle bg-surface-card p-5 md:p-6">
               <section className="space-y-4">
@@ -228,7 +237,6 @@ export default function OrganizationSignUpPage() {
                 <StudentIdField id="org-signup-student-id" value={values.studentId} error={errors.studentId} onChange={(value) => setField('studentId', value)} onBlur={() => setErrors((current) => ({ ...current, studentId: validate('studentId', values) }))} />
                 <OtpField key={values.studentId} id="org-signup-otp" studentId={values.studentId} password={values.password} verified={otpVerified} onVerifiedChange={(verified) => { setOtpVerified(verified); if (verified) setOtpError(''); }} />
                 <div><PasswordField id="org-signup-password" label="Account password" required autoComplete="new-password" value={values.password} error={errors.password} onChange={(value) => setField('password', value)} onBlur={() => setErrors((current) => ({ ...current, password: validate('password', values) }))} /><PasswordRules password={values.password} /></div>
-                <div><PasswordField id="org-signup-confirm" label="Confirm password" required autoComplete="new-password" value={values.confirmPassword} error={errors.confirmPassword} onChange={(value) => setField('confirmPassword', value)} onBlur={() => setErrors((current) => ({ ...current, confirmPassword: validate('confirmPassword', values) }))} /></div>
               </section>
               {!otpVerified && otpError && <p role="alert" className="text-sm font-medium text-danger-ink">{otpError}</p>}
               <Button type="submit" icon={<Icon name="arrow_forward" size={16} />}>Continue to personal information</Button>
@@ -250,21 +258,67 @@ export default function OrganizationSignUpPage() {
             </form>
           ) : (
             <form noValidate onSubmit={submitRequest} className="space-y-5 rounded-2xl border border-border-subtle bg-surface-card p-5 md:p-6">
-              <div className="border-b border-border-subtle pb-3"><h2 className="font-heading text-lg font-bold text-charcoal-900">Your Organization</h2><p className="mt-1 text-sm text-charcoal-700">Choose the organization and appointed role you represent.</p></div>
-              <div className="rounded-xl bg-surface-container-low p-4"><p className="font-caption text-caption font-semibold text-text-subtle">Account identity</p><p className="mt-1 font-semibold text-charcoal-900">{identityName || 'Your name'} · {values.studentId || 'Student ID'}</p><p className="mt-1 text-sm text-text-secondary">{values.program ? programLabel(values.program as Program) : 'Program'} · {values.yearLevel ? yearLevelLabel(Number(values.yearLevel) as YearLevel) : 'Year level'} · {values.block ? blockLabel(values.block as Block) : 'Block'}</p></div>
+              <div className="border-b border-border-subtle pb-3"><h2 className="font-heading text-lg font-bold text-charcoal-900">Your organization</h2><p className="mt-1 text-sm text-charcoal-700">Choose the organization and appointed role you represent.</p></div>
+              <div className="rounded-xl bg-surface-container-low p-4"><p className="font-caption text-caption font-semibold text-text-subtle">Account identity</p><p className="mt-1 font-semibold text-charcoal-900">{identityName || 'Your name'}, {values.studentId || 'Student ID'}</p><p className="mt-1 text-sm text-text-secondary">{values.program ? programLabel(values.program as Program) : 'Program'}, {values.yearLevel ? yearLevelLabel(Number(values.yearLevel) as YearLevel) : 'Year level'}, {values.block ? blockLabel(values.block as Block) : 'Block'}</p></div>
               {orgState.status === 'error' && <InlineError onRetry={reloadOrgs}>Organizations could not be loaded.</InlineError>}
               <SelectField id="org-signup-organization" label="Student organization" required placeholder={orgState.status === 'loading' ? 'Loading organizations' : 'Select your organization'} disabled={orgState.status !== 'success'} options={organizations} value={values.organization} error={errors.organization} onChange={(value) => setField('organization', value)} />
               <SelectField id="org-signup-role" label="Constitutional role" required placeholder="Select your official role" options={ROLES} value={values.role} error={errors.role} onChange={(value) => setField('role', value)} />
               <div><label className="mb-2 block text-sm font-semibold text-charcoal-900">Term / Academic Year</label><div className="rounded-control border border-charcoal-200 bg-cream-50 px-3.5 py-3 text-sm text-charcoal-700">{period ? `Academic Year ${period.academicYear}` : 'Checking academic calendar…'}</div></div>
               <div className="rounded-xl border border-charcoal-300 bg-surface-card p-4 text-sm leading-relaxed text-charcoal-900"><strong className="block">Adviser approval</strong>Your adviser reviews your request. Until it is approved, you can use the participant portal only.</div>
               <div className="rounded-xl bg-surface-container-low p-4"><p className="font-caption text-caption font-semibold text-text-subtle">Request summary</p><div className="mt-2 flex justify-between gap-3 text-sm"><span className="text-text-secondary">Selected organization</span><strong className="text-right text-charcoal-900">{organizationLabel || 'Not selected'}</strong></div><div className="mt-2 flex justify-between gap-3 text-sm"><span className="text-text-secondary">Appointed role</span><strong className="text-right text-maroon">{values.role || 'Not selected'}</strong></div></div>
+              <div className="rounded-xl border border-border-subtle bg-surface-container-low p-3">
+                <label
+                  htmlFor="org-signup-consent"
+                  className="flex min-h-11 cursor-pointer items-start gap-3 py-1 text-sm leading-relaxed text-charcoal-700"
+                >
+                  <input
+                    ref={consentRef}
+                    id="org-signup-consent"
+                    type="checkbox"
+                    checked={acceptedTerms}
+                    disabled={pending}
+                    aria-invalid={termsError ? true : undefined}
+                    aria-describedby={termsError ? 'org-signup-consent-error' : undefined}
+                    onChange={(event) => {
+                      setAcceptedTerms(event.target.checked);
+                      if (event.target.checked) setTermsError('');
+                    }}
+                    className="mt-1 h-5 w-5 shrink-0 rounded border-charcoal-300 accent-maroon"
+                  />
+                  <span>
+                    I agree to the{' '}
+                    <Link
+                      to="/terms"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-maroon underline underline-offset-2 hover:text-maroon-dark"
+                    >
+                      Terms of Use
+                    </Link>{' '}
+                    and{' '}
+                    <Link
+                      to="/privacy"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-maroon underline underline-offset-2 hover:text-maroon-dark"
+                    >
+                      Privacy Policy
+                    </Link>
+                    , and confirm that my organization and role are correct.
+                  </span>
+                </label>
+                {termsError && (
+                  <p id="org-signup-consent-error" role="alert" className="mt-1 text-sm font-medium text-danger-ink">
+                    {termsError}
+                  </p>
+                )}
+              </div>
               <Button type="submit" loading={pending} loadingLabel="Creating request...">{applicantSession ? 'Send organization access request' : 'Create account and send request'}</Button>
               {!applicantSession && <Button variant="secondary" disabled={pending} icon={<Icon name="arrow_back" size={16} />} onClick={() => setStep(2)}>Back to personal information</Button>}
-              <p className="flex items-start gap-2 text-xs leading-relaxed text-text-secondary"><Icon name="error" size={16} className="mt-0.5 text-maroon" />By continuing, you confirm that your organization and role are correct.</p>
             </form>
           )}
           <p className="mt-5 text-center text-sm text-charcoal-700">Already have an account? <Link to="/organization/sign-in" className="font-semibold text-maroon hover:underline">Sign in</Link></p>
-          <p className="mt-5 text-center text-xs text-charcoal-500">Gordon College Olongapo · CCS Gordon College</p>
+          <p className="mt-5 text-center text-xs text-charcoal-500">College of Computer Studies, Gordon College Olongapo</p>
         </div>
       </main>
     </div>

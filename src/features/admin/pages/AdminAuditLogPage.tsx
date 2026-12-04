@@ -1,15 +1,18 @@
-import { useMemo, useState } from 'react';
-import type {
-  ApiResult,
-  AdviserDirectoryMember,
-  OrgRequest,
-  ScanLedgerEntry,
-} from '../../../api/client';
+import { useEffect, useMemo, useState } from 'react';
+import type { AdviserAuditEvent, ApiResult } from '../../../api/client';
 import { api } from '../../../api/client';
 import { PageContainer } from '../../../components/shell/PageContainer';
 import { ExportMenu } from '../../../components/ui/ExportMenu';
 import { Icon } from '../../../components/ui/Icon';
+import { DateTimePicker } from '../../../components/ui/DateTimePicker';
+import { SelectMenu } from '../../../components/ui/SelectMenu';
 import { exportTable, type ExportFormat } from '../../../shared/exportTable';
+import {
+  formatMediumDate,
+  formatMediumDateTime,
+  formatShortTime,
+  getInitials,
+} from '../../../shared/format';
 import {
   LoadingRegion,
   RetryButton,
@@ -23,219 +26,40 @@ type ActionKey =
   | 'all'
   | 'removed'
   | 'corrected'
+  | 'cert_regenerated'
   | 'ended'
   | 'cancelled'
   | 'approved'
-  | 'rejected'
-  | 'reassigned';
+  | 'rejected';
 
-type AuditEvent = {
-  id: string;
-  at: string;
-  actionKey: Exclude<ActionKey, 'all' | 'reassigned'> | 'request' | 'appointed' | 'draft';
-  action: string;
-  actor: string;
-  role: string;
-  target: string;
-  targetId: string;
-  context: string;
-  reason: string;
-};
+type AuditEvent = AdviserAuditEvent;
 
 const actions: { id: ActionKey; label: string }[] = [
   { id: 'all', label: 'All Actions' },
   { id: 'removed', label: 'Removed Attendee' },
   { id: 'corrected', label: 'Corrected Attendance' },
+  { id: 'cert_regenerated', label: 'Regenerated Certificate' },
   { id: 'ended', label: 'Ended Seminar' },
   { id: 'cancelled', label: 'Cancelled Seminar' },
   { id: 'approved', label: 'Approved Member' },
   { id: 'rejected', label: 'Rejected Access' },
-  { id: 'reassigned', label: 'Position Reassigned' },
 ];
 
-const dateTime = (value: string) =>
-  new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
-    new Date(value),
-  );
-
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase();
-
 async function loadAuditEvents(): Promise<ApiResult<AuditEvent[]>> {
-  const [requests, members, listing] = await Promise.all([
-    api.listAdviserOrgRequests(),
-    api.listAdviserOrgMembers(),
-    api.listOrgSeminars({ seminars: { pageSize: 999 }, drafts: { pageSize: 999 } }),
-  ]);
-  for (const result of [requests, members, listing]) {
-    if (!result.ok) return result;
-  }
-  if (!requests.ok || !members.ok || !listing.ok) {
-    return { ok: false, error: { code: 'network' } };
-  }
-  const seminarRecords = await Promise.all(
-    listing.data.seminars.items.map(async (seminar) => {
-      const [ledger, roster] = await Promise.all([
-        api.listLedger(seminar.id),
-        api.listOrgRoster(seminar.id),
-      ]);
-      if (!ledger.ok) return ledger;
-      if (!roster.ok) return roster;
-      return {
-        ok: true as const,
-        data: { seminar, ledger: ledger.data, roster: roster.data },
-      };
-    }),
-  );
-  for (const result of seminarRecords) {
-    if (!result.ok) return result;
-  }
-
-  const events: AuditEvent[] = [];
-  const byId = new Map(listing.data.seminars.items.map((seminar) => [seminar.id, seminar]));
-
-  requests.data.forEach((request: OrgRequest) => {
-    events.push({
-      id: `${request.id}:submitted`,
-      at: request.requestedAt,
-      actionKey: 'request',
-      action: 'Access Request Submitted',
-      actor: request.fullName,
-      role: 'Organization applicant',
-      target: request.position,
-      targetId: request.studentId,
-      context: byId.get(request.organizationId)?.title ?? request.organizationId,
-      reason: request.statement ?? 'No statement provided.',
-    });
-    if (request.decidedAt && (request.status === 'approved' || request.status === 'rejected')) {
-      events.push({
-        id: `${request.id}:decision`,
-        at: request.decidedAt,
-        actionKey: request.status,
-        action: request.status === 'approved' ? 'Approved Member' : 'Rejected Access',
-        actor: 'Faculty adviser',
-        role: 'Faculty adviser',
-        target: request.fullName,
-        targetId: request.studentId,
-        context: request.position,
-        reason: request.decisionNote ?? 'No decision note recorded.',
-      });
-    }
-  });
-
-  members.data
-    .filter((member: AdviserDirectoryMember) => member.category === 'member')
-    .forEach((member) => {
-      events.push({
-        id: `${member.id}:appointed`,
-        at: member.appointedAt,
-        actionKey: 'appointed',
-        action: 'Officer Appointment Recorded',
-        actor: 'Faculty adviser',
-        role: 'Faculty adviser',
-        target: member.fullName,
-        targetId: member.studentId ?? member.email,
-        context: member.position,
-        reason: 'Appointment date recorded in the organization roster.',
-      });
-    });
-
-  listing.data.drafts.items.forEach((draft) => {
-    events.push({
-      id: `${draft.id}:created`,
-      at: draft.createdAt,
-      actionKey: 'draft',
-      action: 'Seminar Draft Created',
-      actor: draft.createdByOfficerId,
-      role: 'Organization officer',
-      target: draft.details.title || 'Untitled seminar',
-      targetId: draft.id,
-      context: 'Unpublished seminar draft',
-      reason: 'Draft creation timestamp.',
-    });
-  });
-
-  seminarRecords.forEach((result) => {
-    if (!result.ok) return;
-    const { seminar, ledger, roster } = result.data;
-    ledger.forEach((entry: ScanLedgerEntry) => {
-      events.push({
-        id: entry.id,
-        at: entry.clientTimestamp ?? entry.at,
-        actionKey: entry.kind === 'correction' ? 'corrected' : 'request',
-        action:
-          entry.kind === 'correction'
-            ? 'Corrected Attendance'
-            : `Attendance ${entry.kind.replace('_', ' ')}`,
-        actor: entry.officerName,
-        role: 'Organization officer',
-        target: entry.studentId,
-        targetId: entry.studentId,
-        context: seminar.title,
-        reason: entry.reason ?? `${entry.method.toUpperCase()} scan.`,
-      });
-    });
-    roster
-      .filter((registration) => registration.removal)
-      .forEach((registration) => {
-        const removal = registration.removal!;
-        events.push({
-          id: `${registration.id}:removed`,
-          at: removal.at,
-          actionKey: 'removed',
-          action: 'Removed Attendee',
-          actor: removal.officerName,
-          role: 'Organization officer',
-          target: `${registration.firstName} ${registration.lastName}`,
-          targetId: registration.studentId,
-          context: seminar.title,
-          reason: removal.note || removal.reason,
-        });
-      });
-    if (seminar.endedEarlyAt) {
-      events.push({
-        id: `${seminar.id}:ended`,
-        at: seminar.endedEarlyAt,
-        actionKey: 'ended',
-        action: 'Ended Seminar',
-        actor: 'Organization officer',
-        role: 'Officer recorded on seminar',
-        target: seminar.title,
-        targetId: seminar.reference,
-        context: 'Seminar lifecycle',
-        reason: 'Seminar was ended before its scheduled close.',
-      });
-    }
-    if (seminar.cancellation) {
-      events.push({
-        id: `${seminar.id}:cancelled`,
-        at: seminar.cancellation.at,
-        actionKey: 'cancelled',
-        action: 'Cancelled Seminar',
-        actor: seminar.cancellation.officerName,
-        role: 'Organization officer',
-        target: seminar.title,
-        targetId: seminar.reference,
-        context: 'Seminar lifecycle',
-        reason: seminar.cancellation.reason,
-      });
-    }
-  });
-
+  const result = await api.listAdviserAuditEvents();
+  if (!result.ok) return result;
   return {
     ok: true,
-    data: events.sort((a, b) => b.at.localeCompare(a.at)),
-    fromCache: listing.fromCache,
+    data: result.data.items,
+    fromCache: result.fromCache,
   };
 }
 
 export default function AdminAuditLogPage() {
+  useEffect(() => {
+    document.title = 'Audit log - Seminex';
+  }, []);
+
   const { state, reload } = useResource(
     loadAuditEvents,
     'adviser-audit-log',
@@ -247,7 +71,7 @@ export default function AdminAuditLogPage() {
   const [from, setFrom] = useState('');
   const [through, setThrough] = useState('');
 
-  const events = state.status === 'success' ? state.data : [];
+  const events = useMemo(() => (state.status === 'success' ? state.data : []), [state]);
 
   const shown = useMemo(
     () =>
@@ -269,11 +93,7 @@ export default function AdminAuditLogPage() {
     from || through
       ? `${from || 'Any date'} – ${through || 'Any date'}`
       : firstAt
-        ? `${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(
-            new Date(firstAt),
-          )} – ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(
-            new Date(lastAt),
-          )}`
+        ? `${formatMediumDate(firstAt)} – ${formatMediumDate(lastAt)}`
         : 'All recorded dates';
 
   function exportRows(rows: AuditEvent[], baseFilename: string, format: ExportFormat) {
@@ -323,7 +143,7 @@ export default function AdminAuditLogPage() {
               </span>
             </div>
             <h1 className="font-headline-xl text-headline-xl-mobile text-on-surface md:text-headline-xl">
-              Institutional Audit Log
+              Institutional audit log
             </h1>
             <p className="mt-1 max-w-2xl font-body-base text-body-base text-text-secondary">
               A timestamped view of recorded access, membership, seminar, and attendance activity.
@@ -339,6 +159,7 @@ export default function AdminAuditLogPage() {
             </div>
             <div className="flex shrink-0 items-center gap-space-xs">
               <span
+                aria-hidden="true"
                 className={`h-2 w-2 rounded-full ${
                   online ? 'bg-status-available' : 'bg-status-warning'
                 }`}
@@ -362,7 +183,7 @@ export default function AdminAuditLogPage() {
           <div className="my-space-sm">
             <div className="flex flex-wrap items-baseline gap-space-sm">
               <span className="font-display text-display leading-none text-primary">
-                {state.status === 'success' ? events.length.toLocaleString() : '—'}
+                {state.status === 'success' ? events.length.toLocaleString() : '-'}
               </span>
               <span className="font-label-sm text-label-sm text-text-secondary">
                 recorded actions
@@ -378,7 +199,7 @@ export default function AdminAuditLogPage() {
                 Total actions
               </span>
               <span className="font-title-md text-title-md text-on-surface">
-                {state.status === 'success' ? events.length.toLocaleString() : '—'}
+                {state.status === 'success' ? events.length.toLocaleString() : '-'}
               </span>
             </div>
             <div className="min-w-0">
@@ -386,7 +207,7 @@ export default function AdminAuditLogPage() {
                 Attendance corrections
               </span>
               <span className="font-title-md text-title-md text-secondary">
-                {state.status === 'success' ? corrections.toLocaleString() : '—'}
+                {state.status === 'success' ? corrections.toLocaleString() : '-'}
               </span>
             </div>
           </div>
@@ -438,56 +259,39 @@ export default function AdminAuditLogPage() {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search by actor, target student, or event ID…"
-              className="h-11 w-full rounded-xl bg-surface pl-10 pr-4 font-body-sm text-body-sm text-on-surface outline-none placeholder:text-text-subtle focus:ring-2 focus:ring-primary/20"
+              className="h-11 w-full rounded-xl bg-surface pl-10 pr-4 font-body-sm text-base md:text-body-sm text-on-surface placeholder:text-text-subtle focus:ring-2 focus:ring-primary/20"
             />
           </label>
 
-          <label className="relative min-w-[200px]">
-            <span className="sr-only">Filter by action</span>
-            <select
-              value={action}
-              onChange={(event) => setAction(event.target.value as ActionKey)}
-              className="h-11 w-full appearance-none rounded-xl bg-surface px-3 pr-10 font-body-sm text-body-sm text-on-surface outline-none focus:ring-2 focus:ring-primary/20"
-            >
-              {actions.map(({ id, label }) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
-            </select>
-            <Icon
-              name="keyboard_arrow_down"
-              size={20}
-              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-text-subtle"
-            />
-          </label>
+          <SelectMenu
+            ariaLabel="Filter by action"
+            leadingIcon="filter_list"
+            value={action}
+            onChange={(value) => setAction(value as ActionKey)}
+            options={actions.map(({ id, label }) => ({ value: id, label }))}
+            className="min-w-[200px]"
+          />
 
-          <div className="flex min-h-11 items-center gap-space-xs rounded-xl bg-surface px-3 text-on-surface tabular-nums">
-            <Icon name="calendar_today" size={18} className="text-text-secondary" />
-            <div className="flex flex-col">
-              <span className="font-label-sm text-label-sm leading-tight text-text-secondary">
-                Chosen span
-              </span>
-              <span className="flex items-center gap-1">
-                <input
-                  aria-label="Start date"
-                  type="date"
-                  value={from}
-                  max={through || undefined}
-                  onChange={(e) => setFrom(e.target.value)}
-                  className="w-[118px] bg-transparent text-xs outline-none"
-                />
-                <span className="text-text-subtle">–</span>
-                <input
-                  aria-label="End date"
-                  type="date"
-                  value={through}
-                  min={from || undefined}
-                  onChange={(e) => setThrough(e.target.value)}
-                  className="w-[118px] bg-transparent text-xs outline-none"
-                />
-              </span>
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <DateTimePicker
+              mode="date"
+              ariaLabel="Start date"
+              placeholder="From date"
+              value={from}
+              max={through || undefined}
+              onChange={setFrom}
+              className="w-44"
+            />
+            <span className="font-caption text-caption text-text-subtle">to</span>
+            <DateTimePicker
+              mode="date"
+              ariaLabel="End date"
+              placeholder="Through date"
+              value={through}
+              min={from || undefined}
+              onChange={setThrough}
+              className="w-44"
+            />
           </div>
 
           <div className="flex items-center gap-space-xs">
@@ -554,12 +358,10 @@ export default function AdminAuditLogPage() {
                   <tr key={event.id} className="transition-colors hover:bg-surface-container-low/60">
                     <td className="whitespace-nowrap px-space-lg py-space-md align-top">
                       <span className="block font-body-sm-medium text-body-sm-medium text-on-surface">
-                        {dateTime(event.at).split(',').slice(0, 2).join(',')}
+                        {formatMediumDateTime(event.at).split(',').slice(0, 2).join(',')}
                       </span>
                       <span className="font-label-sm text-label-sm text-text-secondary">
-                        {new Intl.DateTimeFormat(undefined, { timeStyle: 'short' }).format(
-                          new Date(event.at),
-                        )}
+                        {formatShortTime(event.at)}
                       </span>
                     </td>
                     <td className="px-space-md py-space-md align-top">
@@ -573,7 +375,7 @@ export default function AdminAuditLogPage() {
                                 : 'bg-primary-container text-on-primary'
                           }`}
                         >
-                          {initials(event.actor)}
+                          {getInitials(event.actor)}
                         </span>
                         <span className="flex min-w-0 flex-col">
                           <span className="truncate font-body-sm-medium text-body-sm-medium text-on-surface">
@@ -588,14 +390,14 @@ export default function AdminAuditLogPage() {
                     <td className="px-space-md py-space-md align-top">
                       <span
                         className={`inline-flex items-center gap-1 rounded px-2.5 py-1 font-label-sm text-label-sm ${
-                          event.actionKey === 'removed' || event.actionKey === 'rejected'
+                          event.actionKey === 'rejected' || event.actionKey === 'cancelled'
                             ? 'bg-danger-surface text-danger-ink'
-                            : event.actionKey === 'corrected'
+                            : event.actionKey === 'corrected' || event.actionKey === 'cert_regenerated'
                               ? 'bg-secondary-container/30 text-secondary'
                               : 'bg-surface-container-highest text-on-surface'
                         }`}
                       >
-                        <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                        <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
                         {event.action}
                       </span>
                     </td>
@@ -636,7 +438,7 @@ export default function AdminAuditLogPage() {
                       {event.action}
                     </p>
                     <p className="font-caption text-caption text-text-secondary">
-                      {dateTime(event.at)} · {event.actor}
+                      {formatMediumDateTime(event.at)}, {event.actor}
                     </p>
                   </div>
                   <span className="rounded-md bg-surface-container-highest px-2.5 py-1 font-label-sm text-label-sm text-on-surface">
@@ -676,8 +478,7 @@ export default function AdminAuditLogPage() {
 
           <div className="flex flex-col items-center justify-between gap-space-sm bg-surface-container-low p-space-md font-label-sm text-label-sm tabular-nums text-text-secondary sm:flex-row">
             <span>
-              Showing {shown.length} of {events.length} organization records{' '}
-              <span className="mx-1 text-text-subtle">•</span>Time displayed in local time
+              Showing {shown.length} of {events.length} organization records (local time)
             </span>
             <button
               type="button"

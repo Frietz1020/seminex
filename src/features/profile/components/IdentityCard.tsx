@@ -25,7 +25,7 @@ export function IdentityCard({ profile, onAvatarUploaded }: IdentityCardProps) {
         <span className="text-text-secondary">@{STUDENT_EMAIL_DOMAIN}</span>
       </p>
       <p className="mt-space-md w-full rounded-lg bg-surface-container-low px-3 py-2 font-body-sm text-body-sm text-text-secondary">
-        {yearLevelLabel(profile.yearLevel)} · {programLabel(profile.program)} · {blockLabel(profile.block)}
+        {yearLevelLabel(profile.yearLevel)}, {programLabel(profile.program)}, {blockLabel(profile.block)}
       </p>
     </section>
   );

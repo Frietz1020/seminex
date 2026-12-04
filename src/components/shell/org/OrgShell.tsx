@@ -48,7 +48,7 @@ function ShellFrame() {
         id="main"
         ref={mainRef}
         tabIndex={-1}
-        className={`min-h-dvh pb-[calc(5rem+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[calc(3.5rem+env(safe-area-inset-top))] outline-none transition-[padding-left] duration-200 lg:pb-0 ${desktopMainInset} lg:pr-0 lg:pt-16`}
+        className={`min-h-dvh pb-[calc(5rem+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[calc(3.5rem+env(safe-area-inset-top))] outline-none lg:pb-0 ${desktopMainInset} lg:pr-0 lg:pt-16`}
       >
         <div className="flex w-full flex-col gap-space-sm px-gutter pt-space-md md:px-margin">
           <OfflineBanner />
