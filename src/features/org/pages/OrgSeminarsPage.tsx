@@ -620,6 +620,7 @@ export default function OrgSeminarsPage() {
         onClose={() => {
           if (!deletingDraft) setPendingDraftDelete(null);
         }}
+        preventClose={deletingDraft}
         title={`Delete ${pendingDraftDelete?.details.title || 'Untitled seminar'}?`}
         role="alertdialog"
         ariaDescribedBy="delete-draft-copy"

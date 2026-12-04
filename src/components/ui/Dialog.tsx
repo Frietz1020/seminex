@@ -15,6 +15,8 @@ interface DialogProps {
   ariaDescribedBy?: string;
   /** Hides the top-right close button when the dialog already provides an explicit Cancel action. */
   hideCloseButton?: boolean;
+  /** Blocks Escape, backdrop click, and close button while an in-flight action must finish. */
+  preventClose?: boolean;
   /** Element to focus when the dialog opens. Without it, the first focusable element gets focus. */
   initialFocusRef?: RefObject<HTMLElement | null>;
 }
@@ -32,6 +34,7 @@ export function Dialog({
   role,
   ariaDescribedBy,
   hideCloseButton = false,
+  preventClose = false,
   initialFocusRef,
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -81,9 +84,12 @@ export function Dialog({
       role={open ? role : undefined}
       aria-labelledby={titleId}
       aria-describedby={ariaDescribedBy}
+      onCancel={(event) => {
+        if (preventClose) event.preventDefault();
+      }}
       onClose={handleClose}
       onClick={(event) => {
-        if (event.target === event.currentTarget) ref.current?.close();
+        if (!preventClose && event.target === event.currentTarget) ref.current?.close();
       }}
       className={cx(
         'ui-dialog m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto overscroll-contain rounded-xl bg-surface-card p-0 text-on-surface shadow-overlay backdrop:bg-inverse-surface/60 backdrop:backdrop-blur-sm',
@@ -96,8 +102,11 @@ export function Dialog({
             <button
               type="button"
               aria-label="Close"
-              onClick={() => ref.current?.close()}
-              className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-lg text-text-subtle hover:bg-surface-container hover:text-on-surface"
+              disabled={preventClose}
+              onClick={() => {
+                if (!preventClose) ref.current?.close();
+              }}
+              className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-lg text-text-subtle hover:bg-surface-container hover:text-on-surface disabled:opacity-50"
             >
               <Icon name="close" size={24} />
             </button>
