@@ -20,6 +20,13 @@ const REGISTRATION_COLUMNS = [
   'attendance_ack_at', 'time_in_at', 'time_out_at',
   'seminar_ends_at', 'evaluation_submitted_at',
 ].join(', ');
+const SEMINAR_DRAFT_SUMMARY_COLUMNS = [
+  'id', 'organization_id', 'created_by', 'created_at', 'updated_at',
+  'details', 'editing_seminar_id', 'deletion_requested_at',
+].join(', ');
+const SEMINAR_DRAFT_COLUMNS = [
+  SEMINAR_DRAFT_SUMMARY_COLUMNS, 'certificate_template', 'survey_definition',
+].join(', ');
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_API_ROWS = 1000;
 const SEMINAR_COVER_BUCKET = 'seminar-covers';
@@ -479,7 +486,7 @@ export async function listOrgSeminars(request?: OrgSeminarListingRequest): Promi
     }
     seminarQuery = seminarQuery.order('starts_at', { ascending: false }).order('id', { ascending: false }).limit(seminarRequest.size + 1);
 
-    let draftQuery = supabase.from('seminar_drafts').select('*').is('published_seminar_id', null);
+    let draftQuery = supabase.from('seminar_drafts').select(SEMINAR_DRAFT_SUMMARY_COLUMNS).is('published_seminar_id', null);
     const draftSearch = sanitizePostgrestSearch(request?.drafts?.search ?? '');
     if (draftSearch) draftQuery = draftQuery.or(searchFilter(['details->>title', 'details->>speakerName', 'details->>venue', 'details->>department'], draftSearch));
     if (draftRequest.cursor) {
@@ -512,6 +519,24 @@ export async function listOrgSeminars(request?: OrgSeminarListingRequest): Promi
   }
 }
 
+export async function getOrgSeminarDraft(draftId: string): Promise<ApiResult<SeminarDraft>> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return failure('configuration_error');
+  const result = await settle(
+    supabase
+      .from('seminar_drafts')
+      .select(SEMINAR_DRAFT_COLUMNS)
+      .eq('id', draftId)
+      .is('published_seminar_id', null)
+      .maybeSingle(),
+    (data) => data,
+  );
+  if (!result.ok) return result;
+  if (!result.data) return failure('not_found');
+  const draft = draftFromRow(result.data);
+  return draft ? { ok: true, data: draft } : failure('validation_failed');
+}
+
 export async function createOrgDraft(): Promise<ApiResult<SeminarDraft>> {
   const supabase = getSupabaseClient();
   if (!supabase) return failure('configuration_error');
@@ -527,7 +552,7 @@ export async function createOrgDraft(): Promise<ApiResult<SeminarDraft>> {
     sections: [],
   };
   return settle(
-    supabase.from('seminar_drafts').insert({ organization_id: organizationId, details: {}, certificate_template: null, survey_definition: survey }).select('*').single(),
+    supabase.from('seminar_drafts').insert({ organization_id: organizationId, details: {}, certificate_template: null, survey_definition: survey }).select(SEMINAR_DRAFT_COLUMNS).single(),
     (data) => draftFromRow(data) ?? (() => { throw new Error('Invalid seminar draft response'); })(),
   );
 }
@@ -664,7 +689,7 @@ export async function saveOrgDraft(draft: SeminarDraft): Promise<ApiResult<Semin
       details: draft.details,
       certificate_template: draft.certificate,
       survey_definition: draft.survey,
-    }).eq('id', draft.id).is('published_seminar_id', null).select('*').maybeSingle(),
+    }).eq('id', draft.id).is('published_seminar_id', null).select(SEMINAR_DRAFT_COLUMNS).maybeSingle(),
     (data) => draftFromRow(data) ?? (() => { throw new Error('Draft not found'); })(),
   );
 }

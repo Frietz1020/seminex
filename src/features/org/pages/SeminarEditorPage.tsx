@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import type { AuthoredSurvey, SeminarDraft } from '../../../api/client';
+import type { ApiResult, AuthoredSurvey, SeminarDraft } from '../../../api/client';
 import { api } from '../../../api/client';
 import { PageContainer } from '../../../components/shell/PageContainer';
 import { StepProgress } from '../../../components/auth/StepProgress';
@@ -118,10 +118,26 @@ export default function SeminarEditorPage() {
   return <SeminarEditorContent key={draftId || 'new'} draftId={draftId} />;
 }
 
+async function loadEditorDraft(
+  draftId: string,
+): Promise<ApiResult<{ draft: SeminarDraft | null; activeCount: number }>> {
+  const result = await api.getOrgSeminarDraft(draftId);
+  if (!result.ok) {
+    if (result.error.code === 'not_found') return { ok: true, data: { draft: null, activeCount: 0 } };
+    return result;
+  }
+  let activeCount = 0;
+  if (result.data.editingSeminarId) {
+    const seminar = await api.getSeminar(result.data.editingSeminarId);
+    if (seminar.ok) activeCount = seminar.data.seminar.registeredCount;
+  }
+  return { ok: true, data: { draft: result.data, activeCount } };
+}
+
 function SeminarEditorContent({ draftId }: { draftId: string }) {
   const navigate = useNavigate();
-  const listing = useResource(() => api.listOrgSeminars({ seminars: { pageSize: 1 }, drafts: { pageSize: 999 } }), `org-editor-${draftId}`);
-  const source = listing.state.status === 'success' ? listing.state.data.drafts.items.find((item) => item.id === draftId) : undefined;
+  const loaded = useResource(() => loadEditorDraft(draftId), `org-editor-${draftId}`);
+  const source = loaded.state.status === 'success' ? loaded.state.data.draft ?? undefined : undefined;
   const [editedDraft, setEditedDraft] = useState<SeminarDraft | null>(null);
   const draft = editedDraft ?? source ?? null;
   const setDraft = (next: SeminarDraft | null | ((current: SeminarDraft | null) => SeminarDraft | null)) => {
@@ -141,9 +157,7 @@ function SeminarEditorContent({ draftId }: { draftId: string }) {
 
   useEffect(() => { document.title = 'Create seminar - Seminex'; }, []);
 
-  const activeCount = listing.state.status === 'success' && draft?.editingSeminarId
-    ? listing.state.data.seminars.items.find((item) => item.id === draft.editingSeminarId)?.registeredCount ?? 0
-    : 0;
+  const activeCount = loaded.state.status === 'success' ? loaded.state.data.activeCount : 0;
   const readiness = useMemo(() => draft ? getDraftReadiness(draft, activeCount) : null, [draft, activeCount]);
 
   function updateDetails(field: keyof SeminarDraft['details'], value: string | number | undefined) {
@@ -331,8 +345,8 @@ function SeminarEditorContent({ draftId }: { draftId: string }) {
     } catch { setFailure('The image could not be read. Please choose another file.'); }
   }
 
-  if (listing.state.status === 'loading' || (!draft && source)) return <PageContainer><LoadingRegion label="Loading seminar draft"><Skeleton className="h-24 rounded-xl" /><Skeleton className="h-[34rem] rounded-xl" /></LoadingRegion></PageContainer>;
-  if (listing.state.status === 'error') return <PageContainer><StateMessage role="alert" icon="info" title="Draft could not be loaded" action={<RetryButton onClick={listing.reload} />}>Check your connection and try again.</StateMessage></PageContainer>;
+  if (loaded.state.status === 'loading' || (!draft && source)) return <PageContainer><LoadingRegion label="Loading seminar draft"><Skeleton className="h-24 rounded-xl" /><Skeleton className="h-[34rem] rounded-xl" /></LoadingRegion></PageContainer>;
+  if (loaded.state.status === 'error') return <PageContainer><StateMessage role="alert" icon="info" title="Draft could not be loaded" action={<RetryButton onClick={loaded.reload} />}>Check your connection and try again.</StateMessage></PageContainer>;
   if (!draft) return <PageContainer><StateMessage role="status" icon="draft" title="Draft not found" action={<Link to="/org/my-seminars" className={actionPrimary}>Back to My Seminars</Link>}>This draft may have been published or removed.</StateMessage></PageContainer>;
 
   const details = draft.details;

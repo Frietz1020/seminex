@@ -10,6 +10,7 @@ import {
   decodeCursor,
   deleteOrgDraft,
   archiveOrgSeminar,
+  getOrgSeminarDraft,
   getTicket,
   listAvailableSeminars,
   listHistory,
@@ -566,5 +567,61 @@ describe('Supabase seminar API', () => {
     expect(orClause).not.toContain('(');
     expect(orClause).not.toContain(')');
     expect(drafts.calls.or).toHaveLength(0);
+  });
+
+  it('omits certificate_template and survey_definition from listOrgSeminars draft projection', async () => {
+    const seminars = query({ data: [], error: null });
+    const drafts = query({ data: [], error: null });
+    mocked.getSupabaseClient.mockReturnValue(makeClient({ seminars, seminar_drafts: drafts }));
+
+    await listOrgSeminars();
+
+    const selectArg = drafts.calls.select?.[0]?.[0] as string;
+    expect(selectArg).toBeDefined();
+    expect(selectArg).not.toBe('*');
+    expect(selectArg).not.toContain('certificate_template');
+    expect(selectArg).not.toContain('survey_definition');
+    expect(selectArg).toContain('details');
+  });
+
+  it('fetches full draft including certificate_template and survey_definition via getOrgSeminarDraft', async () => {
+    const draftRow = {
+      id: 'draft-1',
+      organization_id: 'org-1',
+      created_by: 'user-1',
+      details: { title: 'Draft Title' },
+      certificate_template: { backgroundUrl: 'data:image/png;base64,AAA' },
+      survey_definition: { id: 's-1', version: 1, seminarId: 'draft-1', title: 'Eval', instructions: '', sections: [] },
+      created_at: '2026-11-01T10:00:00.000Z',
+      updated_at: '2026-11-01T10:00:00.000Z',
+    };
+    const drafts = query({ data: draftRow, error: null });
+    mocked.getSupabaseClient.mockReturnValue(makeClient({ seminar_drafts: drafts }));
+
+    const result = await getOrgSeminarDraft('draft-1');
+
+    const selectArg = drafts.calls.select?.[0]?.[0] as string;
+    expect(selectArg).toContain('certificate_template');
+    expect(selectArg).toContain('survey_definition');
+    expect(drafts.calls.eq).toContainEqual(['id', 'draft-1']);
+    expect(drafts.calls.is).toContainEqual(['published_seminar_id', null]);
+    expect(result).toMatchObject({
+      ok: true,
+      data: {
+        id: 'draft-1',
+        certificate: { backgroundUrl: 'data:image/png;base64,AAA' },
+        survey: { id: 's-1' },
+      },
+    });
+  });
+
+  it('returns not_found from getOrgSeminarDraft when no unpublished draft matches', async () => {
+    const drafts = query({ data: null, error: null });
+    mocked.getSupabaseClient.mockReturnValue(makeClient({ seminar_drafts: drafts }));
+
+    await expect(getOrgSeminarDraft('missing-draft')).resolves.toEqual({
+      ok: false,
+      error: { code: 'not_found' },
+    });
   });
 });

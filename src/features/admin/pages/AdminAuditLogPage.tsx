@@ -1,10 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type {
-  ApiResult,
-  AdviserDirectoryMember,
-  OrgRequest,
-  ScanLedgerEntry,
-} from '../../../api/client';
+import type { AdviserAuditEvent, ApiResult } from '../../../api/client';
 import { api } from '../../../api/client';
 import { PageContainer } from '../../../components/shell/PageContainer';
 import { ExportMenu } from '../../../components/ui/ExportMenu';
@@ -25,28 +20,19 @@ type ActionKey =
   | 'all'
   | 'removed'
   | 'corrected'
+  | 'cert_regenerated'
   | 'ended'
   | 'cancelled'
   | 'approved'
   | 'rejected';
 
-type AuditEvent = {
-  id: string;
-  at: string;
-  actionKey: Exclude<ActionKey, 'all'> | 'request' | 'appointed' | 'draft';
-  action: string;
-  actor: string;
-  role: string;
-  target: string;
-  targetId: string;
-  context: string;
-  reason: string;
-};
+type AuditEvent = AdviserAuditEvent;
 
 const actions: { id: ActionKey; label: string }[] = [
   { id: 'all', label: 'All Actions' },
   { id: 'removed', label: 'Removed Attendee' },
   { id: 'corrected', label: 'Corrected Attendance' },
+  { id: 'cert_regenerated', label: 'Regenerated Certificate' },
   { id: 'ended', label: 'Ended Seminar' },
   { id: 'cancelled', label: 'Cancelled Seminar' },
   { id: 'approved', label: 'Approved Member' },
@@ -68,173 +54,12 @@ const initials = (name: string) =>
     .toUpperCase();
 
 async function loadAuditEvents(): Promise<ApiResult<AuditEvent[]>> {
-  const [requests, members, listing, organizations] = await Promise.all([
-    api.listAdviserOrgRequests(),
-    api.listAdviserOrgMembers(),
-    api.listOrgSeminars({ seminars: { pageSize: 999 }, drafts: { pageSize: 999 } }),
-    api.listOrganizations(),
-  ]);
-  for (const result of [requests, members, listing]) {
-    if (!result.ok) return result;
-  }
-  if (!requests.ok || !members.ok || !listing.ok) {
-    return { ok: false, error: { code: 'network' } };
-  }
-  const seminarRecords = await Promise.all(
-    listing.data.seminars.items.map(async (seminar) => {
-      const [ledger, roster] = await Promise.all([
-        api.listLedger(seminar.id),
-        api.listOrgRoster(seminar.id),
-      ]);
-      if (!ledger.ok) return ledger;
-      if (!roster.ok) return roster;
-      return {
-        ok: true as const,
-        data: { seminar, ledger: ledger.data, roster: roster.data },
-      };
-    }),
-  );
-  for (const result of seminarRecords) {
-    if (!result.ok) return result;
-  }
-
-  const events: AuditEvent[] = [];
-  const orgNameById = new Map(
-    organizations.ok ? organizations.data.map((org) => [org.id, org.name]) : [],
-  );
-
-  requests.data.forEach((request: OrgRequest) => {
-    events.push({
-      id: `${request.id}:submitted`,
-      at: request.requestedAt,
-      actionKey: 'request',
-      action: 'Access Request Submitted',
-      actor: request.fullName,
-      role: 'Organization applicant',
-      target: request.position,
-      targetId: request.studentId,
-      context: orgNameById.get(request.organizationId) ?? request.organizationId,
-      reason: request.statement ?? 'No statement provided.',
-    });
-    if (request.decidedAt && (request.status === 'approved' || request.status === 'rejected')) {
-      events.push({
-        id: `${request.id}:decision`,
-        at: request.decidedAt,
-        actionKey: request.status,
-        action: request.status === 'approved' ? 'Approved Member' : 'Rejected Access',
-        actor: 'Faculty adviser',
-        role: 'Faculty adviser',
-        target: request.fullName,
-        targetId: request.studentId,
-        context: request.position,
-        reason: request.decisionNote ?? 'No decision note recorded.',
-      });
-    }
-  });
-
-  members.data
-    .filter((member: AdviserDirectoryMember) => member.category === 'member')
-    .forEach((member) => {
-      events.push({
-        id: `${member.id}:appointed`,
-        at: member.appointedAt,
-        actionKey: 'appointed',
-        action: 'Officer Appointment Recorded',
-        actor: 'Faculty adviser',
-        role: 'Faculty adviser',
-        target: member.fullName,
-        targetId: member.studentId ?? member.email,
-        context: member.position,
-        reason: 'Appointment date recorded in the organization roster.',
-      });
-    });
-
-  listing.data.drafts.items.forEach((draft) => {
-    events.push({
-      id: `${draft.id}:created`,
-      at: draft.createdAt,
-      actionKey: 'draft',
-      action: 'Seminar Draft Created',
-      actor: draft.createdByOfficerId,
-      role: 'Organization officer',
-      target: draft.details.title || 'Untitled seminar',
-      targetId: draft.id,
-      context: 'Unpublished seminar draft',
-      reason: 'Draft creation timestamp.',
-    });
-  });
-
-  seminarRecords.forEach((result) => {
-    if (!result.ok) return;
-    const { seminar, ledger, roster } = result.data;
-    ledger.forEach((entry: ScanLedgerEntry) => {
-      events.push({
-        id: entry.id,
-        at: entry.clientTimestamp ?? entry.at,
-        actionKey: entry.kind === 'correction' ? 'corrected' : 'request',
-        action:
-          entry.kind === 'correction'
-            ? 'Corrected Attendance'
-            : `Attendance ${entry.kind.replace('_', ' ')}`,
-        actor: entry.officerName,
-        role: 'Organization officer',
-        target: entry.studentId,
-        targetId: entry.studentId,
-        context: seminar.title,
-        reason: entry.reason ?? `${entry.method.toUpperCase()} scan.`,
-      });
-    });
-    roster
-      .filter((registration) => registration.removal)
-      .forEach((registration) => {
-        const removal = registration.removal!;
-        events.push({
-          id: `${registration.id}:removed`,
-          at: removal.at,
-          actionKey: 'removed',
-          action: 'Removed Attendee',
-          actor: removal.officerName,
-          role: 'Organization officer',
-          target: `${registration.firstName} ${registration.lastName}`,
-          targetId: registration.studentId,
-          context: seminar.title,
-          reason: removal.note || removal.reason,
-        });
-      });
-    if (seminar.endedEarlyAt) {
-      events.push({
-        id: `${seminar.id}:ended`,
-        at: seminar.endedEarlyAt,
-        actionKey: 'ended',
-        action: 'Ended Seminar',
-        actor: 'Organization officer',
-        role: 'Officer recorded on seminar',
-        target: seminar.title,
-        targetId: seminar.reference,
-        context: 'Seminar lifecycle',
-        reason: 'Seminar was ended before its scheduled close.',
-      });
-    }
-    if (seminar.cancellation) {
-      events.push({
-        id: `${seminar.id}:cancelled`,
-        at: seminar.cancellation.at,
-        actionKey: 'cancelled',
-        action: 'Cancelled Seminar',
-        actor: seminar.cancellation.officerName,
-        role: 'Organization officer',
-        target: seminar.title,
-        targetId: seminar.reference,
-        context: 'Seminar lifecycle',
-        reason: seminar.cancellation.reason,
-      });
-    }
-  });
-
+  const result = await api.listAdviserAuditEvents();
+  if (!result.ok) return result;
   return {
     ok: true,
-    data: events.sort((a, b) => b.at.localeCompare(a.at)),
-    fromCache: listing.fromCache,
+    data: result.data.items,
+    fromCache: result.fromCache,
   };
 }
 
@@ -578,9 +403,9 @@ export default function AdminAuditLogPage() {
                     <td className="px-space-md py-space-md align-top">
                       <span
                         className={`inline-flex items-center gap-1 rounded px-2.5 py-1 font-label-sm text-label-sm ${
-                          event.actionKey === 'removed' || event.actionKey === 'rejected'
+                          event.actionKey === 'rejected' || event.actionKey === 'cancelled'
                             ? 'bg-danger-surface text-danger-ink'
-                            : event.actionKey === 'corrected'
+                            : event.actionKey === 'corrected' || event.actionKey === 'cert_regenerated'
                               ? 'bg-secondary-container/30 text-secondary'
                               : 'bg-surface-container-highest text-on-surface'
                         }`}

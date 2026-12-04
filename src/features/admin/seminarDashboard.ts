@@ -1,20 +1,11 @@
 import { api } from '../../api/client';
 import type {
+  AdviserSeminarDashboardItem,
   ApiResult,
-  CertificateRecord,
-  OrgRegistration,
-  OrgSeminar,
-  ScanLedgerEntry,
 } from '../../api/client';
 import type { OrgLifecycle } from '../org/seminarStatus';
-import { isEligibleOrgRegistration } from './attendanceStatus';
 
-export type SeminarRecord = {
-  seminar: OrgSeminar;
-  roster: OrgRegistration[];
-  ledger: ScanLedgerEntry[];
-  certificates: CertificateRecord[];
-};
+export type SeminarRecord = AdviserSeminarDashboardItem;
 
 export type SeminarDashboard = { records: SeminarRecord[] };
 
@@ -41,51 +32,15 @@ export const fmtDateTime = (value: string) =>
   );
 
 export async function loadSeminarDashboard(): Promise<ApiResult<SeminarDashboard>> {
-  const listing = await api.listOrgSeminars({ seminars: { pageSize: 999 } });
-  if (!listing.ok) return listing;
-  const loaded = await Promise.all(
-    listing.data.seminars.items.map(async (seminar) => {
-      const [roster, ledger, certificates] = await Promise.all([
-        api.listOrgRoster(seminar.id),
-        api.listLedger(seminar.id),
-        api.getOrgSeminarCertificates(seminar.id),
-      ]);
-      if (!roster.ok) return roster;
-      if (!ledger.ok) return ledger;
-      if (!certificates.ok) return certificates;
-      return {
-        ok: true as const,
-        data: {
-          seminar,
-          roster: roster.data,
-          ledger: ledger.data,
-          certificates: certificates.data.records,
-        },
-      };
-    }),
-  );
-  const failed = loaded.find((result) => !result.ok);
-  if (failed && !failed.ok) return failed;
+  const result = await api.getAdviserSeminarDashboard();
+  if (!result.ok) return result;
   return {
     ok: true,
-    data: {
-      records: loaded
-        .filter((result): result is Extract<typeof result, { ok: true }> => result.ok)
-        .map((result) => result.data),
-    },
-    fromCache: listing.fromCache,
+    data: { records: result.data.items },
+    fromCache: result.fromCache,
   };
 }
 
 export function attendanceRate(record: SeminarRecord) {
-  const registered = record.roster.filter((row) =>
-    isEligibleOrgRegistration(row.status, Boolean(row.removal)),
-  );
-  if (!registered.length) return null;
-  const present = new Set(
-    record.ledger
-      .filter((entry) => entry.kind === 'time_in')
-      .map((entry) => entry.studentId),
-  ).size;
-  return Math.min(100, Math.round((present / registered.length) * 100));
+  return record.metrics.attendanceRate;
 }

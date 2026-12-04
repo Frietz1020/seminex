@@ -476,3 +476,49 @@ export interface OrgSeminarListingPage {
   seminars: CursorPage<OrgSeminar>;
   drafts: CursorPage<SeminarDraft>;
 }
+
+// ---- Adviser oversight read models -----------------------------------------------
+
+export interface AdviserSeminarMetrics {
+  registrationCount: number;
+  confirmedCount: number;
+  timeInCount: number;
+  completedCount: number;
+  evaluationCount: number;
+  issuedCertificateCount: number;
+  attendanceRate: number | null;
+}
+
+export interface AdviserSeminarDashboardItem {
+  seminar: OrgSeminar;
+  metrics: AdviserSeminarMetrics;
+}
+
+export type AdviserAuditActionKey =
+  | 'request'
+  | 'approved'
+  | 'rejected'
+  | 'appointed'
+  | 'draft'
+  | 'corrected'
+  | 'cert_regenerated'
+  | 'cancelled';
+
+export interface AdviserAuditEvent {
+  id: string;
+  at: string;
+  actionKey: AdviserAuditActionKey;
+  action: string;
+  actor: string;
+  role: string;
+  target: string;
+  targetId: string;
+  context: string;
+  reason: string;
+}
+
+export interface AdviserAuditEventsRequest extends CursorPageRequest {
+  actionKey?: string;
+  from?: string;
+  through?: string;
+}

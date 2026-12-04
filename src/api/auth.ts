@@ -99,8 +99,27 @@ function toSafeIdentity(
   };
 }
 
-/** Returns only the authenticated identity and active membership-derived roles. */
-export async function getCurrentIdentity(): Promise<ApiResult<SessionIdentity | null>> {
+interface IdentityProfileRow {
+  id: string;
+  student_id: string | null;
+  email: string;
+  first_name: string | null;
+  last_name: string | null;
+  middle_initial: string | null;
+  program: string | null;
+  year_level: number | null;
+  block: string | null;
+  display_name: string | null;
+}
+
+interface CurrentIdentityContext {
+  client: SupabaseClient;
+  userId: string;
+  identity: SessionIdentity;
+  profile: IdentityProfileRow;
+}
+
+async function loadCurrentIdentityContext(): Promise<ApiResult<CurrentIdentityContext | null>> {
   const client = clientOrError();
   if (isApiFailure(client)) return client;
 
@@ -110,7 +129,11 @@ export async function getCurrentIdentity(): Promise<ApiResult<SessionIdentity | 
 
   const [{ data: sessionData, error: sessionError }, { data: profile, error: profileError }, { data: memberships, error: membershipsError }] = await Promise.all([
     client.auth.getSession(),
-    client.from('profiles').select('student_id,email,first_name,last_name,program,year_level,block').eq('id', userData.user.id).maybeSingle(),
+    client
+      .from('profiles')
+      .select('id,student_id,email,first_name,last_name,middle_initial,program,year_level,block,display_name')
+      .eq('id', userData.user.id)
+      .maybeSingle(),
     client.from('organization_memberships').select('organization_id,role,status').eq('user_id', userData.user.id),
   ]);
   if (sessionError) return mapError(sessionError);
@@ -122,37 +145,41 @@ export async function getCurrentIdentity(): Promise<ApiResult<SessionIdentity | 
 
   return {
     ok: true,
-    data: toSafeIdentity(profile, memberships ?? [], expiresAt * 1000),
+    data: {
+      client,
+      userId: userData.user.id,
+      identity: toSafeIdentity(profile, memberships ?? [], expiresAt * 1000),
+      profile: profile as IdentityProfileRow,
+    },
   };
+}
+
+/** Returns only the authenticated identity and active membership-derived roles. */
+export async function getCurrentIdentity(): Promise<ApiResult<SessionIdentity | null>> {
+  const context = await loadCurrentIdentityContext();
+  if (!context.ok) return context;
+  return { ok: true, data: context.data ? context.data.identity : null };
 }
 
 /** Loads the active organization workspace from caller-scoped Supabase rows. */
 export async function getOrgIdentity(): Promise<ApiResult<OrgIdentity>> {
-  const identity = await getCurrentIdentity();
-  if (!identity.ok) return identity;
-  if (!identity.data) return failure('session_expired');
-  if (identity.data.role === 'participant') return failure('forbidden');
-  const client = getSupabaseClient();
-  if (!client) return failure('configuration_error');
-  const { data: userData, error: userError } = await client.auth.getUser();
-  if (userError) return mapError(userError);
-  const userId = userData.user?.id;
-  if (!userId) return failure('session_expired');
-  const organizationId = identity.data.organizationIds[0];
+  const context = await loadCurrentIdentityContext();
+  if (!context.ok) return context;
+  if (!context.data) return failure('session_expired');
+  const { client, userId, identity, profile } = context.data;
+  if (identity.role === 'participant') return failure('forbidden');
+  const organizationId = identity.organizationIds[0];
   if (!organizationId) return failure('forbidden');
 
-  const [profileResult, membershipResult, organizationResult] = await Promise.all([
-    client.from('profiles').select('id,email,student_id,first_name,last_name,display_name').eq('id', userId).maybeSingle(),
+  const [membershipResult, organizationResult] = await Promise.all([
     client.from('organization_memberships').select('id,organization_id,user_id,role,status,created_at,position,appointed_at,endorsed_by').eq('organization_id', organizationId).eq('user_id', userId).eq('status', 'active').maybeSingle(),
     client.from('organizations').select('id,name,department').eq('id', organizationId).maybeSingle(),
   ]);
-  if (profileResult.error) return mapError(profileResult.error);
   if (membershipResult.error) return mapError(membershipResult.error);
   if (organizationResult.error) return mapError(organizationResult.error);
-  const profile = profileResult.data;
   const membershipRow = membershipResult.data;
   const organizationRow = organizationResult.data;
-  if (!profile || !membershipRow || !organizationRow) return failure('forbidden');
+  if (!membershipRow || !organizationRow) return failure('forbidden');
   const names = (profile.first_name && profile.last_name
     ? [profile.first_name, profile.last_name]
     : String(profile.display_name ?? profile.email.split('@')[0]).split(/\s+/));
@@ -186,14 +213,14 @@ export async function getOrgIdentity(): Promise<ApiResult<OrgIdentity>> {
     ok: true,
     data: {
       role: 'org_member', accountId: userId, firstName, lastName,
-      studentId: profile.student_id ?? identity.data.studentId,
+      studentId: profile.student_id ?? identity.studentId,
       email: profile.email,
       position: membershipRow.position,
       organization,
       membership: {
         id: membershipRow.id,
         organizationId,
-        studentId: profile.student_id ?? identity.data.studentId,
+        studentId: profile.student_id ?? identity.studentId,
         position: membershipRow.position,
         status: 'active',
         appointedAt: membershipRow.appointed_at,
@@ -204,18 +231,19 @@ export async function getOrgIdentity(): Promise<ApiResult<OrgIdentity>> {
   };
 }
 
-async function signInWithEmail(email: string, password: string): Promise<ApiResult<SessionIdentity>> {
+async function signInWithEmailContext(email: string, password: string): Promise<ApiResult<CurrentIdentityContext>> {
   const client = clientOrError();
   if (isApiFailure(client)) return client;
   const { error } = await client.auth.signInWithPassword({ email, password });
   if (error) return mapError(error);
-  const identity = await getCurrentIdentity();
-  if (!identity.ok) return identity;
-  return identity.data ? { ok: true, data: identity.data } : failure('session_expired');
+  const context = await loadCurrentIdentityContext();
+  if (!context.ok) return context;
+  return context.data ? { ok: true, data: context.data } : failure('session_expired');
 }
 
 export async function signIn(input: SignInInput): Promise<ApiResult<SessionIdentity>> {
-  return signInWithEmail(emailForStudentId(input.studentId), input.password);
+  const result = await signInWithEmailContext(emailForStudentId(input.studentId), input.password);
+  return result.ok ? { ok: true, data: result.data.identity } : result;
 }
 
 /** Creates the pending password account and sends the signup OTP before profile completion. */
@@ -310,20 +338,16 @@ export async function completeOrganizationSignup(
 export async function orgSignIn(input: OrgSignInInput): Promise<ApiResult<OrgSignInResult>> {
   const identifier = input.identifier.trim();
   const email = identifier.includes('@') ? identifier.toLowerCase() : emailForStudentId(identifier);
-  const signedIn = await signInWithEmail(email, input.password);
+  const signedIn = await signInWithEmailContext(email, input.password);
   if (!signedIn.ok) return signedIn;
-  if (signedIn.data.role === 'adviser') return { ok: true, data: { access: 'adviser' } };
-  if (signedIn.data.role === 'org_member') return { ok: true, data: { access: 'organization' } };
+  const { client, userId, identity } = signedIn.data;
+  if (identity.role === 'adviser') return { ok: true, data: { access: 'adviser' } };
+  if (identity.role === 'org_member') return { ok: true, data: { access: 'organization' } };
 
-  const client = getSupabaseClient();
-  if (!client) return failure('configuration_error');
-  const { data: userData, error: userError } = await client.auth.getUser();
-  if (userError) return mapError(userError);
-  if (!userData.user) return failure('session_expired');
   const { data: request, error } = await client
     .from('organization_access_requests')
     .select('status')
-    .eq('user_id', userData.user.id)
+    .eq('user_id', userId)
     .order('requested_at', { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -349,17 +373,11 @@ export async function listOrganizations(): Promise<ApiResult<Organization[]>> {
   };
 }
 
-/** Reads the signed-in participant's profile fields without assuming registrar-owned values. */
-export async function getProfile(): Promise<ApiResult<Profile>> {
-  const client = clientOrError();
-  if (isApiFailure(client)) return client;
-  const { data: userData, error: userError } = await client.auth.getUser();
-  if (userError) return mapError(userError);
-  if (!userData.user) return failure('session_expired');
+async function loadProfileForUser(client: SupabaseClient, userId: string): Promise<ApiResult<Profile>> {
   const { data: profile, error } = await client
     .from('profiles')
     .select('student_id,email,first_name,last_name,middle_initial,program,year_level,block,avatar_url')
-    .eq('id', userData.user.id)
+    .eq('id', userId)
     .maybeSingle();
   if (error) return mapError(error);
   if (!profile || !profile.first_name || !profile.last_name || !profile.program || !profile.year_level || !profile.block) {
@@ -387,6 +405,16 @@ export async function getProfile(): Promise<ApiResult<Profile>> {
       unreadNotificationCount: 0,
     },
   };
+}
+
+/** Reads the signed-in participant's profile fields without assuming registrar-owned values. */
+export async function getProfile(): Promise<ApiResult<Profile>> {
+  const client = clientOrError();
+  if (isApiFailure(client)) return client;
+  const { data: userData, error: userError } = await client.auth.getUser();
+  if (userError) return mapError(userError);
+  if (!userData.user) return failure('session_expired');
+  return loadProfileForUser(client, userData.user.id);
 }
 
 /** Stores a private avatar object and sets its path through the authenticated database function. */
@@ -428,30 +456,25 @@ export async function updateProfile(input: EditableProfile): Promise<ApiResult<P
   if (!userData.user) return failure('session_expired');
   const { error } = await client.from('profiles').update(profileUpdate(input)).eq('id', userData.user.id);
   if (error) return mapError(error);
-  return getProfile();
+  return loadProfileForUser(client, userData.user.id);
 }
 
 /** Creates the access request for the authenticated participant; role and identity come from Auth and RLS. */
 export async function submitOrgAccessRequest(
   input: OrgSignUpInput & { fullName: string },
 ): Promise<ApiResult<OrgRequest>> {
-  const identity = await getCurrentIdentity();
-  if (!identity.ok) return identity;
-  if (!identity.data) return failure('session_expired');
-  if (identity.data.role === 'adviser') return failure('forbidden');
-  if (identity.data.onboardingComplete === false) return failure('not_available');
-  const client = getSupabaseClient();
-  if (!client) return failure('configuration_error');
-  const { data: userData, error: userError } = await client.auth.getUser();
-  if (userError) return mapError(userError);
-  if (!userData.user) return failure('session_expired');
-  const profile = await getProfile();
-  if (!profile.ok) return profile;
+  const context = await loadCurrentIdentityContext();
+  if (!context.ok) return context;
+  if (!context.data) return failure('session_expired');
+  const { client, userId, identity, profile } = context.data;
+  if (identity.role === 'adviser') return failure('forbidden');
+  if (identity.onboardingComplete === false) return failure('not_available');
+  if (!profile.first_name || !profile.last_name) return failure('not_available');
   const { data, error } = await client
     .from('organization_access_requests')
     .insert({
       organization_id: input.organizationId,
-      user_id: userData.user.id,
+      user_id: userId,
       position: input.position.trim(),
       statement: input.statement?.trim() || null,
     })
@@ -462,8 +485,8 @@ export async function submitOrgAccessRequest(
     ok: true,
     data: {
       id: data.id,
-      studentId: identity.data.studentId,
-      fullName: `${profile.data.firstName} ${profile.data.lastName}`,
+      studentId: identity.studentId,
+      fullName: `${profile.first_name} ${profile.last_name}`,
       organizationId: data.organization_id,
       position: data.position,
       statement: data.statement ?? undefined,
@@ -475,36 +498,33 @@ export async function submitOrgAccessRequest(
 
 /** Reads the current participant's latest organization request under the request table's RLS policy. */
 export async function getMyOrgAccessStatus(): Promise<ApiResult<OrgAccessStatusResult>> {
-  const identity = await getCurrentIdentity();
-  if (!identity.ok) return identity;
-  if (!identity.data) return failure('session_expired');
-  const client = getSupabaseClient();
-  if (!client) return failure('configuration_error');
-  const { data: userData, error: userError } = await client.auth.getUser();
-  if (userError) return mapError(userError);
-  if (!userData.user) return failure('session_expired');
+  const context = await loadCurrentIdentityContext();
+  if (!context.ok) return context;
+  if (!context.data) return failure('session_expired');
+  const { client, userId, identity, profile } = context.data;
   const { data: row, error } = await client
     .from('organization_access_requests')
     .select('id,organization_id,position,statement,status,requested_at,decided_at,decision_note')
-    .eq('user_id', userData.user.id)
+    .eq('user_id', userId)
     .order('requested_at', { ascending: false })
     .limit(1)
     .maybeSingle();
   if (error) return mapError(error);
   if (!row) return { ok: true, data: { status: 'none', request: null, organization: null, membership: null, adviser: null } };
+  if (!profile.first_name || !profile.last_name || !profile.program || !profile.year_level || !profile.block) {
+    return failure('not_available');
+  }
   const organizations = await listOrganizations();
   if (!organizations.ok) return organizations;
   const organization = organizations.data.find((entry) => entry.id === row.organization_id) ?? null;
-  const profile = await getProfile();
-  if (!profile.ok) return profile;
   return {
     ok: true,
     data: {
       status: row.status,
       request: {
         id: row.id,
-        studentId: identity.data.studentId,
-        fullName: `${profile.data.firstName} ${profile.data.lastName}`,
+        studentId: identity.studentId,
+        fullName: `${profile.first_name} ${profile.last_name}`,
         organizationId: row.organization_id,
         position: row.position,
         statement: row.statement ?? undefined,
@@ -522,19 +542,15 @@ export async function getMyOrgAccessStatus(): Promise<ApiResult<OrgAccessStatusR
 
 /** Deletes only the signed-in participant's pending request; Row Level Security enforces ownership. */
 export async function withdrawOrgAccessRequest(): Promise<ApiResult<void>> {
-  const identity = await getCurrentIdentity();
-  if (!identity.ok) return identity;
-  if (!identity.data) return failure('session_expired');
-  if (identity.data.role === 'adviser') return failure('forbidden');
-  const client = getSupabaseClient();
-  if (!client) return failure('configuration_error');
-  const { data: userData, error: userError } = await client.auth.getUser();
-  if (userError) return mapError(userError);
-  if (!userData.user) return failure('session_expired');
+  const context = await loadCurrentIdentityContext();
+  if (!context.ok) return context;
+  if (!context.data) return failure('session_expired');
+  const { client, userId, identity } = context.data;
+  if (identity.role === 'adviser') return failure('forbidden');
   const { data, error } = await client
     .from('organization_access_requests')
     .delete()
-    .eq('user_id', userData.user.id)
+    .eq('user_id', userId)
     .eq('status', 'pending')
     .select('id');
   if (error) return mapError(error);

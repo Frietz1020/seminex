@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { SeminarDraft } from '../../../api/orgTypes';
 
 const mocks = vi.hoisted(() => ({
-  listing: null as unknown,
+  loaded: null as unknown,
   saveDraft: vi.fn(),
   uploadCover: vi.fn(),
   removeCover: vi.fn(),
@@ -14,7 +14,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../../api/client', () => ({
   api: {
-    listOrgSeminars: vi.fn(),
+    getOrgSeminarDraft: vi.fn(),
+    getSeminar: vi.fn(),
     saveOrgDraft: mocks.saveDraft,
     uploadOrgSeminarCover: mocks.uploadCover,
     removeOrgSeminarCover: mocks.removeCover,
@@ -22,7 +23,7 @@ vi.mock('../../../api/client', () => ({
   },
 }));
 vi.mock('../../../hooks/useResource', () => ({
-  useResource: () => ({ state: { status: 'success', data: mocks.listing }, reload: vi.fn() }),
+  useResource: () => ({ state: { status: 'success', data: mocks.loaded }, reload: vi.fn() }),
 }));
 
 import SeminarEditorPage from './SeminarEditorPage';
@@ -53,7 +54,7 @@ function makeDraft(coverImageUrl = legacyCover): SeminarDraft {
 }
 
 function renderPage(draft = makeDraft()) {
-  mocks.listing = { seminars: { items: [], nextCursor: null }, drafts: { items: [draft], nextCursor: null } };
+  mocks.loaded = { draft, activeCount: 0 };
   return render(<MemoryRouter initialEntries={['/org/drafts/draft-1']}><Routes><Route path="/org/drafts/:draftId" element={<SeminarEditorPage />} /><Route path="*" element={<div />} /></Routes></MemoryRouter>);
 }
 

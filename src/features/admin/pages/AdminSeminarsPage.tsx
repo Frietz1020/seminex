@@ -13,7 +13,6 @@ import { getOrgLifecycle, type OrgLifecycle } from '../../org/seminarStatus';
 import {
   attendanceStatus,
   attendanceThreshold,
-  isEligibleOrgRegistration,
 } from '../attendanceStatus';
 import { AdminMetricCard as Metric } from '../components/AdminMetricCard';
 import { AdminSeminarDrawer } from '../components/AdminSeminarDrawer';
@@ -98,11 +97,7 @@ export default function AdminSeminarsPage() {
   const shown = filtered.slice((page - 1) * pageSize, page * pageSize);
 
   const registrations = records.reduce(
-    (total, row) =>
-      total +
-      row.roster.filter((person) =>
-        isEligibleOrgRegistration(person.status, Boolean(person.removal)),
-      ).length,
+    (total, row) => total + row.metrics.registrationCount,
     0,
   );
   const capacity = records.reduce((total, row) => total + row.seminar.capacity, 0);
@@ -113,8 +108,7 @@ export default function AdminSeminarsPage() {
     ? Math.round(measurableRates.reduce((sum, value) => sum + value, 0) / measurableRates.length)
     : null;
   const issuedCertificates = records.reduce(
-    (total, row) =>
-      total + row.certificates.filter((certificate) => certificate.state === 'issued').length,
+    (total, row) => total + row.metrics.issuedCertificateCount,
     0,
   );
   const chartRecords = [...records]
@@ -161,20 +155,19 @@ export default function AdminSeminarsPage() {
         'Attendance rate',
         'Certificates issued',
       ],
-      ...filtered.map(({ seminar, roster, certificates }) => {
-        const record = records.find((item) => item.seminar.id === seminar.id)!;
+      ...filtered.map((record) => {
+        const { seminar, metrics } = record;
+        const rate = attendanceRate(record);
         return [
           seminar.title,
           seminar.reference,
           seminar.startsAt,
           seminar.venue,
           statusText[getOrgLifecycle(seminar, now)],
-          roster.filter((person) =>
-            isEligibleOrgRegistration(person.status, Boolean(person.removal)),
-          ).length,
+          metrics.registrationCount,
           seminar.capacity,
-          attendanceRate(record) === null ? 'Not available' : `${attendanceRate(record)}%`,
-          certificates.filter((certificate) => certificate.state === 'issued').length,
+          rate === null ? 'Not available' : `${rate}%`,
+          metrics.issuedCertificateCount,
         ];
       }),
     ];
@@ -328,7 +321,7 @@ export default function AdminSeminarsPage() {
           foot="Eligible certificates recorded"
           note={`${records.reduce(
             (n, row) =>
-              n + row.certificates.filter((certificate) => certificate.state === 'waiting').length,
+              n + Math.max(0, row.metrics.completedCount - row.metrics.issuedCertificateCount),
             0,
           )} pending`}
         />
@@ -486,17 +479,13 @@ export default function AdminSeminarsPage() {
               </thead>
               <tbody className="divide-y divide-border-subtle">
                 {shown.map((record) => {
-                  const { seminar, roster, certificates } = record;
+                  const { seminar, metrics } = record;
                   const status = getOrgLifecycle(seminar, now);
-                  const active = roster.filter((person) =>
-                    isEligibleOrgRegistration(person.status, Boolean(person.removal)),
-                  ).length;
+                  const active = metrics.registrationCount;
                   const rate = attendanceRate(record);
                   const threshold = attendanceThreshold(seminar.requiredAttendancePercent);
                   const compliance = attendanceStatus(rate, threshold);
-                  const issued = certificates.filter(
-                    (certificate) => certificate.state === 'issued',
-                  ).length;
+                  const issued = metrics.issuedCertificateCount;
 
                   return (
                     <tr
@@ -584,7 +573,7 @@ export default function AdminSeminarsPage() {
                                 : `${rate}% · ${threshold}% required`}
                             </span>
                             <span className="block font-caption text-caption text-text-secondary">
-                              {record.ledger.filter((entry) => entry.kind === 'time_in').length} scan
+                              {metrics.timeInCount} scan
                               events ·{' '}
                               {compliance === 'met'
                                 ? 'Threshold met'

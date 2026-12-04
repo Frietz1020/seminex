@@ -1,9 +1,11 @@
+import { api } from '../../../api/client';
 import { Icon } from '../../../components/ui/Icon';
+import { LoadingRegion, RetryButton, Skeleton } from '../../../components/ui/StateMessage';
+import { useResource } from '../../../hooks/useResource';
 import { getOrgLifecycle } from '../../org/seminarStatus';
 import {
   attendanceStatus,
   attendanceThreshold,
-  isEligibleOrgRegistration,
 } from '../attendanceStatus';
 import {
   attendanceRate,
@@ -35,6 +37,11 @@ export function AdminSeminarDrawer({
 }) {
   const rate = attendanceRate(record);
   const threshold = attendanceThreshold(record.seminar.requiredAttendancePercent);
+  const ledger = useResource(
+    () => api.listLedger(record.seminar.id),
+    `admin-drawer-ledger-${record.seminar.id}`,
+    (entries) => entries.length === 0,
+  );
 
   return (
     <div
@@ -88,11 +95,7 @@ export function AdminSeminarDrawer({
             <Fact label="Speaker" value={record.seminar.speaker.name} />
             <Fact
               label="Registrations"
-              value={`${
-                record.roster.filter((row) =>
-                  isEligibleOrgRegistration(row.status, Boolean(row.removal)),
-                ).length
-              } / ${record.seminar.capacity}`}
+              value={`${record.metrics.registrationCount} / ${record.seminar.capacity}`}
             />
           </section>
 
@@ -112,8 +115,7 @@ export function AdminSeminarDrawer({
                 {attendanceStatus(rate, threshold)})
               </span>
               <span className="rounded-lg bg-surface-container px-3 py-2 font-caption text-caption">
-                Certificates issued:{' '}
-                {record.certificates.filter((row) => row.state === 'issued').length}
+                Certificates issued: {record.metrics.issuedCertificateCount}
               </span>
             </div>
           </section>
@@ -125,13 +127,24 @@ export function AdminSeminarDrawer({
             <p className="mb-space-sm font-caption text-caption text-text-secondary">
               Recorded scan events are shown as stored by the seminar system.
             </p>
-            {record.ledger.length === 0 ? (
+            {ledger.state.status === 'loading' ? (
+              <LoadingRegion label="Loading attendance scan records">
+                <Skeleton className="h-24 rounded-xl" />
+              </LoadingRegion>
+            ) : ledger.state.status === 'error' ? (
+              <div className="flex items-center justify-between gap-space-sm rounded-xl bg-surface-container-low p-space-md">
+                <p className="font-body-sm text-body-sm text-text-secondary">
+                  Attendance scan records could not be loaded.
+                </p>
+                <RetryButton onClick={ledger.reload} />
+              </div>
+            ) : ledger.state.status !== 'success' || ledger.state.data.length === 0 ? (
               <p className="rounded-xl bg-surface-container-low p-space-md font-body-sm text-body-sm text-text-secondary">
                 No attendance scan records are available for this seminar.
               </p>
             ) : (
               <ul className="divide-y divide-border-subtle rounded-xl border border-border-subtle">
-                {[...record.ledger]
+                {[...ledger.state.data]
                   .sort((a, b) =>
                     (b.clientTimestamp ?? b.at).localeCompare(a.clientTimestamp ?? a.at),
                   )

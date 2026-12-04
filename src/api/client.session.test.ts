@@ -46,6 +46,8 @@ vi.mock('./adviser', () => ({
   updateAdviserMemberPosition: vi.fn(),
   removeAdviserMember: vi.fn(),
   decideAdviserOrgRequest: vi.fn(),
+  getAdviserSeminarDashboard: vi.fn(),
+  listAdviserAuditEvents: vi.fn(),
 }));
 vi.mock('./offlineCache', () => ({
   cacheTicket: mocks.cacheTicket,

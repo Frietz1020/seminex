@@ -12,6 +12,7 @@ import {
   completeOrganizationSignup,
   completeStudentSignup,
   getCurrentIdentity,
+  getMyOrgAccessStatus,
   getOrgIdentity,
   getProfile,
   orgSignIn,
@@ -20,6 +21,7 @@ import {
   sendSignupOtp,
   signIn,
   submitOrgAccessRequest,
+  updateProfile,
   withdrawOrgAccessRequest,
   verifyPasswordResetOtp,
   verifySignupOtp,
@@ -382,5 +384,56 @@ describe('Supabase Auth adapter', () => {
 
     expect(harness.requests.delete).toHaveBeenCalledOnce();
     expect(result).toEqual({ ok: true, data: undefined });
+  });
+
+  it('deduplicates auth.getUser and profiles queries across auth helper flows', async () => {
+    harness.memberships.then = (resolve) => Promise.resolve(resolve({ data: [
+      { organization_id: 'org-1', role: 'org_member', status: 'active' },
+    ], error: null }));
+    harness.memberships.maybeSingle.mockResolvedValue({ data: {
+      id: 'membership-1', organization_id: 'org-1', user_id: 'user-1', role: 'org_member', status: 'active',
+      created_at: '2026-08-01T00:00:00.000Z',
+      position: 'Secretary', appointed_at: '2026-09-01T00:00:00.000Z', endorsed_by: 'adviser-1',
+    }, error: null });
+
+    await getOrgIdentity();
+    expect(harness.auth.getUser).toHaveBeenCalledTimes(1);
+    expect(harness.profile.select).toHaveBeenCalledTimes(1);
+
+    vi.clearAllMocks();
+    harness.memberships.then = (resolve) => Promise.resolve(resolve({ data: [], error: null }));
+    harness.requests.single.mockResolvedValue({
+      data: {
+        id: 'request-1', organization_id: 'org-1', position: 'Officer', statement: null,
+        requested_at: '2026-11-06T00:00:00.000Z', status: 'pending',
+      },
+      error: null,
+    });
+    await submitOrgAccessRequest({ organizationId: 'org-1', position: 'Officer', fullName: 'Test Student' });
+    expect(harness.auth.getUser).toHaveBeenCalledTimes(1);
+    expect(harness.profile.select).toHaveBeenCalledTimes(1);
+
+    vi.clearAllMocks();
+    harness.requests.maybeSingle.mockResolvedValue({
+      data: {
+        id: 'request-1', organization_id: 'org-1', position: 'Officer', statement: null,
+        requested_at: '2026-11-06T00:00:00.000Z', status: 'pending', decided_at: null, decision_note: null,
+      },
+      error: null,
+    });
+    harness.organizations.then = (resolve) => Promise.resolve(resolve({
+      data: [{ id: 'org-1', name: 'CCS Student Council', department: 'CCS' }],
+      error: null,
+    }));
+    await getMyOrgAccessStatus();
+    expect(harness.auth.getUser).toHaveBeenCalledTimes(1);
+    expect(harness.profile.select).toHaveBeenCalledTimes(1);
+
+    vi.clearAllMocks();
+    await updateProfile({
+      firstName: 'Test', lastName: 'Student', middleInitial: '',
+      program: 'CS', yearLevel: 2, block: 'A',
+    });
+    expect(harness.auth.getUser).toHaveBeenCalledTimes(1);
   });
 });

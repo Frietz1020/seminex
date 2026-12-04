@@ -431,21 +431,57 @@ async function listLedger(seminarId: string): Promise<ApiResult<ScanLedgerEntry[
   return result;
 }
 
+function draftSummary(draft: import('./orgTypes').SeminarDraft): import('./orgTypes').SeminarDraft {
+  return { ...draft, certificate: null, survey: null };
+}
+
+function updateCachedOrgListing(
+  update: (listing: import('./orgTypes').OrgSeminarListing) => import('./orgTypes').OrgSeminarListing,
+): void {
+  const account = currentStudent();
+  if (!account) return;
+  const previous = readOrgListing(account);
+  if (!previous) return;
+  cacheOrgListing(account, update(previous));
+}
+
+function getOrgSeminarDraft(draftId: string) {
+  return seminarApi.getOrgSeminarDraft(draftId);
+}
+
 async function createOrgDraft() {
   const result = await seminarApi.createOrgDraft();
-  if (result.ok) await listOrgSeminars();
+  if (result.ok) {
+    const summary = draftSummary(result.data);
+    updateCachedOrgListing((listing) => ({
+      ...listing,
+      drafts: [summary, ...listing.drafts.filter((item) => item.id !== summary.id)],
+    }));
+  }
   return result;
 }
 
 async function createOrgEditDraft(seminarId: string) {
   const result = await seminarApi.createOrgEditDraft(seminarId);
-  if (result.ok) await listOrgSeminars();
+  if (result.ok) {
+    const summary = draftSummary(result.data);
+    updateCachedOrgListing((listing) => ({
+      ...listing,
+      drafts: [summary, ...listing.drafts.filter((item) => item.id !== summary.id)],
+    }));
+  }
   return result;
 }
 
 async function saveOrgDraft(draft: import('./orgTypes').SeminarDraft) {
   const result = await seminarApi.saveOrgDraft(draft);
-  if (result.ok) await listOrgSeminars();
+  if (result.ok) {
+    const summary = draftSummary(result.data);
+    updateCachedOrgListing((listing) => ({
+      ...listing,
+      drafts: [summary, ...listing.drafts.filter((item) => item.id !== summary.id)],
+    }));
+  }
   return result;
 }
 
@@ -459,19 +495,37 @@ function removeOrgSeminarCover(draftId: string, objectPath: string) {
 
 async function publishOrgDraft(draftId: string) {
   const result = await seminarApi.publishOrgDraft(draftId);
-  if (result.ok) await listOrgSeminars();
+  if (result.ok) {
+    const published = result.data;
+    updateCachedOrgListing((listing) => ({
+      seminars: [published, ...listing.seminars.filter((item) => item.id !== published.id)],
+      drafts: listing.drafts.filter((item) => item.id !== draftId),
+    }));
+  }
   return result;
 }
 
 async function deleteOrgDraft(draftId: string) {
   const result = await seminarApi.deleteOrgDraft(draftId);
-  if (result.ok) await listOrgSeminars();
+  if (result.ok) {
+    updateCachedOrgListing((listing) => ({
+      ...listing,
+      drafts: listing.drafts.filter((item) => item.id !== draftId),
+    }));
+  }
   return result;
 }
 
 async function archiveOrgSeminar(seminarId: string) {
   const result = await seminarApi.archiveOrgSeminar(seminarId);
-  if (result.ok) await listOrgSeminars();
+  if (result.ok) {
+    updateCachedOrgListing((listing) => ({
+      ...listing,
+      seminars: listing.seminars.map((item) =>
+        item.id === seminarId ? { ...item, publicationStatus: 'archived' } : item,
+      ),
+    }));
+  }
   return result;
 }
 
@@ -629,12 +683,15 @@ export const api = {
   updateAdviserMemberPosition: adviserApi.updateAdviserMemberPosition,
   removeAdviserMember: adviserApi.removeAdviserMember,
   decideAdviserOrgRequest: adviserApi.decideAdviserOrgRequest,
+  getAdviserSeminarDashboard: adviserApi.getAdviserSeminarDashboard,
+  listAdviserAuditEvents: adviserApi.listAdviserAuditEvents,
   listOrganizations,
   submitOrgAccessRequest,
   getMyOrgAccessStatus,
   withdrawMyOrgRequest,
   getOrgIdentity,
   listOrgSeminars,
+  getOrgSeminarDraft,
   listOrgRoster,
   listLedger,
   getOrgSeminarEvaluation,
