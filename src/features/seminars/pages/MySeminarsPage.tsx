@@ -371,7 +371,7 @@ export default function MySeminarsPage() {
               <div className="min-w-0 text-center">
                 <h3 className="font-body-sm-medium text-body-sm-medium text-on-surface">{activeTicketItem.seminar.title}</h3>
                 <p className="mt-1 font-caption text-caption text-text-secondary">
-                  {formatDayLabel(activeTicketItem.seminar.startsAt, now)} · {formatTimeRange(activeTicketItem.seminar.startsAt, activeTicketItem.seminar.endsAt)}
+                  {formatDayLabel(activeTicketItem.seminar.startsAt, now)}, {formatTimeRange(activeTicketItem.seminar.startsAt, activeTicketItem.seminar.endsAt)}
                 </p>
                 <p className="mt-1 truncate font-caption text-caption text-text-secondary">{activeTicketItem.seminar.venue}</p>
                 <p className="mt-2 font-mono text-caption text-text-subtle">Seat reference: {activeTicketItem.registration.reference}</p>

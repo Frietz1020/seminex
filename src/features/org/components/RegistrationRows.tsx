@@ -38,7 +38,7 @@ export function RegistrationRows({ rows, ledger }: { rows: OrgRegistration[]; le
                   </td>
                   <td className="px-space-md py-space-md font-mono tabular-nums">{row.studentId}</td>
                   <td className="px-space-md py-space-md">
-                    {row.program ?? 'Program not provided'} · {row.yearLevel ?? 'Year not provided'}-{row.block ?? 'Block not provided'}
+                    {row.program ?? 'Program not provided'}, {row.yearLevel ?? 'Year not provided'}-{row.block ?? 'Block not provided'}
                   </td>
                   <td className="px-space-md py-space-md tabular-nums">{registrationDate(row.registeredAt)}</td>
                   <td className="px-space-md py-space-md">
@@ -84,7 +84,7 @@ export function RegistrationRows({ rows, ledger }: { rows: OrgRegistration[]; le
                   <div className="min-w-0">
                     <h3 className="truncate font-body-sm-medium text-body-sm-medium text-on-surface">{name}</h3>
                     <p className="truncate font-caption text-caption tabular-nums text-text-secondary">
-                      {row.studentId} · {row.email}
+                      {row.studentId}, {row.email}
                     </p>
                   </div>
                 </div>
@@ -102,7 +102,7 @@ export function RegistrationRows({ rows, ledger }: { rows: OrgRegistration[]; le
                 <div>
                   <dt className="font-caption text-caption text-text-secondary">Program &amp; block</dt>
                   <dd className="font-body-sm-medium text-body-sm-medium text-on-surface">
-                    {row.program ?? 'Program not provided'} · {row.yearLevel ?? 'Year not provided'}-{row.block ?? 'Block not provided'}
+                    {row.program ?? 'Program not provided'}, {row.yearLevel ?? 'Year not provided'}-{row.block ?? 'Block not provided'}
                   </dd>
                 </div>
                 <div>

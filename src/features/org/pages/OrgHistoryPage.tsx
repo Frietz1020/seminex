@@ -60,12 +60,12 @@ function ArchiveAttendanceMetrics({ seminar }: { seminar: OrgSeminar }) {
     { label: 'Registered', value: String(seminar.registeredCount), detail: `of ${seminar.capacity} seats` },
     {
       label: 'Students timed in',
-      value: ledgerAvailable ? String(timeIn) : ledger.state.status === 'loading' ? '…' : '—',
+      value: ledgerAvailable ? String(timeIn) : ledger.state.status === 'loading' ? '…' : '-',
       detail: ledger.state.status === 'error' ? 'Unavailable' : ledger.state.status === 'empty' ? 'No scan records' : 'With a recorded check-in',
     },
     {
       label: 'Students timed out',
-      value: ledgerAvailable ? String(timeOut) : ledger.state.status === 'loading' ? '…' : '—',
+      value: ledgerAvailable ? String(timeOut) : ledger.state.status === 'loading' ? '…' : '-',
       detail: ledger.state.status === 'error' ? 'Unavailable' : ledger.state.status === 'empty' ? 'No scan records' : 'With a recorded check-out',
     },
   ];
@@ -118,7 +118,7 @@ function ArchiveCard({
       <div className="flex min-w-0 flex-1 items-start gap-space-md">
         <DateTile date={seminar.startsAt} cancelled={cancelled} />
         <div className="min-w-0 flex-1">
-          <div className="mb-1 flex flex-wrap items-center gap-space-xs tabular-nums">
+          <div className="mb-1 flex flex-wrap items-center gap-x-space-md gap-y-space-xs tabular-nums">
             {archived ? (
               <span className="rounded-md bg-surface-container-high px-2.5 py-1 font-label-sm text-label-sm text-text-secondary">
                 Archived
@@ -126,18 +126,12 @@ function ArchiveCard({
             ) : (
               <OrgStatusBadge status={getOrgLifecycle(seminar, now)} />
             )}
-            <span aria-hidden="true" className="text-text-subtle">
-              ·
-            </span>
             <span className="font-caption text-caption text-text-secondary">
               {cancelled
                 ? `Cancelled ${formatDate(seminar.cancellation?.at ?? seminar.startsAt)}`
                 : archived
                   ? 'Removed from participant catalog'
                   : `Concluded ${formatDateTime(ended)}`}
-            </span>
-            <span aria-hidden="true" className="text-text-subtle">
-              ·
             </span>
             <span className="font-caption text-caption text-text-secondary">Record #{seminar.reference}</span>
           </div>
@@ -293,7 +287,7 @@ export default function OrgHistoryPage() {
         <div className="flex flex-wrap items-end justify-between gap-space-md">
           <div>
             <h1 className="font-headline-xl text-headline-xl-mobile text-primary md:text-headline-xl">
-              Seminar History &amp; Archives
+              Seminar history &amp; archives
             </h1>
           </div>
           <ExportMenu

@@ -83,7 +83,7 @@ function LiveAttendanceWidget({ seminar }: { seminar: OrgSeminar }) {
           />
         </svg>
         <span className="absolute inset-0 flex items-center justify-center font-body-sm-medium text-body-sm-medium tabular-nums text-primary">
-          {ledgerAvailable ? `${percentage}%` : '—'}
+          {ledgerAvailable ? `${percentage}%` : '-'}
         </span>
       </div>
       <div className="min-w-0 flex-1 lg:text-center">
@@ -365,7 +365,7 @@ export default function OrgSeminarsPage() {
     <PageContainer>
       <header className="flex flex-col justify-between gap-space-md md:flex-row md:items-center">
         <div className="max-w-3xl">
-          <h1 className="font-headline-xl text-headline-xl-mobile text-on-surface md:text-headline-xl">My Seminars</h1>
+          <h1 className="font-headline-xl text-headline-xl-mobile text-on-surface md:text-headline-xl">My seminars</h1>
         </div>
         <button type="button" onClick={() => void createDraft()} disabled={creating} className={actionPrimary}>
           <Icon name="add" size={20} />

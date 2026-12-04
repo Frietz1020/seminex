@@ -140,7 +140,7 @@ describe('organization signup with an incomplete profile', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Verify test OTP' }));
 
     await waitFor(() => expect(state.session).toMatchObject({ role: 'participant', onboardingComplete: false }));
-    expect(screen.queryByText('Your applicant profile could not be loaded.')).toBeNull();
+    expect(screen.queryByText('Your student profile could not be loaded.')).toBeNull();
     expect(screen.getByRole('button', { name: 'OTP verified' })).toBeTruthy();
     expect(state.getProfile).not.toHaveBeenCalled();
 

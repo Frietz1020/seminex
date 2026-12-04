@@ -75,7 +75,7 @@ export default function AdminProfilePage() {
         <div className="flex flex-col justify-between gap-space-md lg:flex-row lg:items-start">
           <div>
             <h1 className="font-headline-xl text-headline-xl-mobile text-on-surface md:text-headline-xl">
-              Faculty Adviser Profile &amp; Governance Credentials
+              Faculty adviser profile &amp; governance credentials
             </h1>
             <p className="mt-1 max-w-4xl font-body-base text-body-base text-text-secondary">
               Review your faculty adviser credentials, organization oversight summary, and active
@@ -364,7 +364,7 @@ function AdminProfileContent({
           <div className="mb-space-md flex items-center justify-between">
             <div className="flex items-center gap-space-xs">
               <Icon name="event_note" size={20} className="text-primary" />
-              <h2 className="font-title-md text-title-md text-on-surface">Workspace Access</h2>
+              <h2 className="font-title-md text-title-md text-on-surface">Workspace access</h2>
             </div>
             <span className="font-label-sm text-label-sm text-text-secondary">Portals</span>
           </div>

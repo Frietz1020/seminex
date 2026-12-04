@@ -187,12 +187,12 @@ export default function OrganizationSignUpPage() {
   const organizationLabel = organizations.find((item) => item.value === values.organization)?.label;
   const identityName = [values.firstName, values.middleInitial && `${values.middleInitial}.`, values.lastName].filter(Boolean).join(' ');
   const personalFields: Field[] = ['firstName', 'lastName', 'program', 'yearLevel', 'block'];
-  const stepTitle = step === 1 ? 'Create Officer Account' : step === 2 ? 'Personal Information' : 'Your Organization';
+  const stepTitle = step === 1 ? 'Create officer account' : step === 2 ? 'Personal details' : 'Organization details';
 
   return (
     <div className="min-h-dvh bg-cream-50 md:flex">
       <BrandPanel
-        message="Create and streamline your organization's seminars with Seminex."
+        message="Create and streamline your organization's seminars with Seminex"
         supportingText="Coordinate events, manage registrations, and support student participation in one place."
       />
 
@@ -227,9 +227,9 @@ export default function OrganizationSignUpPage() {
           {failure === 'network' && online && <div className="mb-4"><Alert variant="error" icon="warning" title="Connection problem">Seminex could not be reached. Check your connection and try again.</Alert></div>}
 
           {applicantSession && (applicantProfile.state.status === 'loading' || (applicantProfile.state.status === 'success' && !applicantProfile.state.data)) ? (
-            <p role="status" className="rounded-xl border border-border-subtle bg-surface-card p-5 text-sm text-charcoal-700">Loading your applicant profile…</p>
+            <p role="status" className="rounded-xl border border-border-subtle bg-surface-card p-5 text-sm text-charcoal-700">Loading your student profile…</p>
           ) : applicantSession && applicantProfile.state.status === 'error' ? (
-            <InlineError onRetry={applicantProfile.reload}>Your applicant profile could not be loaded.</InlineError>
+            <InlineError onRetry={applicantProfile.reload}>Your student profile could not be loaded.</InlineError>
           ) : step === 1 ? (
             <form noValidate onSubmit={continueStep} className="space-y-5 rounded-2xl border border-border-subtle bg-surface-card p-5 md:p-6">
               <section className="space-y-4">
@@ -258,7 +258,7 @@ export default function OrganizationSignUpPage() {
             </form>
           ) : (
             <form noValidate onSubmit={submitRequest} className="space-y-5 rounded-2xl border border-border-subtle bg-surface-card p-5 md:p-6">
-              <div className="border-b border-border-subtle pb-3"><h2 className="font-heading text-lg font-bold text-charcoal-900">Your Organization</h2><p className="mt-1 text-sm text-charcoal-700">Choose the organization and appointed role you represent.</p></div>
+              <div className="border-b border-border-subtle pb-3"><h2 className="font-heading text-lg font-bold text-charcoal-900">Your organization</h2><p className="mt-1 text-sm text-charcoal-700">Choose the organization and appointed role you represent.</p></div>
               <div className="rounded-xl bg-surface-container-low p-4"><p className="font-caption text-caption font-semibold text-text-subtle">Account identity</p><p className="mt-1 font-semibold text-charcoal-900">{identityName || 'Your name'}, {values.studentId || 'Student ID'}</p><p className="mt-1 text-sm text-text-secondary">{values.program ? programLabel(values.program as Program) : 'Program'}, {values.yearLevel ? yearLevelLabel(Number(values.yearLevel) as YearLevel) : 'Year level'}, {values.block ? blockLabel(values.block as Block) : 'Block'}</p></div>
               {orgState.status === 'error' && <InlineError onRetry={reloadOrgs}>Organizations could not be loaded.</InlineError>}
               <SelectField id="org-signup-organization" label="Student organization" required placeholder={orgState.status === 'loading' ? 'Loading organizations' : 'Select your organization'} disabled={orgState.status !== 'success'} options={organizations} value={values.organization} error={errors.organization} onChange={(value) => setField('organization', value)} />

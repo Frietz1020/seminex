@@ -167,7 +167,7 @@ export function AdminSeminarDrawer({
             </p>
             <div className="mt-space-sm flex flex-wrap gap-space-sm">
               <span className="rounded-lg bg-surface-container px-3 py-2 font-caption text-caption">
-                Attendance: {rate === null ? 'No data' : `${rate}%`} · Required: {threshold}% (
+                Attendance: {rate === null ? 'No data' : `${rate}%`}, Required: {threshold}% (
                 {attendanceStatus(rate, threshold)})
               </span>
               <span className="rounded-lg bg-surface-container px-3 py-2 font-caption text-caption">
@@ -211,10 +211,10 @@ export function AdminSeminarDrawer({
                     >
                       <div>
                         <p className="font-body-sm-medium text-body-sm-medium text-on-surface">
-                          {entry.kind.replace('_', ' ')} · {entry.studentId}
+                          {entry.kind.replace('_', ' ')}, {entry.studentId}
                         </p>
                         <p className="font-caption text-caption text-text-secondary">
-                          {entry.officerName} · {entry.method.toUpperCase()}
+                          {entry.officerName}, {entry.method.toUpperCase()}
                         </p>
                         {entry.reason && (
                           <p className="mt-1 font-caption text-caption text-text-secondary">

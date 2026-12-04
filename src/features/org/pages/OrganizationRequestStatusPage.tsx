@@ -128,7 +128,7 @@ export default function OrganizationRequestStatusPage() {
         <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="font-heading text-3xl font-bold text-on-surface">
-              Organization Access Status
+              Organization access status
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-text-secondary">
               Check adviser review, appointment details, and access to your organization workspace.
@@ -216,7 +216,7 @@ export default function OrganizationRequestStatusPage() {
                     <p className="font-caption text-caption opacity-75">Reviewer</p>
                     <p className="mt-1 font-medium">
                       {data.adviser
-                        ? `${data.adviser.firstName} ${data.adviser.lastName} · Faculty Adviser`
+                        ? `${data.adviser.firstName} ${data.adviser.lastName}, Faculty Adviser`
                         : 'CCS Faculty Adviser'}
                     </p>
                   </div>
@@ -232,7 +232,7 @@ export default function OrganizationRequestStatusPage() {
                       Review lifecycle
                     </h3>
                     <span className="text-xs text-text-subtle">
-                      {data.status === 'pending' ? 'Usually 1–2 work days' : 'Request record'}
+                      {data.status === 'pending' ? 'Pending adviser review' : 'Request record'}
                     </span>
                   </div>
                   <ol className="mt-6 space-y-0">

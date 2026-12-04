@@ -61,7 +61,7 @@ export function OrgAttendanceTab({ seminar, now }: OrgAttendanceTabProps) {
             <p className="font-caption text-caption text-status-available">Meets minimum attendance</p>
             <p className="mt-1 font-headline-md text-headline-md text-status-available">{attendance.meets} students</p>
             <p className="font-caption text-caption text-text-secondary">
-              Requirement: {seminar.requiredAttendancePercent}% · {attendance.required} minutes
+              Requirement: {seminar.requiredAttendancePercent}% ({attendance.required} minutes)
             </p>
           </article>
         </div>
@@ -224,11 +224,11 @@ export function OrgAttendanceTab({ seminar, now }: OrgAttendanceTabProps) {
                 >
                   <div className="min-w-0">
                     <p className="font-body-sm-medium text-body-sm-medium tabular-nums text-on-surface">
-                      {entry.studentId} · <span className="capitalize">{entry.kind.replace('_', ' ')}</span>
+                      {entry.studentId}, <span className="capitalize">{entry.kind.replace('_', ' ')}</span>
                     </p>
                     <p className="mt-1 font-caption text-caption tabular-nums text-text-secondary">
-                      {dateTime(entry.at)} · {entry.method}
-                      {entry.reason ? ` · ${entry.reason}` : ''}
+                      {dateTime(entry.at)}, {entry.method}
+                      {entry.reason ? `, ${entry.reason}` : ''}
                     </p>
                   </div>
                   <span className="inline-flex items-center gap-1.5 font-label-sm text-label-sm text-status-available">

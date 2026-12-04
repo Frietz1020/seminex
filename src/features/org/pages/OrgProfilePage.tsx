@@ -64,7 +64,7 @@ function OrgIdentityCard({
         <span className="break-all font-semibold text-on-surface">{identity.email}</span>
       </p>
       <p className="mt-space-md w-full rounded-lg bg-surface-container-low px-3 py-2 font-body-sm text-body-sm text-text-secondary">
-        {identity.position} · {identity.organization.name}
+        {identity.position}, {identity.organization.name}
       </p>
     </section>
   );
@@ -209,7 +209,7 @@ function OrgProfileForm({
       </div>
 
       <form noValidate onSubmit={(event) => void handleSubmit(event)} className="mt-space-lg flex flex-col gap-space-xl">
-        {/* Locked Organization & Position section — cannot be edited */}
+        {/* Locked Organization & Position section (cannot be edited) */}
         <section
           aria-labelledby="appointment-record-heading"
           className="flex flex-col gap-space-md rounded-xl border border-border-subtle p-space-lg"

@@ -3,7 +3,7 @@ import { BrandMark } from '../shell/BrandMark';
 
 /** Desktop left panel (md and up). */
 export function BrandPanel({
-  message = 'Join seminars, scan in, and get your certificate.',
+  message = 'Join seminars, scan in, and get your certificate',
   supportingText,
   footer = 'College of Computer Studies Student Council',
 }: {

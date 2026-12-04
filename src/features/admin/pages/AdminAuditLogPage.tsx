@@ -143,7 +143,7 @@ export default function AdminAuditLogPage() {
               </span>
             </div>
             <h1 className="font-headline-xl text-headline-xl-mobile text-on-surface md:text-headline-xl">
-              Institutional Audit Log
+              Institutional audit log
             </h1>
             <p className="mt-1 max-w-2xl font-body-base text-body-base text-text-secondary">
               A timestamped view of recorded access, membership, seminar, and attendance activity.
@@ -183,7 +183,7 @@ export default function AdminAuditLogPage() {
           <div className="my-space-sm">
             <div className="flex flex-wrap items-baseline gap-space-sm">
               <span className="font-display text-display leading-none text-primary">
-                {state.status === 'success' ? events.length.toLocaleString() : '—'}
+                {state.status === 'success' ? events.length.toLocaleString() : '-'}
               </span>
               <span className="font-label-sm text-label-sm text-text-secondary">
                 recorded actions
@@ -199,7 +199,7 @@ export default function AdminAuditLogPage() {
                 Total actions
               </span>
               <span className="font-title-md text-title-md text-on-surface">
-                {state.status === 'success' ? events.length.toLocaleString() : '—'}
+                {state.status === 'success' ? events.length.toLocaleString() : '-'}
               </span>
             </div>
             <div className="min-w-0">
@@ -207,7 +207,7 @@ export default function AdminAuditLogPage() {
                 Attendance corrections
               </span>
               <span className="font-title-md text-title-md text-secondary">
-                {state.status === 'success' ? corrections.toLocaleString() : '—'}
+                {state.status === 'success' ? corrections.toLocaleString() : '-'}
               </span>
             </div>
           </div>
@@ -438,7 +438,7 @@ export default function AdminAuditLogPage() {
                       {event.action}
                     </p>
                     <p className="font-caption text-caption text-text-secondary">
-                      {formatMediumDateTime(event.at)} · {event.actor}
+                      {formatMediumDateTime(event.at)}, {event.actor}
                     </p>
                   </div>
                   <span className="rounded-md bg-surface-container-highest px-2.5 py-1 font-label-sm text-label-sm text-on-surface">
@@ -478,8 +478,7 @@ export default function AdminAuditLogPage() {
 
           <div className="flex flex-col items-center justify-between gap-space-sm bg-surface-container-low p-space-md font-label-sm text-label-sm tabular-nums text-text-secondary sm:flex-row">
             <span>
-              Showing {shown.length} of {events.length} organization records{' '}
-              <span className="mx-1 text-text-subtle">•</span>Time displayed in local time
+              Showing {shown.length} of {events.length} organization records (local time)
             </span>
             <button
               type="button"

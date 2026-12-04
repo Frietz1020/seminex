@@ -272,7 +272,7 @@ export default function SeminarDetailsPage() {
               <dd className="truncate font-body-sm-medium text-body-sm-medium text-on-surface">{seminar.speaker.name}</dd>
               {(seminar.speaker.role || seminar.speaker.organization) && (
                 <dd className="truncate font-caption text-caption text-text-secondary">
-                  {[seminar.speaker.role, seminar.speaker.organization].filter(Boolean).join(' · ')}
+                  {[seminar.speaker.role, seminar.speaker.organization].filter(Boolean).join(', ')}
                 </dd>
               )}
             </div>

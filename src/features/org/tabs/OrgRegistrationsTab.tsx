@@ -61,7 +61,7 @@ export function OrgRegistrationsTab({ seminar, now }: OrgRegistrationsTabProps) 
         <div>
           <h2 className="font-headline-sm text-headline-sm text-on-surface">Registrations</h2>
           <p className="mt-1 font-body-sm text-body-sm tabular-nums text-text-secondary">
-            {attendance.registered} active registrations · capacity {seminar.capacity}
+            {attendance.registered} active registrations, capacity {seminar.capacity}
           </p>
         </div>
         <ExportMenu

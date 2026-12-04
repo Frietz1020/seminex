@@ -298,7 +298,7 @@ export default function OrgScannerPage() {
 
       <PageHeader
         title="Check-in scanner"
-        subtitle={`${seminar.reference} · ${lifecycle[0]!.toUpperCase() + lifecycle.slice(1)} · Scan live attendance QR codes or enter Student IDs.`}
+        subtitle={`${seminar.reference} (${lifecycle[0]!.toUpperCase() + lifecycle.slice(1)}). Scan live attendance QR codes or enter Student IDs.`}
         meta={
           <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 font-label-sm text-label-sm ${online ? 'bg-status-available-container text-status-available' : 'bg-status-ongoing-container text-status-ongoing'}`}>
             <span aria-hidden="true" className={`h-2 w-2 rounded-full ${online ? 'bg-status-available' : 'bg-status-ongoing'}`} />
@@ -437,9 +437,9 @@ export default function OrgScannerPage() {
                 </h3>
                 <p className="truncate font-caption text-caption tabular-nums text-text-secondary">
                   {lastScannedStudent.studentId}
-                  {lastScannedStudent.program ? ` · ${lastScannedStudent.program}` : ''}
-                  {lastScannedStudent.yearLevel ? ` · Year ${lastScannedStudent.yearLevel}` : ''}
-                  {lastScannedStudent.block ? ` · Block ${lastScannedStudent.block}` : ''}
+                  {lastScannedStudent.program ? `, ${lastScannedStudent.program}` : ''}
+                  {lastScannedStudent.yearLevel ? `, Year ${lastScannedStudent.yearLevel}` : ''}
+                  {lastScannedStudent.block ? `, Block ${lastScannedStudent.block}` : ''}
                 </p>
               </div>
             </article>
@@ -600,7 +600,7 @@ export default function OrgScannerPage() {
                   <p className="mt-1 font-caption text-caption tabular-nums text-text-secondary">
                     {feedback.modeLabel}
                     {feedback.recordedAt
-                      ? ` · ${new Intl.DateTimeFormat(undefined, { timeStyle: 'short' }).format(new Date(feedback.recordedAt))}`
+                      ? `, ${new Intl.DateTimeFormat(undefined, { timeStyle: 'short' }).format(new Date(feedback.recordedAt))}`
                       : ''}
                   </p>
                 )}
@@ -623,9 +623,9 @@ export default function OrgScannerPage() {
                   </p>
                   <p className="truncate font-caption text-caption tabular-nums text-text-secondary">
                     {feedback.student.studentId}
-                    {feedback.student.program ? ` · ${feedback.student.program}` : ''}
-                    {feedback.student.yearLevel ? ` · Year ${feedback.student.yearLevel}` : ''}
-                    {feedback.student.block ? ` · Block ${feedback.student.block}` : ''}
+                    {feedback.student.program ? `, ${feedback.student.program}` : ''}
+                    {feedback.student.yearLevel ? `, Year ${feedback.student.yearLevel}` : ''}
+                    {feedback.student.block ? `, Block ${feedback.student.block}` : ''}
                   </p>
                 </div>
               </div>

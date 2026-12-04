@@ -138,7 +138,7 @@ export default function OrganizationApprovalsPage() {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-space-sm">
               <h1 className="font-headline-sm text-headline-sm tabular-nums text-on-surface">
-                {pendingCount} Pending Access {pendingCount === 1 ? 'Request' : 'Requests'}
+                {pendingCount} pending access {pendingCount === 1 ? 'request' : 'requests'}
               </h1>
               <span className="rounded-full bg-primary-container px-2.5 py-1 font-label-sm text-label-sm text-on-primary">
                 {pendingCount > 0 ? 'Requires adviser action' : 'Queue reviewed'}
@@ -172,7 +172,7 @@ export default function OrganizationApprovalsPage() {
           <Icon name="cloud_off" size={22} className="mt-0.5 shrink-0 text-secondary" />
           <div>
             <p className="font-body-sm-medium text-body-sm-medium text-on-surface">
-              System offline · cached mode active
+              System offline, cached mode active
             </p>
             <p className="font-caption text-caption text-text-secondary">
               Showing saved requests. Approval and rejection are disabled until the connection
@@ -320,7 +320,7 @@ export default function OrganizationApprovalsPage() {
                       </h2>
                       <p className="mt-0.5 font-body-sm text-body-sm text-text-secondary">
                         {request.studentId}
-                        {request.position ? ` · ${request.position}` : ''}
+                        {request.position ? `, ${request.position}` : ''}
                       </p>
                     </div>
                   </div>
@@ -462,7 +462,7 @@ export default function OrganizationApprovalsPage() {
                   <div className="rounded-xl bg-surface-container-low p-space-md tabular-nums">
                     <p className="font-label-sm text-label-sm text-text-secondary">Candidate</p>
                     <p className="mt-1 font-body-sm-medium text-body-sm-medium text-on-surface">
-                      {reviewRequest.studentId} · {reviewRequest.position}
+                      {reviewRequest.studentId}, {reviewRequest.position}
                     </p>
                     <p className="font-caption text-caption text-text-secondary">
                       {reviewRequest.organizationId === 'ccs-council'

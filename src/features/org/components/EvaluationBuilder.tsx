@@ -336,7 +336,7 @@ export function EvaluationBuilder({ survey, onChange }: EvaluationBuilderProps) 
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
-      {/* Form Title & Description Card — clean, no red top bar */}
+      {/* Form Title & Description Card (clean, no red top bar) */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_3.25rem] md:items-start">
         <article
           onPointerDown={() => setActiveId('form-header')}
@@ -353,7 +353,7 @@ export function EvaluationBuilder({ survey, onChange }: EvaluationBuilderProps) 
               Evaluation form
             </span>
             <span className="font-caption text-caption text-text-secondary tabular-nums">
-              {hasMultipleSections ? `${sections.length} sections · ` : ''}
+              {hasMultipleSections ? `${sections.length} sections, ` : ''}
               {totalQuestions} {totalQuestions === 1 ? 'question' : 'questions'}
             </span>
           </div>
@@ -544,7 +544,7 @@ export function EvaluationBuilder({ survey, onChange }: EvaluationBuilderProps) 
         </div>
       ))}
 
-      {/* Quick bottom bar — hidden when the last section is empty (its empty state already has these actions) */}
+      {/* Quick bottom bar (hidden when the last section is empty; its empty state already has these actions) */}
       {(sections[sections.length - 1]?.questions.length ?? 0) > 0 && (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_3.25rem]">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-subtle bg-surface-card/80 px-4 py-2.5">

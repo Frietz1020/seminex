@@ -153,7 +153,7 @@ export function OrgSeminarHeader({
             </div>
             <h2 className="font-headline-lg text-headline-lg text-on-surface">{seminar.title}</h2>
             <p className="font-body-sm text-body-sm text-text-secondary">
-              {seminar.speaker.role ? `${seminar.speaker.name} · ${seminar.speaker.role}` : seminar.speaker.name}
+              {seminar.speaker.role ? `${seminar.speaker.name}, ${seminar.speaker.role}` : seminar.speaker.name}
             </p>
             {(seminar.department || seminar.topics.length > 0) && (
               <div className="mt-1 flex flex-wrap gap-2">

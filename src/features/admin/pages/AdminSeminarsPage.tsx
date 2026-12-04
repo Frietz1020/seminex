@@ -200,13 +200,12 @@ export default function AdminSeminarsPage() {
                 ? identityState.data.organization.department
                 : 'Organization oversight'}
             </span>
-            <span className="text-text-subtle">•</span>
             <span className="font-caption text-caption text-text-secondary">
               Faculty adviser access
             </span>
           </div>
           <h1 className="font-headline-xl text-headline-xl-mobile text-primary md:text-headline-xl">
-            Organization Seminars
+            Organization seminars
           </h1>
           <p className="mt-1 font-body-base text-body-base text-text-secondary">
             Read-only adviser oversight and compliance monitoring.
@@ -260,7 +259,7 @@ export default function AdminSeminarsPage() {
         <Metric
           icon="fact_check"
           label="Avg attendance rate"
-          value={averageRate === null ? '—' : `${averageRate}%`}
+          value={averageRate === null ? '-' : `${averageRate}%`}
           detail="Checked in / active registrations"
           foot="Per-seminar thresholds apply"
           note={averageRate === null ? 'No scan data yet' : 'See each seminar threshold below'}
@@ -453,11 +452,10 @@ export default function AdminSeminarsPage() {
                         >
                           {seminar.title}
                         </button>
-                        <div className="mt-0.5 flex items-center gap-space-xs">
+                        <div className="mt-0.5 flex items-center gap-space-sm">
                           <span className="rounded bg-surface-container px-1.5 py-0.5 font-label-sm text-label-sm text-text-secondary">
                             {seminar.reference}
                           </span>
-                          <span className="text-text-subtle">·</span>
                           <span className="font-caption text-caption text-text-secondary">
                             {seminar.speaker.name}
                           </span>
@@ -524,11 +522,10 @@ export default function AdminSeminarsPage() {
                               <Icon name="fact_check" size={18} />
                               {status === 'upcoming'
                                 ? 'Not started'
-                                : `${rate}% · ${threshold}% required`}
+                                : `${rate}% (${threshold}% required)`}
                             </span>
                             <span className="block font-caption text-caption text-text-secondary">
-                              {metrics.timeInCount} scan
-                              events ·{' '}
+                              {metrics.timeInCount} scan events,{' '}
                               {compliance === 'met'
                                 ? 'Threshold met'
                                 : compliance === 'below'
@@ -540,7 +537,7 @@ export default function AdminSeminarsPage() {
                       </td>
                       <td className="px-space-md py-space-md">
                         <span className="font-caption text-caption text-text-secondary">
-                          {status === 'cancelled' ? '—' : `${issued} issued`}
+                          {status === 'cancelled' ? '-' : `${issued} issued`}
                         </span>
                       </td>
                       <td className="px-space-lg py-space-md text-right">
@@ -561,9 +558,10 @@ export default function AdminSeminarsPage() {
           </div>
 
           <div className="flex flex-col items-center justify-between gap-space-sm bg-surface-container-low p-space-md font-caption text-caption tabular-nums text-text-secondary sm:flex-row">
-            <div>
-              Showing {shown.length} of {filtered.length} organization seminars{' '}
-              <span className="mx-1 text-text-subtle">•</span>
+            <div className="flex flex-wrap items-center gap-space-sm">
+              <span>
+                Showing {shown.length} of {filtered.length} organization seminars
+              </span>
               <span className="text-text-subtle">Organization records</span>
             </div>
             <div className="flex items-center gap-1">
@@ -723,7 +721,7 @@ export default function AdminSeminarsPage() {
               <div className="flex items-center justify-between font-caption text-caption">
                 <span className="text-text-secondary">Recorded certificates</span>
                 <span className="font-body-sm-medium text-body-sm-medium text-primary">
-                  {state.status === 'success' ? issuedCertificates : '—'}
+                  {state.status === 'success' ? issuedCertificates : '-'}
                 </span>
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-container-high">

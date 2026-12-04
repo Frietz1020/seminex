@@ -48,7 +48,7 @@ export default function LandingPage() {
       <main className="w-full bg-surface">
         <div className="flex min-h-dvh w-full flex-col md:flex-row">
           <BrandPanel
-            message="Join seminars, show your ticket, and earn your certificate."
+            message="Join seminars, show your ticket, and earn your certificate"
             supportingText="One place for Gordon College students to discover CCS seminars, track attendance, and complete evaluations."
           />
 

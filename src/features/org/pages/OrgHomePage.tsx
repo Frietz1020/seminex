@@ -297,7 +297,7 @@ export default function OrgHomePage() {
                         {seminar.title}
                       </h3>
                       <p className="mt-0.5 font-caption text-caption tabular-nums text-text-secondary">
-                        {seminar.registeredCount} of {seminar.capacity} registered · {seminar.venue}
+                        {seminar.registeredCount} of {seminar.capacity} registered, {seminar.venue}
                       </p>
                     </div>
                     <Link

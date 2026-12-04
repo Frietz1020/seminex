@@ -206,7 +206,7 @@ export function OrgEvaluationTab({ seminar, status, editing, onOpenEditor }: Org
                                     {index + 1}. <FormattedText text={question.prompt} />
                                   </p>
                                   <p className="mt-1 font-caption text-caption tabular-nums text-text-secondary">
-                                    {question.type} · {answerCount} responses
+                                    {question.type}, {answerCount} responses
                                   </p>
                                 </div>
                                 {average !== null && (
@@ -225,7 +225,7 @@ export function OrgEvaluationTab({ seminar, status, editing, onOpenEditor }: Org
                                         <div className="mb-1 flex justify-between gap-2 font-caption text-caption tabular-nums text-text-secondary">
                                           <span>{option.label}</span>
                                           <span>
-                                            {count} · {percent}%
+                                            {count} ({percent}%)
                                           </span>
                                         </div>
                                         <ProgressBar

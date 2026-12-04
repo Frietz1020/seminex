@@ -664,11 +664,11 @@ function IconToggle({
 }
 
 const CANVAS_PRESETS = [
-  { label: 'Landscape HD · 1920 × 1080', width: 1920, height: 1080 },
-  { label: 'Landscape · 1600 × 900', width: 1600, height: 900 },
-  { label: 'Landscape · 1280 × 720', width: 1280, height: 720 },
-  { label: 'A4 landscape · 3508 × 2480', width: 3508, height: 2480 },
-  { label: 'A4 portrait · 2480 × 3508', width: 2480, height: 3508 },
+  { label: 'Landscape HD (1920 × 1080)', width: 1920, height: 1080 },
+  { label: 'Landscape (1600 × 900)', width: 1600, height: 900 },
+  { label: 'Landscape (1280 × 720)', width: 1280, height: 720 },
+  { label: 'A4 landscape (3508 × 2480)', width: 3508, height: 2480 },
+  { label: 'A4 portrait (2480 × 3508)', width: 2480, height: 3508 },
 ];
 
 function CanvasSizeControls({

@@ -12,6 +12,7 @@ Seminex helps Gordon College CCS students, student organizations, and faculty ad
 
 ## Public Pages
 
-- `/` — Portal selection landing page
-- `/terms` — Terms of Use
-- `/security` — Security Policy
+- https://seminex.vercel.app/ : Portal selection landing page
+- https://seminex.vercel.app/terms : Terms of Use
+- https://seminex.vercel.app/privacy : Privacy Policy
+- https://seminex.vercel.app/security : Security Policy

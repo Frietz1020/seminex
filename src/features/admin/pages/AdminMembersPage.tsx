@@ -175,7 +175,7 @@ export default function AdminMembersPage() {
             Workspace roster console
           </p>
           <h1 className="font-headline-xl text-headline-xl-mobile text-primary md:text-headline-xl">
-            Organization Members
+            Organization members
           </h1>
           <p className="mt-1 font-body-base text-body-base text-text-secondary">
             Manage active student officers, faculty advisers, and committee personnel for your
@@ -446,7 +446,7 @@ export default function AdminMembersPage() {
                         </div>
                       </td>
                       <td className="px-space-md py-space-md font-body-sm-medium text-body-sm-medium text-text-secondary">
-                        {member.studentId ?? '—'}
+                        {member.studentId ?? '-'}
                       </td>
                       <td className="px-space-md py-space-md">
                         <span className="block font-body-sm-medium text-body-sm-medium text-primary">
@@ -510,7 +510,7 @@ export default function AdminMembersPage() {
                       {member.fullName}
                     </h2>
                     <p className="truncate font-body-sm text-body-sm text-text-secondary">
-                      {member.studentId ? `${member.studentId} · ` : ''}
+                      {member.studentId ? `${member.studentId}, ` : ''}
                       {member.email}
                     </p>
                     <span className="mt-1 inline-flex max-w-full truncate rounded-md bg-secondary-fixed/50 px-2 py-0.5 font-label-sm text-label-sm text-on-secondary-fixed">
@@ -597,7 +597,7 @@ export default function AdminMembersPage() {
             </div>
 
             <p className="font-caption text-caption text-text-secondary">
-              Position changes are saved to the Seminex database.
+              Position changes are saved to your organization roster.
             </p>
 
             <div className="flex flex-col-reverse gap-space-sm sm:flex-row sm:justify-end">
@@ -642,7 +642,7 @@ export default function AdminMembersPage() {
               </p>
             </div>
             <p className="rounded-lg bg-surface-container-low p-space-sm font-caption text-caption text-text-secondary">
-              This action is recorded in the Seminex database.
+              This action is recorded in the audit log.
             </p>
             <div className="flex flex-col-reverse gap-space-sm sm:flex-row sm:justify-end">
               <button

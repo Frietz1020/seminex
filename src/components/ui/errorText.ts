@@ -13,6 +13,6 @@ export function errorText(code: ApiErrorCode): string {
     case 'session_expired':
       return 'Your session ended. Sign in again to continue.';
     default:
-      return 'Something went wrong. Try again.';
+      return 'We could not complete your request right now. Please try again.';
   }
 }
