@@ -50,3 +50,5 @@ Thumbs.db
 # Editor settings (keep shared extension suggestions only)
 .vscode/*
 !.vscode/extensions.json
+
+.vercel

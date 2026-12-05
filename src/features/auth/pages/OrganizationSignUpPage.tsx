@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, type ApiErrorCode, type Block, type Profile, type Program, type YearLevel } from '../../../api/client';
 import { Alert } from '../../../components/ui/Alert';
 import { InlineError } from '../../../components/ui/StateMessage';
@@ -85,6 +85,8 @@ function validate(field: Field, values: Values): string | undefined {
 
 export default function OrganizationSignUpPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const forceNewAccount = searchParams.get('applicant') === '0';
   const online = useOnlineStatus();
   const session = useSession();
   const verifiedIncompleteSignup = Boolean(
@@ -101,7 +103,7 @@ export default function OrganizationSignUpPage() {
 
   const [knownApplicants, setKnownApplicants] = useState<KnownApplicant[]>(() => listKnownApplicants());
   const [switchedStudentId, setSwitchedStudentId] = useState<string | null>(null);
-  const [accountChoice, setAccountChoice] = useState<AccountChoice>('none');
+  const [accountChoice, setAccountChoice] = useState<AccountChoice>(() => (forceNewAccount ? 'new' : 'none'));
   const [chooserPinned, setChooserPinned] = useState(false);
   const [selectedRememberedId, setSelectedRememberedId] = useState<string | null>(null);
   const [rememberedPassword, setRememberedPassword] = useState('');
@@ -112,7 +114,7 @@ export default function OrganizationSignUpPage() {
   const [existingSigningIn, setExistingSigningIn] = useState(false);
 
   useEffect(() => {
-    if (session || typeof api.getSession !== 'function') return;
+    if (forceNewAccount || session || typeof api.getSession !== 'function') return;
     let cancelled = false;
     void api.getSession().then((result) => {
       if (!cancelled && result.ok && result.data) {
@@ -122,7 +124,7 @@ export default function OrganizationSignUpPage() {
     return () => {
       cancelled = true;
     };
-  }, [session]);
+  }, [forceNewAccount, session]);
 
   const currentSignedInParticipantId = switchedStudentId ?? activeParticipantId;
   const candidateAccountCount = useMemo(
@@ -153,12 +155,12 @@ export default function OrganizationSignUpPage() {
   );
   const { state: orgState, reload: reloadOrgs } = useResource(() => api.listOrganizations(), 'organizations');
   const organizations = orgState.status === 'success' ? orgState.data.map((item) => ({ value: item.id, label: item.name })) : [];
-  const [step, setStep] = useState<Step>(usingExistingApplicant ? 3 : verifiedIncompleteSignup ? 2 : 1);
+  const [step, setStep] = useState<Step>(() => (usingExistingApplicant ? 3 : !forceNewAccount && verifiedIncompleteSignup ? 2 : 1));
   const [edits, setEdits] = useState<Partial<Values>>({});
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<ApiErrorCode | null>(null);
   const [pending, setPending] = useState(false);
-  const [otpVerified, setOtpVerified] = useState(verifiedIncompleteSignup);
+  const [otpVerified, setOtpVerified] = useState(() => !forceNewAccount && verifiedIncompleteSignup);
   const [otpError, setOtpError] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [termsError, setTermsError] = useState('');
@@ -394,7 +396,7 @@ export default function OrganizationSignUpPage() {
           fullName: [values.firstName.trim(), values.middleInitial && `${values.middleInitial}.`, values.lastName.trim()].filter(Boolean).join(' '),
         })
       setPending(false);
-      if (request.ok) navigate('/organization/request-status', { replace: true });
+      if (request.ok) navigate('/organization/request-status', { replace: true, state: { submitted: true } });
       else setFailure(request.error.code);
       return;
     }
@@ -413,8 +415,7 @@ export default function OrganizationSignUpPage() {
     );
     setPending(false);
     if (result.ok) {
-      try { window.sessionStorage.setItem('seminex.auth.returnTo', '/organization/sign-in'); } catch { /* Route state remains available in this tab. */ }
-      navigate('/organization/sign-in', { replace: true });
+      navigate('/organization/request-status', { replace: true, state: { submitted: true } });
     }
     else if (result.error.code === 'student_id_taken') setErrors((current) => ({ ...current, studentId: 'An account already exists for this Student ID. Sign in, or check the number and try again.' }));
     else setFailure(result.error.code);

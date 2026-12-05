@@ -256,7 +256,7 @@ describe('Supabase Auth adapter', () => {
       p_statement: 'Apply',
     });
     expect(harness.auth.updateUser).not.toHaveBeenCalled();
-    expect(harness.auth.signOut).toHaveBeenCalledOnce();
+    expect(harness.auth.signOut).not.toHaveBeenCalled();
     expect(result).toEqual({ ok: true, data: { email: '209999901@gordoncollege.edu.ph' } });
   });
 

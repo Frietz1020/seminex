@@ -361,8 +361,6 @@ export async function completeOrganizationSignup(
     p_statement: organization.statement?.trim() || null,
   });
   if (error) return mapError(error);
-  const { error: signOutError } = await client.auth.signOut();
-  if (signOutError) return mapError(signOutError);
   return { ok: true, data: { email: identity.data.email } };
 }
 

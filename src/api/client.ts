@@ -373,7 +373,33 @@ async function acknowledgeAttendance(seminarId: string) {
 async function orgSignUp(input: SignUpInput, organization: OrgSignUpInput): Promise<ApiResult<SignUpResult>> {
   const previous = currentStudent();
   const result = await authImpl.completeOrganizationSignup(input, organization);
-  if (result.ok || result.error.code === 'session_expired') {
+  if (result.ok) {
+    const identity = await authImpl.getCurrentIdentity();
+    if (identity.ok && identity.data) {
+      if (previous && previous !== identity.data.studentId) {
+        await clearPrivateUserData(previous);
+      }
+      saveCachedIdentity(identity.data);
+      if (identity.data.role === 'participant' && identity.data.onboardingComplete !== false) {
+        recordKnownApplicant({
+          studentId: identity.data.studentId,
+          fullName: [
+            input.firstName.trim(),
+            input.middleInitial.trim() && `${input.middleInitial.trim()}.`,
+            input.lastName.trim(),
+          ]
+            .filter(Boolean)
+            .join(' '),
+        });
+      }
+    } else {
+      const existing = getSessionIdentity();
+      if (existing && existing.studentId === input.studentId.trim()) {
+        saveCachedIdentity({ ...existing, onboardingComplete: true });
+      }
+    }
+    signalSessionChanged();
+  } else if (result.error.code === 'session_expired') {
     if (previous) await clearPrivateUserData(previous);
     clearSession();
     signalSessionChanged();

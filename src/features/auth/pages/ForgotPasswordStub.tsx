@@ -7,7 +7,13 @@ import { AuthLayout } from '../../../components/auth/AuthLayout';
 import { Button } from '../../../components/ui/Button';
 import { TextField } from '../../../components/ui/TextField';
 import { api } from '../../../api/client';
-import { validateNewPassword, validatePasswordResetIdentifier } from '../validation';
+import { STUDENT_EMAIL_DOMAIN } from '../../../config';
+import {
+  resolvePasswordResetIdentifier,
+  stripInstitutionalDomain,
+  validateNewPassword,
+  validatePasswordResetIdentifier,
+} from '../validation';
 
 export default function ForgotPasswordPage() {
   const navigate = useNavigate();
@@ -27,13 +33,15 @@ export default function ForgotPasswordPage() {
     document.title = 'Reset password - Seminex';
   }, []);
 
+  const resolvedIdentifier = resolvePasswordResetIdentifier(identifier);
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setSubmitted(true);
     const error = validateNewPassword(password);
-    if (validatePasswordResetIdentifier(identifier) || !verified || error) { setMessage(error ?? 'Enter your Student ID or faculty email and verify the OTP first.'); return; }
+    if (validatePasswordResetIdentifier(resolvedIdentifier) || !verified || error) { setMessage(error ?? 'Enter your Student ID or faculty email and verify the OTP first.'); return; }
     setBusy(true);
-    const result = await api.resetPassword(identifier, password);
+    const result = await api.resetPassword(resolvedIdentifier, password);
     setBusy(false);
     if (!result.ok) { setMessage('Your password could not be reset. Connect and try again.'); return; }
     navigate(returnTo, { replace: true, state: { message: 'Password reset. Sign in with your new password.' } });
@@ -51,8 +59,8 @@ export default function ForgotPasswordPage() {
         </p>
       </div>
       <form noValidate aria-busy={busy} onSubmit={(event) => void submit(event)} className="space-y-5">
-        <TextField id="reset-account-identifier" label="Student ID or faculty email" required autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="Student ID or name@gordoncollege.edu.ph" value={identifier} onChange={(value) => { setIdentifier(value); setVerified(false); }} onBlur={() => setTouched((current) => ({ ...current, identifier: true }))} error={showIdentifierError ? validatePasswordResetIdentifier(identifier) : undefined} />
-        <OtpField key={identifier} id="reset-otp" studentId={identifier} verified={verified} onVerifiedChange={setVerified} purpose="password-reset" />
+        <TextField id="reset-account-identifier" label="Student ID or faculty email" required suffix={`@${STUDENT_EMAIL_DOMAIN}`} type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="202110482 or name" value={identifier} onChange={(value) => { setIdentifier(stripInstitutionalDomain(value)); setVerified(false); }} onBlur={() => setTouched((current) => ({ ...current, identifier: true }))} error={showIdentifierError ? validatePasswordResetIdentifier(resolvedIdentifier) : undefined} />
+        <OtpField key={resolvedIdentifier} id="reset-otp" studentId={resolvedIdentifier} verified={verified} onVerifiedChange={setVerified} purpose="password-reset" />
         <div><PasswordField id="reset-password" label="New password" required autoComplete="new-password" value={password} onChange={setPassword} onBlur={() => setTouched((current) => ({ ...current, password: true }))} error={showPasswordError ? validateNewPassword(password) : undefined} /><PasswordRules password={password} /></div>
         {message && <p role="alert" className="font-body-sm text-body-sm text-danger">{message}</p>}
         <Button type="submit" loading={busy} loadingLabel="Resetting password...">Reset password</Button>

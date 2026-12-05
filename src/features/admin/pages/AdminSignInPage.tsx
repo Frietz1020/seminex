@@ -8,9 +8,15 @@ import { Button } from '../../../components/ui/Button';
 import { Icon } from '../../../components/ui/Icon';
 import { PasswordField } from '../../../components/ui/PasswordField';
 import { TextField } from '../../../components/ui/TextField';
+import { STUDENT_EMAIL_DOMAIN } from '../../../config';
 import { useOnlineStatus } from '../../../hooks/useOnlineStatus';
 import { useSession } from '../../../session/useSession';
-import { validateSignInPassword } from '../../auth/validation';
+import {
+  resolveInstitutionalEmail,
+  stripInstitutionalDomain,
+  validateInstitutionalEmail,
+  validateSignInPassword,
+} from '../../auth/validation';
 
 type Errors = Partial<Record<'email' | 'password', string>>;
 
@@ -34,9 +40,9 @@ export default function AdminSignInPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    const email = values.email.trim();
+    const email = resolveInstitutionalEmail(values.email);
     const next: Errors = {
-      email: /^[^\s@]+@gordoncollege\.edu\.ph$/i.test(email) ? undefined : 'Enter your Gordon College faculty email.',
+      email: validateInstitutionalEmail(values.email),
       password: validateSignInPassword(values.password),
     };
     setErrors(next);
@@ -78,7 +84,7 @@ export default function AdminSignInPage() {
           </div>
 
           <form noValidate onSubmit={submit} aria-busy={pending} className="space-y-5 rounded-2xl border border-border-subtle bg-surface-card p-5 md:p-7">
-            <TextField id="admin-email" label="Faculty email address" required type="email" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="name@gordoncollege.edu.ph" value={values.email} error={errors.email} readOnly={pending} onChange={(email) => setValues((current) => ({ ...current, email }))} onBlur={() => setErrors((current) => ({ ...current, email: /^[^\s@]+@gordoncollege\.edu\.ph$/i.test(values.email.trim()) ? undefined : 'Enter your Gordon College faculty email.' }))} />
+            <TextField id="admin-email" label="Faculty email address" required suffix={`@${STUDENT_EMAIL_DOMAIN}`} type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="name" value={values.email} error={errors.email} readOnly={pending} onChange={(email) => setValues((current) => ({ ...current, email: stripInstitutionalDomain(email) }))} onBlur={() => setErrors((current) => ({ ...current, email: validateInstitutionalEmail(values.email) }))} />
             <div><PasswordField id="admin-password" label="Password" required autoComplete="current-password" value={values.password} error={errors.password} readOnly={pending} onChange={(password) => setValues((current) => ({ ...current, password }))} onBlur={() => setErrors((current) => ({ ...current, password: validateSignInPassword(values.password) }))} /><div className="mt-1 flex justify-end"><Link to="/forgot-password" state={{ returnTo: '/admin/sign-in' }} className="inline-flex min-h-11 items-center text-sm font-semibold text-maroon hover:underline">Forgot password?</Link></div></div>
             <Button type="submit" loading={pending} loadingLabel="Signing in..." icon={<Icon name="arrow_forward" size={16} />}>Sign in as faculty adviser</Button>
             <div className="-mx-5 -mb-5 flex items-start gap-2 rounded-b-2xl border-t border-border-subtle bg-surface-container-low px-5 py-4 text-xs leading-relaxed text-charcoal-700 md:-mx-7 md:-mb-7 md:px-7"><Icon name="error" size={16} className="mt-0.5 text-maroon" /><span><strong>Controlled faculty access.</strong> Registration is disabled. Accounts are provisioned for authorized Gordon College CCS advisers and faculty administrators.</span></div>

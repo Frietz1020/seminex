@@ -4,6 +4,7 @@ import type { SessionIdentity } from './types';
 const mocks = vi.hoisted(() => ({
   signIn: vi.fn(),
   orgSignIn: vi.fn(),
+  completeOrganizationSignup: vi.fn(),
   getCurrentIdentity: vi.fn(),
   signOut: vi.fn(),
   getProfile: vi.fn(),
@@ -22,6 +23,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('./auth', () => ({
   signIn: mocks.signIn,
   orgSignIn: mocks.orgSignIn,
+  completeOrganizationSignup: mocks.completeOrganizationSignup,
   getCurrentIdentity: mocks.getCurrentIdentity,
   signOut: mocks.signOut,
   getProfile: mocks.getProfile,
@@ -90,6 +92,44 @@ describe('Supabase API client', () => {
       data: { access: 'organization' },
     });
     expect(JSON.parse(localStorage.getItem('seminex.identity') ?? 'null')).toEqual(identity);
+  });
+
+  it('refreshes and stores the completed session identity after orgSignUp succeeds', async () => {
+    const identity: SessionIdentity = {
+      studentId: '209999903',
+      expiresAt: Date.now() + 60_000,
+      role: 'participant',
+      organizationIds: [],
+      onboardingComplete: true,
+    };
+    mocks.completeOrganizationSignup.mockResolvedValue({
+      ok: true,
+      data: { email: '209999903@gordoncollege.edu.ph' },
+    });
+    mocks.getCurrentIdentity.mockResolvedValue({ ok: true, data: identity });
+
+    await expect(
+      api.orgSignUp(
+        {
+          studentId: '209999903',
+          password: 'Password1!',
+          firstName: 'Alex',
+          lastName: 'Reyes',
+          middleInitial: 'M',
+          program: 'CS',
+          yearLevel: 2,
+          block: 'A',
+        },
+        { organizationId: 'org-1', position: 'Secretary' },
+      ),
+    ).resolves.toEqual({
+      ok: true,
+      data: { email: '209999903@gordoncollege.edu.ph' },
+    });
+    expect(JSON.parse(localStorage.getItem('seminex.identity') ?? 'null')).toEqual(identity);
+    expect(JSON.parse(localStorage.getItem('seminex.knownApplicants') ?? '[]')).toEqual([
+      expect.objectContaining({ studentId: '209999903', fullName: 'Alex M. Reyes' }),
+    ]);
   });
 
   it('uses Supabase ticket reads and caches successful results', async () => {

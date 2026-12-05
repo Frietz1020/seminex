@@ -255,7 +255,7 @@ export default function OrganizationSignInPage() {
           If you already have a Seminex participant account, we can use your student profile to set up organization access.
         </p>
         <div className="mt-space-lg flex flex-col-reverse gap-space-sm sm:flex-row sm:justify-end">
-          <Button variant="secondary" onClick={() => { setShowSignupPrompt(false); navigate('/organization/sign-up'); }}>No, create an account</Button>
+          <Button variant="secondary" onClick={() => { setShowSignupPrompt(false); navigate('/organization/sign-up?applicant=0'); }}>No, create an account</Button>
           <Button onClick={() => {
             setShowSignupPrompt(false);
             navigate('/organization/sign-up?applicant=1');

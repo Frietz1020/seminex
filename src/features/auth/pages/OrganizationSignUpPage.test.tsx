@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 
 import { recordKnownApplicant } from '../../../session/knownApplicants';
 
@@ -125,8 +125,21 @@ const completedProfile = {
   college: null,
 };
 
-function renderPage() {
-  return render(<MemoryRouter><OrganizationSignUpPage /></MemoryRouter>);
+function RequestStatusProbe() {
+  const location = useLocation();
+  const submitted = (location.state as { submitted?: unknown } | null)?.submitted === true;
+  return <p data-testid="request-status-route">{`status:${location.pathname}:submitted=${String(submitted)}`}</p>;
+}
+
+function renderPage(initialEntry = '/organization/sign-up') {
+  return render(
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <Routes>
+        <Route path="/organization/sign-up" element={<OrganizationSignUpPage />} />
+        <Route path="/organization/request-status" element={<RequestStatusProbe />} />
+      </Routes>
+    </MemoryRouter>,
+  );
 }
 
 function fillCredentials() {
@@ -207,6 +220,9 @@ describe('organization signup with an incomplete profile', () => {
       { organizationId: 'org-1', position: 'President' },
     ));
     expect(state.submitOrgAccessRequest).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(screen.getByTestId('request-status-route').textContent).toBe('status:/organization/request-status:submitted=true'),
+    );
   });
 
   it('blocks organization signup until the Terms and Privacy consent checkbox is checked', async () => {
@@ -362,6 +378,21 @@ describe('organization signup multi-account chooser', () => {
 
     expect(screen.getByRole('heading', { name: 'Create officer account' })).toBeTruthy();
     expect((screen.getByLabelText('Student ID') as HTMLInputElement).value).toBe('');
+  });
+
+  it('bypasses the multi-account chooser when navigated with applicant=0 even with 3 remembered applicant accounts', () => {
+    recordKnownApplicant({ studentId: '209999901', fullName: 'Test Student', lastUsedAt: 3000 });
+    recordKnownApplicant({ studentId: '209999902', fullName: 'Maria Santos', lastUsedAt: 2000 });
+    recordKnownApplicant({ studentId: '209999903', fullName: 'Juan Dela Cruz', lastUsedAt: 1000 });
+    state.session = { studentId: '209999901', role: 'participant', onboardingComplete: true };
+    state.getProfile.mockResolvedValue({ ok: true, data: completedProfile });
+
+    renderPage('/organization/sign-up?applicant=0');
+
+    expect(screen.queryByRole('heading', { name: 'Choose an account' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Create officer account' })).toBeTruthy();
+    expect((screen.getByLabelText('Student ID') as HTMLInputElement).value).toBe('');
+    expect(state.getProfile).not.toHaveBeenCalled();
   });
 
   it('updates the chooser list when removing a non-active remembered account', () => {
