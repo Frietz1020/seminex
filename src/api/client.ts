@@ -106,8 +106,11 @@ let prefetchTimeCache: { nowMs: number; fetchedAt: number } | null = null;
 let prefetchTimeInFlight: Promise<number | null> | null = null;
 
 async function getPrefetchNow(): Promise<number | null> {
-  if (prefetchTimeCache && Date.now() - prefetchTimeCache.fetchedAt < 60_000) {
-    return prefetchTimeCache.nowMs + (Date.now() - prefetchTimeCache.fetchedAt);
+  if (prefetchTimeCache) {
+    const elapsed = Date.now() - prefetchTimeCache.fetchedAt;
+    if (elapsed >= 0 && elapsed < 60_000) {
+      return prefetchTimeCache.nowMs + elapsed;
+    }
   }
   if (prefetchTimeInFlight) return prefetchTimeInFlight;
   prefetchTimeInFlight = serverTimeApi.getServerTime()
@@ -146,9 +149,9 @@ async function prefetchTickets(student: string, items: SeminarListItem[]): Promi
 }
 
 async function getProfile(): Promise<ApiResult<Profile>> {
-  const result = await authImpl.getProfile();
   const student = currentStudent();
-  if (!student) return result;
+  const result = await authImpl.getProfile();
+  if (!student || currentStudent() !== student) return result;
   if (result.ok) {
     cacheProfile(student, result.data);
     recordParticipantProfile(result.data);
@@ -162,9 +165,9 @@ async function getProfile(): Promise<ApiResult<Profile>> {
 }
 
 async function updateProfile(input: EditableProfile): Promise<ApiResult<Profile>> {
-  const result = await authImpl.updateProfile(input);
   const student = currentStudent();
-  if (student && result.ok) {
+  const result = await authImpl.updateProfile(input);
+  if (student && currentStudent() === student && result.ok) {
     cacheProfile(student, result.data);
     recordParticipantProfile(result.data);
   }
@@ -172,9 +175,9 @@ async function updateProfile(input: EditableProfile): Promise<ApiResult<Profile>
 }
 
 async function uploadAvatar(file: File): Promise<ApiResult<AvatarResult>> {
-  const result = await authImpl.uploadAvatar(file);
   const student = currentStudent();
-  if (student && result.ok) {
+  const result = await authImpl.uploadAvatar(file);
+  if (student && currentStudent() === student && result.ok) {
     // The cache keeps only a URL, not the image bytes.
     const profile = readProfile(student);
     if (profile) cacheProfile(student, { ...profile, avatarUrl: result.data.avatarUrl });
@@ -206,9 +209,9 @@ function cachedPage<T>(items: T[]): CursorPage<T> {
 
 /** Finished registrations after the Home window. Offline reads use saved registration data. */
 async function listHistory(request?: CursorPageRequest): Promise<ApiResult<CursorPage<SeminarListItem>>> {
-  const result = await seminarApi.listHistory(request);
   const student = currentStudent();
-  if (!student) return result;
+  const result = await seminarApi.listHistory(request);
+  if (!student || currentStudent() !== student) return result;
   if (result.ok) {
     if (!request?.cursor && !request?.search?.trim()) {
       cacheHistoryItems(student, result.data.items);
@@ -223,9 +226,9 @@ async function listHistory(request?: CursorPageRequest): Promise<ApiResult<Curso
 }
 
 async function listAvailableSeminars(request?: CursorPageRequest): Promise<ApiResult<CursorPage<SeminarListItem>>> {
-  const result = await seminarApi.listAvailableSeminars(request);
   const student = currentStudent();
-  if (!student) return result;
+  const result = await seminarApi.listAvailableSeminars(request);
+  if (!student || currentStudent() !== student) return result;
   if (result.ok) {
     const registered = result.data.items.filter((item) => item.registration !== null);
     mergeRegisteredItems(student, registered);
@@ -240,9 +243,9 @@ async function listAvailableSeminars(request?: CursorPageRequest): Promise<ApiRe
 }
 
 async function listMySeminars(request?: CursorPageRequest): Promise<ApiResult<CursorPage<SeminarListItem>>> {
-  const result = await seminarApi.listMySeminars(request);
   const student = currentStudent();
-  if (!student) return result;
+  const result = await seminarApi.listMySeminars(request);
+  if (!student || currentStudent() !== student) return result;
   if (result.ok) {
     const isCompleteUnfilteredListing = !request?.cursor && !request?.search?.trim() && result.data.nextCursor === null;
     if (isCompleteUnfilteredListing) {
@@ -269,9 +272,9 @@ async function listSeminars(): Promise<ApiResult<SeminarListItem[]>> {
 }
 
 async function getSeminar(seminarId: string): Promise<ApiResult<SeminarListItem>> {
-  const result = await seminarApi.getSeminar(seminarId);
   const student = currentStudent();
-  if (!student) return result;
+  const result = await seminarApi.getSeminar(seminarId);
+  if (!student || currentStudent() !== student) return result;
   if (result.ok) {
     cacheItem(student, result.data);
     return result;
@@ -284,9 +287,9 @@ async function getSeminar(seminarId: string): Promise<ApiResult<SeminarListItem>
 }
 
 async function getTicket(seminarId: string): Promise<ApiResult<Ticket>> {
-  const result = await seminarApi.getTicket(seminarId);
   const student = currentStudent();
-  if (!student) return result;
+  const result = await seminarApi.getTicket(seminarId);
+  if (!student || currentStudent() !== student) return result;
   if (result.ok) {
     cacheTicket(student, result.data);
     return result;
@@ -331,9 +334,9 @@ async function getTicketPdf(seminarId: string): Promise<ApiResult<Blob>> {
 }
 
 async function registerForSeminar(seminarId: string): Promise<ApiResult<SeminarListItem>> {
-  const result = await seminarApi.registerForSeminar(seminarId);
   const student = currentStudent();
-  if (student && result.ok) {
+  const result = await seminarApi.registerForSeminar(seminarId);
+  if (student && currentStudent() === student && result.ok) {
     cacheItem(student, result.data);
     void prefetchTickets(student, [result.data]);
   }
@@ -342,9 +345,9 @@ async function registerForSeminar(seminarId: string): Promise<ApiResult<SeminarL
 }
 
 async function cancelRegistration(seminarId: string): Promise<ApiResult<void>> {
-  const result = await seminarApi.cancelRegistration(seminarId);
   const student = currentStudent();
-  if (student && result.ok) forgetSeminar(student, seminarId);
+  const result = await seminarApi.cancelRegistration(seminarId);
+  if (student && currentStudent() === student && result.ok) forgetSeminar(student, seminarId);
   if (result.ok && typeof window !== 'undefined') window.dispatchEvent(new Event('seminex:registrations-changed'));
   return result;
 }
@@ -368,8 +371,10 @@ async function acknowledgeAttendance(seminarId: string) {
  * Creates the student account and organization request in one Supabase transaction.
  */
 async function orgSignUp(input: SignUpInput, organization: OrgSignUpInput): Promise<ApiResult<SignUpResult>> {
+  const previous = currentStudent();
   const result = await authImpl.completeOrganizationSignup(input, organization);
-  if (result.ok) {
+  if (result.ok || result.error.code === 'session_expired') {
+    if (previous) await clearPrivateUserData(previous);
     clearSession();
     signalSessionChanged();
   }
@@ -389,9 +394,9 @@ function withdrawMyOrgRequest() {
 }
 
 async function getOrgIdentity(): Promise<ApiResult<OrgIdentity>> {
-  const result = await authImpl.getOrgIdentity();
   const account = currentStudent();
-  if (!account) return result;
+  const result = await authImpl.getOrgIdentity();
+  if (!account || currentStudent() !== account) return result;
   if (result.ok) {
     cacheOrgIdentity(account, result.data);
     return result;
@@ -404,14 +409,16 @@ async function getOrgIdentity(): Promise<ApiResult<OrgIdentity>> {
 }
 
 async function listOrgSeminars(request?: OrgSeminarListingRequest): Promise<ApiResult<OrgSeminarListingPage>> {
-  const result = await seminarApi.listOrgSeminars(request);
   const account = currentStudent();
-  if (!account) return result;
+  const result = await seminarApi.listOrgSeminars(request);
+  if (!account || currentStudent() !== account) return result;
   if (result.ok) {
     const previous = readOrgListing(account);
+    const keepSeminars = Boolean(request?.seminars?.cursor || request?.seminars?.search?.trim());
+    const keepDrafts = Boolean(request?.drafts?.cursor || request?.drafts?.search?.trim());
     cacheOrgListing(account, {
-      seminars: request?.seminars?.cursor ? previous?.seminars ?? [] : result.data.seminars.items,
-      drafts: request?.drafts?.cursor ? previous?.drafts ?? [] : result.data.drafts.items,
+      seminars: keepSeminars ? previous?.seminars ?? [] : result.data.seminars.items,
+      drafts: keepDrafts ? previous?.drafts ?? [] : result.data.drafts.items,
     });
     return result;
   }
@@ -426,9 +433,9 @@ async function listOrgSeminars(request?: OrgSeminarListingRequest): Promise<ApiR
 }
 
 async function listOrgRoster(seminarId: string): Promise<ApiResult<OrgRegistration[]>> {
-  const result = await attendanceApi.listOrgRoster(seminarId);
   const account = currentStudent();
-  if (!account) return result;
+  const result = await attendanceApi.listOrgRoster(seminarId);
+  if (!account || currentStudent() !== account) return result;
   if (result.ok) {
     cacheOrgRoster(account, seminarId, result.data);
     return result;
@@ -441,9 +448,9 @@ async function listOrgRoster(seminarId: string): Promise<ApiResult<OrgRegistrati
 }
 
 async function listLedger(seminarId: string): Promise<ApiResult<ScanLedgerEntry[]>> {
-  const result = await attendanceApi.listLedger(seminarId);
   const account = currentStudent();
-  if (!account) return result;
+  const result = await attendanceApi.listLedger(seminarId);
+  if (!account || currentStudent() !== account) return result;
   if (result.ok) {
     cacheOrgLedger(account, seminarId, result.data);
     return result;
@@ -586,8 +593,12 @@ async function getSession() {
 }
 
 async function signIn(input: SignInInput) {
+  const previous = currentStudent();
   const result = await authImpl.signIn(input);
   if (result.ok) {
+    if (previous && previous !== result.data.studentId) {
+      await clearPrivateUserData(previous);
+    }
     saveCachedIdentity(result.data);
     if (result.data.role === 'participant' && result.data.onboardingComplete !== false) {
       recordKnownApplicant({ studentId: result.data.studentId, fullName: '' });
@@ -598,8 +609,10 @@ async function signIn(input: SignInInput) {
 }
 
 async function signUp(input: SignUpInput) {
+  const previous = currentStudent();
   const result = await authImpl.completeStudentSignup(input);
-  if (result.ok) {
+  if (result.ok || result.error.code === 'session_expired') {
+    if (previous) await clearPrivateUserData(previous);
     clearSession();
     signalSessionChanged();
   }
@@ -611,10 +624,16 @@ function sendSignupOtp(studentId: string, password: string) {
 }
 
 async function verifySignupOtp(studentId: string, code: string) {
+  const previous = currentStudent();
   const result = await authImpl.verifySignupOtp(studentId, code);
   if (result.ok) {
     const identity = await authImpl.getCurrentIdentity();
-    if (identity.ok && identity.data) saveCachedIdentity(identity.data);
+    if (identity.ok && identity.data) {
+      if (previous && previous !== identity.data.studentId) {
+        await clearPrivateUserData(previous);
+      }
+      saveCachedIdentity(identity.data);
+    }
     signalSessionChanged();
   }
   return result;
@@ -625,10 +644,16 @@ function resendVerification(email: string) {
 }
 
 async function orgSignIn(input: OrgSignInInput) {
+  const previous = currentStudent();
   const result = await authImpl.orgSignIn(input);
   if (result.ok) {
     const identity = await authImpl.getCurrentIdentity();
-    if (identity.ok && identity.data) saveCachedIdentity(identity.data);
+    if (identity.ok && identity.data) {
+      if (previous && previous !== identity.data.studentId) {
+        await clearPrivateUserData(previous);
+      }
+      saveCachedIdentity(identity.data);
+    }
     signalSessionChanged();
   }
   return result;
@@ -643,8 +668,10 @@ function verifyPasswordResetOtp(studentId: string, code: string) {
 }
 
 async function resetPassword(studentId: string, password: string) {
+  const previous = currentStudent();
   const result = await authImpl.resetPassword(studentId, password);
   if (result.ok) {
+    if (previous) await clearPrivateUserData(previous);
     clearSession();
     signalSessionChanged();
   }

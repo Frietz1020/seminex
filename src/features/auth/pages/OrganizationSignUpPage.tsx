@@ -17,8 +17,6 @@ import { SelectField } from '../../../components/ui/SelectField';
 import { TextField } from '../../../components/ui/TextField';
 import { BLOCKS, PROGRAMS, YEAR_LEVELS, programLabel, yearLevelLabel, blockLabel } from '../../../data/academic';
 import { OFFICER_POSITION_OPTIONS } from '../../../data/positions';
-import { getAcademicPeriod } from '../../seminars/academicPeriod';
-import { useNow } from '../../../hooks/useNow';
 import { useOnlineStatus } from '../../../hooks/useOnlineStatus';
 import { listKnownApplicants, removeKnownApplicant, type KnownApplicant } from '../../../session/knownApplicants';
 import { saveCachedIdentity } from '../../../session/storage';
@@ -153,8 +151,6 @@ export default function OrganizationSignUpPage() {
     () => (shouldFetchApplicantProfile ? api.getProfile() : Promise.resolve({ ok: true as const, data: null })),
     `org-signup-profile-${shouldFetchApplicantProfile ? activeApplicantStudentId : 'none'}`,
   );
-  const now = useNow();
-  const period = now === null ? null : getAcademicPeriod(now);
   const { state: orgState, reload: reloadOrgs } = useResource(() => api.listOrganizations(), 'organizations');
   const organizations = orgState.status === 'success' ? orgState.data.map((item) => ({ value: item.id, label: item.name })) : [];
   const [step, setStep] = useState<Step>(usingExistingApplicant ? 3 : verifiedIncompleteSignup ? 2 : 1);
@@ -376,6 +372,7 @@ export default function OrganizationSignUpPage() {
 
   async function submitRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
     if (!validateFields(['organization', 'role'])) return;
     if (!acceptedTerms) {
       setTermsError('Agree to the Terms of Use and Privacy Policy before submitting.');
@@ -661,7 +658,6 @@ export default function OrganizationSignUpPage() {
               {orgState.status === 'error' && <InlineError onRetry={reloadOrgs}>Organizations could not be loaded.</InlineError>}
               <SelectField id="org-signup-organization" label="Student organization" required placeholder={orgState.status === 'loading' ? 'Loading organizations' : 'Select your organization'} disabled={orgState.status !== 'success'} options={organizations} value={values.organization} error={errors.organization} onChange={(value) => setField('organization', value)} />
               <SelectField id="org-signup-role" label="Constitutional role" required placeholder="Select your official role" options={OFFICER_POSITION_OPTIONS} value={values.role} error={errors.role} onChange={(value) => setField('role', value)} />
-              <div><label className="mb-2 block text-sm font-semibold text-charcoal-900">Term / Academic Year</label><div className="rounded-control border border-charcoal-200 bg-cream-50 px-3.5 py-3 text-sm text-charcoal-700">{period ? `Academic Year ${period.academicYear}` : 'Checking academic calendar…'}</div></div>
               <div className="rounded-xl border border-charcoal-300 bg-surface-card p-4 text-sm leading-relaxed text-charcoal-900"><strong className="block">Adviser approval</strong>Your adviser reviews your request. Until it is approved, you can use the participant portal only.</div>
               <div className="rounded-xl bg-surface-container-low p-4"><p className="font-caption text-caption font-semibold text-text-subtle">Request summary</p><div className="mt-2 flex justify-between gap-3 text-sm"><span className="text-text-secondary">Selected organization</span><strong className="text-right text-charcoal-900">{organizationLabel || 'Not selected'}</strong></div><div className="mt-2 flex justify-between gap-3 text-sm"><span className="text-text-secondary">Appointed role</span><strong className="text-right text-maroon">{values.role || 'Not selected'}</strong></div></div>
               <div className="rounded-xl border border-border-subtle bg-surface-container-low p-3">

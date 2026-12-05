@@ -18,6 +18,12 @@ Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (request.method !== 'POST') return respond({ code: 'validation_failed' }, 405);
 
+  const contentLength = Number(request.headers.get('content-length') ?? '0');
+  if (Number.isFinite(contentLength) && contentLength > MAX_SEMINAR_COVER_BYTES + 512 * 1024) {
+    return respond({ code: 'validation_failed' }, 400);
+  }
+
+  try {
   const authorization = request.headers.get('Authorization');
   if (!authorization?.startsWith('Bearer ')) return respond({ code: 'session_expired' }, 401);
 
@@ -61,16 +67,20 @@ Deno.serve(async (request) => {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
+  const normalizedDraftId = draftId.toLowerCase();
+  const normalizedOrganizationId = organizationId !== null ? organizationId.toLowerCase() : null;
+
   const { data: draft, error: draftError } = await adminClient
     .from('seminar_drafts')
     .select('id, organization_id')
-    .eq('id', draftId)
+    .eq('id', normalizedDraftId)
     .is('published_seminar_id', null)
+    .is('deletion_requested_at', null)
     .maybeSingle();
   if (draftError) return respond({ code: 'network' }, 502);
   if (!draft) return respond({ code: 'not_found' }, 404);
-  if (organizationId !== null && draft.organization_id !== organizationId) {
-    return respond({ code: 'forbidden' }, 403);
+  if (normalizedOrganizationId !== null && draft.organization_id !== normalizedOrganizationId) {
+    return respond({ code: 'not_found' }, 404);
   }
 
   const { data: membership, error: membershipError } = await adminClient
@@ -82,7 +92,8 @@ Deno.serve(async (request) => {
     .eq('role', 'org_member')
     .maybeSingle();
   if (membershipError) return respond({ code: 'network' }, 502);
-  if (!membership || !canOrgMemberWrite(membership.position)) return respond({ code: 'forbidden' }, 403);
+  if (!membership) return respond({ code: 'not_found' }, 404);
+  if (!canOrgMemberWrite(membership.position)) return respond({ code: 'forbidden' }, 403);
 
   const objectPath = `${draft.organization_id}/${draft.id}/${crypto.randomUUID()}.${validation.format.extension}`;
   const storage = adminClient.storage.from(SEMINAR_COVER_BUCKET);
@@ -100,4 +111,7 @@ Deno.serve(async (request) => {
   }
 
   return respond({ objectPath, publicUrl }, 201);
+  } catch {
+    return respond({ code: 'network' }, 502);
+  }
 });

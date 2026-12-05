@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ApiErrorCode, ApiResult } from '../api/client';
-import { expireSession } from '../session/storage';
+import { clearPrivateUserData } from '../session/privateData';
+import { expireSession, getSessionIdentity } from '../session/storage';
 
 export type ResourceState<T> =
   | { status: 'loading' }
@@ -26,7 +27,13 @@ export function useResource<T>(
   });
 
   const [attempt, setAttempt] = useState(0);
-  const requestToken = `${key}:${attempt}`;
+  const [prevKey, setPrevKey] = useState(key);
+  const [keyChangeCount, setKeyChangeCount] = useState(0);
+  if (key !== prevKey) {
+    setPrevKey(key);
+    setKeyChangeCount((count) => count + 1);
+  }
+  const requestToken = `${key}:${keyChangeCount}:${attempt}`;
   const [settled, setSettled] = useState<{ token: string; state: ResourceState<T> } | null>(null);
 
   useEffect(() => {
@@ -35,7 +42,11 @@ export function useResource<T>(
       .then((result) => {
         if (cancelled) return;
         if (!result.ok) {
-          if (result.error.code === 'session_expired') expireSession();
+          if (result.error.code === 'session_expired') {
+            const departing = getSessionIdentity()?.studentId;
+            expireSession();
+            if (departing) void clearPrivateUserData(departing);
+          }
           setSettled({ token: requestToken, state: { status: 'error', code: result.error.code } });
           return;
         }

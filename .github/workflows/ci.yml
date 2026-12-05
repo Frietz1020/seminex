@@ -25,7 +25,9 @@ jobs:
         with:
           deno-version: 2.7.13
       - name: Test certificate renderer
-        run: deno test --allow-env=NODE_ENV --allow-read=supabase/functions/issue-certificate/resvg.wasm --config=supabase/functions/issue-certificate/deno.json supabase/functions/issue-certificate/render_certificate_test.ts
+        run: deno test --allow-env=NODE_ENV --allow-read=supabase/functions/issue-certificate --config=supabase/functions/issue-certificate/deno.json supabase/functions/issue-certificate/render_certificate_test.ts supabase/functions/issue-certificate/request_test.ts
+      - name: Test Edge Function helpers and upload validators
+        run: deno test supabase/functions/_shared/cors.test.ts supabase/functions/_shared/certificateImage_test.ts supabase/functions/upload-seminar-cover/index.test.ts
 
   identity-db:
     runs-on: ubuntu-latest

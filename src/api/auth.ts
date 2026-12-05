@@ -41,10 +41,29 @@ function mapError<T>(error: AuthError): ApiResult<T> {
   if (code.includes('invalid_credentials') || code.includes('invalid_grant') || code.includes('otp_expired') || code.includes('token_not_found')) {
     return failure('invalid_credentials');
   }
-  if (code === 'not_authenticated' || code === 'session_not_found' || code === 'session_expired') return failure('session_expired');
+  if (
+    code === 'not_authenticated'
+    || code === 'session_not_found'
+    || code === 'session_expired'
+    || code === 'user_not_found'
+    || code === 'bad_jwt'
+  ) {
+    return failure('session_expired');
+  }
   if (code === 'forbidden' || code === '42501') return failure('forbidden');
   if (code === '23505') return failure('conflict');
+  if ((typeof error.status === 'number' && error.status >= 500) || code === 'unexpected_failure') {
+    return failure('server_error');
+  }
   return failure('network');
+}
+
+async function mapUserError<T>(client: SupabaseClient, error: AuthError): Promise<ApiResult<T>> {
+  const mapped = mapError<T>(error);
+  if (!mapped.ok && mapped.error.code === 'session_expired') {
+    await client.auth.signOut({ scope: 'local' }).catch(() => undefined);
+  }
+  return mapped;
 }
 
 function clientOrError(): SupabaseClient | ApiResult<never> {
@@ -125,7 +144,7 @@ async function loadCurrentIdentityContext(): Promise<ApiResult<CurrentIdentityCo
   if (isApiFailure(client)) return client;
 
   const { data: userData, error: userError } = await client.auth.getUser();
-  if (userError) return mapError(userError);
+  if (userError) return mapUserError(client, userError);
   if (!userData.user) return { ok: true, data: null };
 
   const [{ data: sessionData, error: sessionError }, { data: profile, error: profileError }, { data: memberships, error: membershipsError }] = await Promise.all([
@@ -208,8 +227,7 @@ export async function getOrgIdentity(): Promise<ApiResult<OrgIdentity>> {
   let avatarUrl: string | undefined;
   if (profile.avatar_url) {
     const { data: signed, error: signedError } = await client.storage.from('avatars').createSignedUrl(profile.avatar_url, 60 * 60);
-    if (signedError) return mapError(signedError);
-    avatarUrl = signed.signedUrl;
+    if (!signedError && signed?.signedUrl) avatarUrl = signed.signedUrl;
   }
   if (membershipRow.role === 'adviser') {
     return {
@@ -293,7 +311,7 @@ async function authenticatedUserId(studentId: string): Promise<ApiResult<{ id: s
   const client = clientOrError();
   if (isApiFailure(client)) return client;
   const { data, error } = await client.auth.getUser();
-  if (error) return mapError(error);
+  if (error) return mapUserError(client, error);
   if (!data.user) return failure('session_expired');
   if (!data.user.email || data.user.email.toLowerCase() !== emailForStudentId(studentId)) return failure('forbidden');
   return { ok: true, data: { id: data.user.id, email: data.user.email } };
@@ -403,8 +421,7 @@ async function loadProfileForUser(client: SupabaseClient, userId: string): Promi
   let avatarUrl: string | undefined;
   if (profile.avatar_url) {
     const { data: signed, error: signedError } = await client.storage.from('avatars').createSignedUrl(profile.avatar_url, 60 * 60);
-    if (signedError) return mapError(signedError);
-    avatarUrl = signed.signedUrl;
+    if (!signedError && signed?.signedUrl) avatarUrl = signed.signedUrl;
   }
   return {
     ok: true,
@@ -429,7 +446,7 @@ export async function getProfile(): Promise<ApiResult<Profile>> {
   const client = clientOrError();
   if (isApiFailure(client)) return client;
   const { data: userData, error: userError } = await client.auth.getUser();
-  if (userError) return mapError(userError);
+  if (userError) return mapUserError(client, userError);
   if (!userData.user) return failure('session_expired');
   return loadProfileForUser(client, userData.user.id);
 }
@@ -440,7 +457,7 @@ export async function uploadAvatar(file: File): Promise<ApiResult<AvatarResult>>
   if (isApiFailure(client)) return client;
   if (!['image/png', 'image/jpeg'].includes(file.type) || file.size < 1 || file.size > 5 * 1024 * 1024) return failure('validation_failed');
   const { data: userData, error: userError } = await client.auth.getUser();
-  if (userError) return mapError(userError);
+  if (userError) return mapUserError(client, userError);
   const user = userData.user;
   if (!user) return failure('session_expired');
   const extension = file.type === 'image/png' ? 'png' : 'jpg';
@@ -469,7 +486,7 @@ export async function updateProfile(input: EditableProfile): Promise<ApiResult<P
   const client = clientOrError();
   if (isApiFailure(client)) return client;
   const { data: userData, error: userError } = await client.auth.getUser();
-  if (userError) return mapError(userError);
+  if (userError) return mapUserError(client, userError);
   if (!userData.user) return failure('session_expired');
   const { error } = await client.from('profiles').update(profileUpdate(input)).eq('id', userData.user.id);
   if (error) return mapError(error);

@@ -34,8 +34,10 @@ export default defineConfig({
         //    in src/api/offlineCache.ts, which the API client reads when a request fails.
         // 3. Actions that change data are never queued; the pages show a message instead.
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globIgnores: ['og-image.png'],
         // Serve index.html for any navigation so client routes work offline.
         navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/(robots\.txt|sitemap\.xml|llms\.txt|favicon\.ico)$/],
         cleanupOutdatedCaches: true,
       },
     }),

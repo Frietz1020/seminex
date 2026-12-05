@@ -12,6 +12,12 @@ Disallow: /guidelines
 Disallow: /org
 Disallow: /organization/request-access
 Disallow: /organization/request-status
+Disallow: /organization/sign-in
+Disallow: /organization/sign-up
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /verify-email
+Disallow: /forgot-password
 Disallow: /admin
 
 Sitemap: https://seminex.vercel.app/sitemap.xml

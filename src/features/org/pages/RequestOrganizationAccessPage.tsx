@@ -49,6 +49,7 @@ export default function RequestOrganizationAccessPage() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
     const next = {
       organization: validateSelection(organizationId, 'Organization'),
       position: validateSelection(position, 'Officer position'),

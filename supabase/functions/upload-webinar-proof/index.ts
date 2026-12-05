@@ -1,5 +1,9 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { buildCorsHeaders } from '../_shared/cors.ts';
+import { isCertificateRasterWithinLimits } from '../_shared/certificateImage.ts';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const MAX_PROOF_BYTES = 5 * 1024 * 1024;
 
 function jsonResponse(body: Record<string, unknown>, status: number, corsHeaders: Record<string, string>): Response {
   return new Response(JSON.stringify(body), {
@@ -15,6 +19,12 @@ Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (request.method !== 'POST') return respond({ code: 'validation_failed' }, 405);
 
+  const contentLength = Number(request.headers.get('content-length') ?? '0');
+  if (Number.isFinite(contentLength) && contentLength > MAX_PROOF_BYTES + 512 * 1024) {
+    return respond({ code: 'validation_failed' }, 400);
+  }
+
+  try {
   const authorization = request.headers.get('Authorization');
   if (!authorization?.startsWith('Bearer ')) return respond({ code: 'session_expired' }, 401);
 
@@ -36,22 +46,28 @@ Deno.serve(async (request) => {
   } catch {
     return respond({ code: 'validation_failed' }, 400);
   }
-  const seminarId = form.get('seminarId');
+  const seminarIdRaw = form.get('seminarId');
   const kind = form.get('kind');
-  const idempotencyKey = form.get('idempotencyKey');
+  const idempotencyKeyRaw = form.get('idempotencyKey');
   const file = form.get('file');
-  if (typeof seminarId !== 'string' || !/^[0-9a-f-]{36}$/i.test(seminarId)
+  if (typeof seminarIdRaw !== 'string' || !UUID_REGEX.test(seminarIdRaw)
     || (kind !== 'time_in' && kind !== 'time_out')
-    || typeof idempotencyKey !== 'string' || !/^[0-9a-f-]{36}$/i.test(idempotencyKey)
-    || !(file instanceof File) || file.size < 1 || file.size > 5 * 1024 * 1024) {
+    || typeof idempotencyKeyRaw !== 'string' || !UUID_REGEX.test(idempotencyKeyRaw)
+    || !(file instanceof File) || file.size < 1 || file.size > MAX_PROOF_BYTES) {
     return respond({ code: 'validation_failed' }, 400);
   }
+  const seminarId = seminarIdRaw.toLowerCase();
+  const idempotencyKey = idempotencyKeyRaw.toLowerCase();
 
   const bytes = new Uint8Array(await file.arrayBuffer());
   const isPng = bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e
     && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a;
   const isJpeg = bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
   if (!isPng && !isJpeg) return respond({ code: 'validation_failed' }, 400);
+  const detectedMime = isPng ? 'image/png' : 'image/jpeg';
+  if (!isCertificateRasterWithinLimits(detectedMime, bytes)) {
+    return respond({ code: 'validation_failed' }, 400);
+  }
 
   const adminClient = createClient(projectUrl, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
@@ -124,27 +140,41 @@ Deno.serve(async (request) => {
   });
   if (uploadError) return respond({ code: 'network' }, 502);
 
-  const { data: proof, error: proofError } = await adminClient.rpc('register_webinar_proof', {
-    p_student_user_id: user.id,
-    p_seminar_id: seminarId,
-    p_kind: kind,
-    p_object_path: objectPath,
-    p_content_type: contentType,
-    p_byte_size: bytes.byteLength,
-    p_idempotency_key: idempotencyKey,
-  });
+  let proof: unknown;
+  let proofError: { message: string } | null = null;
+  try {
+    const result = await adminClient.rpc('register_webinar_proof', {
+      p_student_user_id: user.id,
+      p_seminar_id: seminarId,
+      p_kind: kind,
+      p_object_path: objectPath,
+      p_content_type: contentType,
+      p_byte_size: bytes.byteLength,
+      p_idempotency_key: idempotencyKey,
+    });
+    proof = result.data;
+    proofError = result.error;
+  } catch {
+    const { error: removeError } = await adminClient.storage.from('webinar-proofs').remove([objectPath]);
+    if (removeError) console.error('Failed to remove orphaned webinar proof object:', objectPath, removeError);
+    return respond({ code: 'network' }, 502);
+  }
   if (proofError) {
     const { error: removeError } = await adminClient.storage.from('webinar-proofs').remove([objectPath]);
     if (removeError) console.error('Failed to remove orphaned webinar proof object:', objectPath, removeError);
-    const code = ['forbidden', 'not_available', 'conflict', 'validation_failed'].find((candidate) => proofError.message.includes(candidate)) ?? 'network';
+    const lowerMessage = proofError.message.toLowerCase();
+    const code = ['forbidden', 'not_available', 'conflict', 'validation_failed'].find((candidate) => lowerMessage.includes(candidate)) ?? 'network';
     const status = code === 'forbidden' ? 403 : code === 'not_available' || code === 'conflict' ? 409 : code === 'validation_failed' ? 400 : 502;
     return respond({ code }, status);
   }
 
-  if (proof.object_path !== objectPath) {
+  if (proof && typeof proof === 'object' && 'object_path' in proof && proof.object_path !== objectPath) {
     const { error: removeError } = await adminClient.storage.from('webinar-proofs').remove([objectPath]);
     if (removeError) console.error('Failed to remove duplicate webinar proof object:', objectPath, removeError);
   }
 
   return respond({ proof }, 201);
+  } catch {
+    return respond({ code: 'network' }, 502);
+  }
 });

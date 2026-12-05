@@ -578,6 +578,7 @@ export async function deleteOrgDraft(draftId: string): Promise<ApiResult<void>> 
 
   const bucket = supabase.storage.from(SEMINAR_COVER_BUCKET);
   const prefix = `${deletion.data}/${draftId}`;
+  const attempted = new Set<string>();
   let offset = 0;
   for (;;) {
     const listed = await settle(bucket.list(prefix, { limit: 100, offset }), (data) =>
@@ -589,6 +590,8 @@ export async function deleteOrgDraft(draftId: string): Promise<ApiResult<void>> 
       .filter((item) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|webp)$/i.test(item.name))
       .map((item) => `${prefix}/${item.name}`);
     if (paths.length) {
+      if (paths.some((path) => attempted.has(path))) return failure('forbidden');
+      for (const path of paths) attempted.add(path);
       const removed = await settle(bucket.remove(paths), () => undefined);
       if (!removed.ok) return removed;
       offset = 0;

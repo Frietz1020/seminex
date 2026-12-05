@@ -115,6 +115,11 @@ export function createRegenerationHandler(dependencies: RegenerationDependencies
     if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
     if (request.method !== 'POST') return respond({ code: 'validation_failed' }, 405);
 
+    const contentLength = Number(request.headers.get('content-length') ?? '0');
+    if (Number.isFinite(contentLength) && contentLength > 16 * 1024) {
+      return respond({ code: 'validation_failed' }, 400);
+    }
+
     const authorization = request.headers.get('Authorization');
     if (!authorization?.startsWith('Bearer ')) return respond({ code: 'session_expired' }, 401);
 

@@ -13,6 +13,7 @@ export function WebinarProofReview({ seminarId, roster, onReviewed, readOnly = f
   const [pendingId, setPendingId] = useState<string | null>(null);
 
   async function review(proofId: string, approve: boolean) {
+    if (pendingId) return;
     const reason = reasons[proofId]?.trim();
     if (!approve && !reason) { setMessage('Enter a reason before rejecting this proof.'); return; }
     setPendingId(proofId);

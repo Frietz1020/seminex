@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import type { SessionIdentity } from '../api/types';
 import { subscribeAuthState } from '../api/supabaseClient';
 import { getEstimatedServerNow, getProvisionalNow } from '../hooks/serverClock';
+import { clearOrgOfflineCache } from '../api/orgOfflineCache';
 import { clearPrivateUserData } from './privateData';
 import {
   clearSession,
@@ -53,6 +54,14 @@ export function useSessionState(isOnline: boolean): SessionState {
           if (previous && previous.studentId !== result.data.studentId) {
             await clearPrivateUserData(previous.studentId);
             if (!isCurrent(currentRequest)) return;
+          } else if (
+            previous
+            && (
+              previous.role !== result.data.role
+              || previous.organizationIds.some((id) => !result.data!.organizationIds.includes(id))
+            )
+          ) {
+            clearOrgOfflineCache(previous.studentId);
           }
           saveCachedIdentity(result.data);
           setState({ status: 'signedIn', identity: result.data });

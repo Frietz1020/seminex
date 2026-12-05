@@ -26,7 +26,7 @@ function buildMarkdown(rows: CellValue[][]): Blob {
     String(value ?? '')
       .replaceAll('\\', '\\\\')
       .replaceAll('|', '\\|')
-      .replace(/\r?\n/g, ' ');
+      .replace(/\r\n|\r|\n/g, ' ');
   const [header, ...body] = rows;
   const colCount = Math.max(...rows.map((row) => row.length));
   const pad = (row: CellValue[]) =>
@@ -162,10 +162,13 @@ function makeStoredZip(entries: Array<{ name: string; content: string }>): Uint8
 }
 
 function buildXlsx(rows: CellValue[][], sheetName: string): Blob {
-  const safeSheet = xmlEscape(
-    sheetName.replace(XML_ILLEGAL_CONTROL_CHARS, '').replace(/[\\/?*[\]:]/g, '').slice(0, 31) ||
-      'Export',
-  );
+  const rawSheet = sheetName
+    .replace(XML_ILLEGAL_CONTROL_CHARS, '')
+    .replace(/[\\/?*[\]:]/g, '')
+    .replace(/^'+|'+$/g, '')
+    .trim()
+    .slice(0, 31);
+  const safeSheet = xmlEscape(!rawSheet || rawSheet.toLowerCase() === 'history' ? 'Export' : rawSheet);
   const sheetRows = rows
     .map((row, rowIdx) => {
       const rNum = rowIdx + 1;
@@ -257,7 +260,10 @@ export function exportTable(
   format: ExportFormat,
   sheetName = 'Export',
 ) {
-  const cleanBase = baseFilename.replace(/\.(csv|md|xlsx)$/i, '');
+  const cleanBase = baseFilename
+    .replace(/\.(csv|md|xlsx)$/i, '')
+    .replace(/[\u0000-\u001f<>:"/\\|?*]/g, '_')
+    .replace(/^[ .]+|[ .]+$/g, '') || 'export';
   if (format === 'csv') {
     saveBlob(buildCsv(rows), `${cleanBase}.csv`);
     return;

@@ -13,6 +13,7 @@ export function sanitizeRichText(input: string): string {
       }
       if (!(child instanceof HTMLElement)) return;
       const tag = child.tagName;
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT') return;
       if (ALLOWED_TAGS.has(tag)) {
         const normalizedTag = tag === 'B' ? 'strong' : tag === 'I' ? 'em' : tag.toLowerCase();
         const safeElement = document.createElement(normalizedTag);

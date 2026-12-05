@@ -33,6 +33,7 @@ export default function AdminSignInPage() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
     const email = values.email.trim();
     const next: Errors = {
       email: /^[^\s@]+@gordoncollege\.edu\.ph$/i.test(email) ? undefined : 'Enter your Gordon College faculty email.',

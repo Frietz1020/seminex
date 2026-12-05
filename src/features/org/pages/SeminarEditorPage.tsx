@@ -345,9 +345,10 @@ function SeminarEditorContent({ draftId }: { draftId: string }) {
   }
 
   async function publish() {
+    if (saving) return;
     const saved = await saveDraft();
     if (!saved) return;
-    if (!getDraftReadiness(saved).ready) { setFailure('Complete the details, certificate, and evaluation before publishing.'); return; }
+    if (!getDraftReadiness(saved, activeCount).ready) { setFailure('Complete the details, certificate, and evaluation before publishing.'); return; }
     setSaving(true);
     const result = await api.publishOrgDraft(saved.id);
     setSaving(false);

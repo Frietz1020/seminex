@@ -157,6 +157,7 @@ export default function SignUpPage() {
   const consentRef = useRef<HTMLInputElement>(null);
   const stepNavRef = useRef<HTMLElement>(null);
   const offlineRef = useRef<HTMLDivElement>(null);
+  const prevResumeRef = useRef(resumeSignup);
 
   const [step, setStep] = useState<Step>(1);
   const [stepDirection, setStepDirection] = useState<'forward' | 'backward' | null>(null);
@@ -187,6 +188,13 @@ export default function SignUpPage() {
       fieldRefs.current[focusRequest.target]?.focus();
     }
   }, [focusRequest, step]);
+
+  useEffect(() => {
+    if (prevResumeRef.current && !resumeSignup) {
+      setOtpVerified(false);
+    }
+    prevResumeRef.current = resumeSignup;
+  }, [resumeSignup]);
 
   const locked = pending !== null;
   const allValid = ALL_FIELDS.every((field) => !validateField(field, values));
@@ -298,12 +306,35 @@ export default function SignUpPage() {
       requestFocus('studentId');
       return;
     }
+    if (result.error.code === 'session_expired') {
+      setOtpVerified(false);
+      setFailure('session_expired');
+      goToStep(1);
+      return;
+    }
     setFailure(result.error.code);
+  }
+
+  async function handleStartOver() {
+    if (locked) return;
+    setFailure(null);
+    await api.signOut();
+    setOtpVerified(false);
+    setValues((current) => ({ ...current, studentId: '', password: '' }));
+    setErrors((current) => ({ ...current, studentId: undefined, password: undefined }));
+    scheduleFocus('studentId');
   }
 
   const otpGateFailure = !otpVerified && failure === 'not_available';
   const otherFailure = failure !== null && failure !== 'network' && !otpGateFailure;
   const showAlerts = !online || (failure === 'network' && online) || otherFailure;
+
+  const canSubmit = allValid && acceptedTerms;
+  const disabledReason = !allValid
+    ? 'Fill all required fields to continue'
+    : !acceptedTerms
+      ? 'Agree to the Terms of Use and Privacy Policy to continue'
+      : undefined;
 
   const createAccount = (
     <div>
@@ -311,14 +342,14 @@ export default function SignUpPage() {
         type="submit"
         loading={pending === 'submit'}
         loadingLabel="Creating account..."
-        disabled={!allValid}
-        aria-describedby={allValid ? undefined : REASON_ID}
+        disabled={!canSubmit || locked}
+        aria-describedby={disabledReason ? REASON_ID : undefined}
       >
         Create account
       </Button>
-      {!allValid && (
+      {disabledReason && (
         <p id={REASON_ID} className="mt-1.5 text-center text-xs text-charcoal-500">
-          Fill all required fields to continue
+          {disabledReason}
         </p>
       )}
     </div>
@@ -433,7 +464,17 @@ export default function SignUpPage() {
               <PasswordRules password={values.password} />
             </div>
             {resumeSignup ? (
-              <p role="status" className="text-sm text-charcoal-700">Your email is verified. Re-enter your password, then finish your profile.</p>
+              <div className="space-y-2">
+                <p role="status" className="text-sm text-charcoal-700">Your email is verified. Re-enter your password, then finish your profile.</p>
+                <button
+                  type="button"
+                  disabled={locked}
+                  onClick={() => void handleStartOver()}
+                  className="inline-flex min-h-11 items-center text-sm font-semibold text-maroon hover:underline disabled:opacity-60"
+                >
+                  Use a different Student ID
+                </button>
+              </div>
             ) : (
               <OtpField key={values.studentId} id="signup-otp" studentId={values.studentId} password={values.password} verified={otpVerified} onVerifiedChange={(verified) => { setOtpVerified(verified); if (verified) setFailure(null); }} />
             )}

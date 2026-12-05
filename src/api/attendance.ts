@@ -225,8 +225,11 @@ export async function recordOrgScan(input: RecordOrgScanInput): Promise<ApiResul
     if (!entry || !student) return failure('network');
     if (student.avatarUrl) {
       const { data: signed, error: signedError } = await supabase.storage.from('avatars').createSignedUrl(student.avatarUrl, 60 * 60);
-      if (signedError || !signed?.signedUrl) return failure('network');
-      student.avatarUrl = signed.signedUrl;
+      if (!signedError && signed?.signedUrl) {
+        student.avatarUrl = signed.signedUrl;
+      } else {
+        delete student.avatarUrl;
+      }
     }
     return { ok: true, data: { entry, student } };
   } catch {
@@ -266,8 +269,11 @@ export async function recordOrgChallengeScan(input: RecordOrgChallengeScanInput)
     if (!entry || !student) return failure('network');
     if (student.avatarUrl) {
       const { data: signed, error: signedError } = await supabase.storage.from('avatars').createSignedUrl(student.avatarUrl, 3600);
-      if (signedError || !signed?.signedUrl) return failure('network');
-      student.avatarUrl = signed.signedUrl;
+      if (!signedError && signed?.signedUrl) {
+        student.avatarUrl = signed.signedUrl;
+      } else {
+        delete student.avatarUrl;
+      }
     }
     return { ok: true, data: { entry, student } };
   } catch {

@@ -83,7 +83,7 @@ function makeClient() {
     signInWithPassword: vi.fn(async () => ({ data: { user, session }, error: null })),
     signUp: vi.fn(async () => ({ data: { user, session: null }, error: null })),
     verifyOtp: vi.fn(async () => ({ data: { user, session }, error: null })),
-    getUser: vi.fn(async () => ({ data: { user }, error: null })),
+    getUser: vi.fn<() => Promise<{ data: { user: { id: string; email: string } | null }; error: { code?: string; status?: number; message?: string } | null }>>(async () => ({ data: { user }, error: null })),
     getSession: vi.fn(async () => ({ data: { session }, error: null })),
     resetPasswordForEmail: vi.fn(async () => ({ data: {}, error: null })),
     updateUser: vi.fn(async () => ({ data: { user }, error: null })),
@@ -480,5 +480,30 @@ describe('Supabase Auth adapter', () => {
         adviser: { title: 'College Dean' },
       },
     });
+  });
+
+  it('treats deleted auth users (user_not_found) as session_expired and clears local auth storage', async () => {
+    harness.auth.getUser.mockResolvedValue({
+      data: { user: null },
+      error: { code: 'user_not_found', status: 403, message: 'User from sub claim in JWT does not exist' },
+    });
+
+    const identityResult = await getCurrentIdentity();
+    expect(identityResult).toEqual({ ok: false, error: { code: 'session_expired' } });
+    expect(harness.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+
+    harness.auth.signOut.mockClear();
+    const signupResult = await completeStudentSignup({
+      studentId: '209999901',
+      password: 'signup-password',
+      firstName: 'Test',
+      lastName: 'Student',
+      middleInitial: '',
+      program: 'CS',
+      yearLevel: 2,
+      block: 'A',
+    });
+    expect(signupResult).toEqual({ ok: false, error: { code: 'session_expired' } });
+    expect(harness.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
   });
 });

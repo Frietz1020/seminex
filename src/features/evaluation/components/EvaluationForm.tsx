@@ -30,6 +30,7 @@ export function EvaluationForm({ item, survey, onSubmitted }: EvaluationFormProp
   const { seminar } = item;
   const { showToast } = useToast();
   const summaryRef = useRef<HTMLDivElement>(null);
+  const submittingRef = useRef(false);
   const initialDraft = useMemo(() => loadEvaluationDraft(seminar.id, survey), [seminar.id, survey]);
 
   const [answers, setAnswers] = useState<EvaluationAnswers>(initialDraft ?? {});
@@ -103,7 +104,7 @@ export function EvaluationForm({ item, survey, onSubmitted }: EvaluationFormProp
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting) return;
+    if (submitting || submittingRef.current) return;
     if (isMultiSection && !isLastSection) {
       handleNextSection();
       return;
@@ -125,10 +126,16 @@ export function EvaluationForm({ item, survey, onSubmitted }: EvaluationFormProp
       return;
     }
 
+    submittingRef.current = true;
     setSubmitting(true);
     setSubmitError(null);
-    const result = await api.submitEvaluation(seminar.id, survey.id, survey.version, answers);
-    setSubmitting(false);
+    let result: Awaited<ReturnType<typeof api.submitEvaluation>>;
+    try {
+      result = await api.submitEvaluation(seminar.id, survey.id, survey.version, answers);
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
 
     if (!result.ok) {
       if (result.error.code === 'session_expired') {

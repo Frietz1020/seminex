@@ -9,6 +9,8 @@ export const SLEEP_JUMP_THRESHOLD_MS = 5_000;
 
 const RETRY_DELAYS_MS = [1_000, 2_000, 5_000, 15_000, 30_000] as const;
 const PERSISTED_OFFSET_KEY = 'seminex.serverClock.offsetMs';
+const MAX_PERSISTED_OFFSET_MS = 24 * 60 * 60 * 1000;
+const MAX_SYNC_RTT_MS = 10_000;
 
 type ClockAnchor = {
   serverEpochMs: number;
@@ -36,7 +38,7 @@ function readPersistedOffsetMs(): number {
     const raw = localStorage.getItem(PERSISTED_OFFSET_KEY);
     if (raw === null) return 0;
     const parsed = Number(raw);
-    return Number.isFinite(parsed) ? parsed : 0;
+    return Number.isFinite(parsed) && Math.abs(parsed) <= MAX_PERSISTED_OFFSET_MS ? parsed : 0;
   } catch {
     return 0;
   }
@@ -185,10 +187,11 @@ export function syncServerClock(options: SyncOptions = {}): Promise<number | nul
     try {
       const result = await api.getServerTime();
       const reqEndPerf = performance.now();
-      const rttHalf = Math.max(0, (reqEndPerf - reqStartPerf) / 2);
+      const rtt = Math.max(0, reqEndPerf - reqStartPerf);
+      const rttHalf = rtt / 2;
       const timestamp = result.ok ? Date.parse(result.data.now) : Number.NaN;
 
-      if (Number.isFinite(timestamp)) {
+      if (Number.isFinite(timestamp) && (rtt <= MAX_SYNC_RTT_MS || anchor === null)) {
         if (seq > latestCommittedSeq) {
           latestCommittedSeq = seq;
           anchor = {

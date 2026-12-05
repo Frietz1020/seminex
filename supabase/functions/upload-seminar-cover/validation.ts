@@ -1,3 +1,5 @@
+import { isCertificateRasterWithinLimits } from '../_shared/certificateImage.ts';
+
 export const MAX_SEMINAR_COVER_BYTES = 5 * 1024 * 1024;
 
 export interface DetectedCoverFormat {
@@ -69,7 +71,7 @@ export function validateCoverBytes(
     return { ok: false, code: 'validation_failed' };
   }
   const format = detectCoverImageFormat(bytes);
-  if (!format) {
+  if (!format || !isCertificateRasterWithinLimits(format.contentType, bytes)) {
     return { ok: false, code: 'validation_failed' };
   }
   return { ok: true, format };

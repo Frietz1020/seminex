@@ -131,12 +131,24 @@ export async function renderCertificatePng(input: RenderCertificateInput): Promi
     '</svg>',
   ].join('');
 
-  const renderer = new Resvg(svg, {
-    fitTo: { mode: 'original' },
-    font: { fontBuffers: [outfitFont], defaultFontFamily: 'Outfit', loadSystemFonts: true },
-  });
-  rejectExternalImages(renderer.imagesToResolve());
-  const png = renderer.render().asPng();
+  let renderer: Resvg | undefined;
+  let rendered: ReturnType<Resvg['render']> | undefined;
+  let png: Uint8Array;
+  try {
+    renderer = new Resvg(svg, {
+      fitTo: { mode: 'original' },
+      font: { fontBuffers: [outfitFont], defaultFontFamily: 'Outfit', loadSystemFonts: false },
+    });
+    rejectExternalImages(renderer.imagesToResolve());
+    rendered = renderer.render();
+    png = rendered.asPng();
+  } catch (error) {
+    if (error instanceof CertificateValidationError) throw error;
+    throw new CertificateValidationError('background');
+  } finally {
+    rendered?.free?.();
+    renderer?.free?.();
+  }
   if (png.byteLength > 20 * 1024 * 1024) throw new CertificateValidationError('output_size');
   return png;
 }
@@ -183,7 +195,12 @@ function validateBox(box: Box, canvasWidth: number, canvasHeight: number, reason
   }
 }
 
+const MAX_DATA_URL_LENGTH = Math.ceil((CERTIFICATE_RENDER_LIMITS.maxImageBytes * 4) / 3) + 64;
+
 function decodeDataImage(value: string, acceptedMimeTypes: string[]): DataImage {
+  if (typeof value !== 'string' || value.length > MAX_DATA_URL_LENGTH) {
+    throw new CertificateValidationError('background');
+  }
   const match = /^data:(image\/(?:svg\+xml|png|jpeg|webp));base64,([A-Za-z0-9+/]+={0,2})$/i.exec(value);
   if (!match || !acceptedMimeTypes.includes(match[1].toLowerCase())) throw new CertificateValidationError('background');
   const binary = atob(match[2]);
@@ -194,7 +211,13 @@ function decodeDataImage(value: string, acceptedMimeTypes: string[]): DataImage 
   if (declaredMimeType === 'image/svg+xml') {
     if (!matchesSvgSignature(bytes)) throw new CertificateValidationError('background');
     const svg = new TextDecoder().decode(bytes);
-    if (/<script\b|<foreignObject\b|javascript:|<!ENTITY/i.test(svg)) throw new CertificateValidationError('background');
+    if (/<script\b|<foreignObject\b|<filter\b|<fe[a-z]+\b|javascript:|<!ENTITY/i.test(svg)) {
+      throw new CertificateValidationError('background');
+    }
+    const useMatches = svg.match(/<use\b/gi);
+    if (useMatches && useMatches.length > 20) {
+      throw new CertificateValidationError('background');
+    }
   } else {
     const normalizedMimeType = normalizeCertificateRasterMimeType(declaredMimeType as CertificateRasterMimeType, bytes);
     if (!normalizedMimeType || !isCertificateRasterWithinLimits(normalizedMimeType, bytes)) {
@@ -216,7 +239,10 @@ async function renderWebpDataImage(bytes: Uint8Array): Promise<string> {
   webpDecoderReady ??= (async () => {
     const wasmBytes = await Deno.readFile(new URL('./webp_dec.wasm', import.meta.url));
     await initWebpDecoder(new WebAssembly.Module(wasmBytes));
-  })();
+  })().catch((error) => {
+    webpDecoderReady = undefined;
+    throw error;
+  });
   await webpDecoderReady;
 
   let decoded: ImageData;
@@ -238,15 +264,29 @@ async function renderWebpDataImage(bytes: Uint8Array): Promise<string> {
 
 async function renderSvgDataImage(bytes: Uint8Array, width: number, _height: number): Promise<string> {
   const svg = new TextDecoder().decode(bytes);
-  const renderer = new Resvg(svg, {
-    fitTo: { mode: 'width', value: width },
-    font: { fontBuffers: [outfitFont], defaultFontFamily: 'Outfit', loadSystemFonts: true },
-  });
-  if (!isCertificateRenderedSizeWithinLimits(renderer.width, renderer.height)) {
+  let renderer: Resvg | undefined;
+  let rendered: ReturnType<Resvg['render']> | undefined;
+  let png: Uint8Array;
+  try {
+    renderer = new Resvg(svg, {
+      fitTo: { mode: 'width', value: width },
+      font: { fontBuffers: [outfitFont], defaultFontFamily: 'Outfit', loadSystemFonts: false },
+    });
+    if (!isCertificateRenderedSizeWithinLimits(renderer.width, renderer.height)) {
+      throw new CertificateValidationError('background');
+    }
+    if (renderer.imagesToResolve().length > 0) {
+      throw new CertificateValidationError('background');
+    }
+    rendered = renderer.render();
+    png = rendered.asPng();
+  } catch (error) {
+    if (error instanceof CertificateValidationError) throw error;
     throw new CertificateValidationError('background');
+  } finally {
+    rendered?.free?.();
+    renderer?.free?.();
   }
-  rejectExternalImages(renderer.imagesToResolve());
-  const png = renderer.render().asPng();
   if (png.byteLength > 20 * 1024 * 1024) throw new CertificateValidationError('output_size');
   return `data:image/png;base64,${encodeBase64(png)}`;
 }
@@ -282,5 +322,9 @@ function escapeAttribute(value: string): string {
 }
 
 function escapeXml(value: string): string {
-  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  return value
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
 }

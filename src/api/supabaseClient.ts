@@ -9,9 +9,35 @@ function publicConfig(): { url: string; key: string } {
   };
 }
 
+function isValidSupabaseUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+function isPrivilegedKey(key: string): boolean {
+  if (key.startsWith('sb_secret_')) return true;
+  const parts = key.split('.');
+  if (parts.length !== 3) return false;
+  try {
+    const base64 = parts[1]!.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const payload = JSON.parse(atob(padded)) as { role?: unknown };
+    return payload.role === 'service_role';
+  } catch {
+    return false;
+  }
+}
+
 export function getSupabaseMode(): SupabaseMode {
   const { url, key } = publicConfig();
-  return url && key ? 'supabase' : 'misconfigured';
+  if (!url || !key || !isValidSupabaseUrl(url) || isPrivilegedKey(key)) {
+    return 'misconfigured';
+  }
+  return 'supabase';
 }
 
 let client: SupabaseClient | null = null;

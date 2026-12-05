@@ -133,6 +133,7 @@ export function getCachedIdentity(): SessionIdentity | null {
 /** Caches only fields required to render the signed-in shell while offline. */
 export function saveCachedIdentity(identity: SessionIdentity): void {
   expired = false;
+  writeRaw(null);
   writeIdentityRaw(JSON.stringify({
     studentId: identity.studentId,
     expiresAt: identity.expiresAt,
