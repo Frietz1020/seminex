@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import type { ApiResult, AuthoredSurvey, SeminarDraft } from '../../../api/client';
+import type { ApiResult, AuthoredSurvey, CertificateRecord, OrgRegistration, SeminarDraft } from '../../../api/client';
 import { api } from '../../../api/client';
 import { PageContainer } from '../../../components/shell/PageContainer';
 import { StepProgress } from '../../../components/auth/StepProgress';
@@ -9,6 +9,7 @@ import { Icon } from '../../../components/ui/Icon';
 import { DateTimePicker } from '../../../components/ui/DateTimePicker';
 import { SelectMenu } from '../../../components/ui/SelectMenu';
 import { CertificateDesigner } from '../components/CertificateDesigner';
+import { CertificateAttendeeFilmstrip } from '../components/CertificateAttendeeFilmstrip';
 import { CoverImageEditor, type CoverImageEditorHandle } from '../components/CoverImageEditor';
 import { EvaluationBuilder } from '../components/EvaluationBuilder';
 import { LoadingRegion, RetryButton, Skeleton, StateMessage } from '../../../components/ui/StateMessage';
@@ -175,10 +176,39 @@ function SeminarEditorContent({ draftId }: { draftId: string }) {
   const [touchedFields, setTouchedFields] = useState<Record<string, boolean>>({});
   const markTouched = (field: string) => setTouchedFields((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
   const [editingCoverUrl, setEditingCoverUrl] = useState<string | null>(null);
+  const [certificatePreviews, setCertificatePreviews] = useState<
+    | { status: 'idle' | 'loading' | 'error' }
+    | { status: 'ready'; records: CertificateRecord[]; roster: OrgRegistration[] }
+  >({ status: 'idle' });
+  const [selectedCertificateRecordId, setSelectedCertificateRecordId] = useState<string | null>(null);
   const coverEditorRef = useRef<CoverImageEditorHandle>(null);
   const savedCoverUrl = useRef<string | undefined>(undefined);
 
   useEffect(() => { document.title = 'Create seminar - Seminex'; }, []);
+
+  useEffect(() => {
+    const seminarId = source?.editingSeminarId;
+    if (!seminarId) {
+      setCertificatePreviews({ status: 'idle' });
+      setSelectedCertificateRecordId(null);
+      return;
+    }
+    let active = true;
+    setCertificatePreviews({ status: 'loading' });
+    void Promise.all([api.getOrgSeminarCertificates(seminarId), api.listOrgRoster(seminarId)]).then(([certificateResult, rosterResult]) => {
+      if (!active) return;
+      if (!certificateResult.ok) {
+        setCertificatePreviews({ status: 'error' });
+        return;
+      }
+      const records = certificateResult.data.records;
+      setCertificatePreviews({ status: 'ready', records, roster: rosterResult.ok ? rosterResult.data : [] });
+      setSelectedCertificateRecordId((current) => records.some((record) => record.id === current) ? current : records[0]?.id ?? null);
+    }).catch(() => {
+      if (active) setCertificatePreviews({ status: 'error' });
+    });
+    return () => { active = false; };
+  }, [source?.editingSeminarId]);
 
   const activeCount = loaded.state.status === 'success' ? loaded.state.data.activeCount : 0;
   const readiness = useMemo(() => draft ? getDraftReadiness(draft, activeCount) : null, [draft, activeCount]);
@@ -373,6 +403,15 @@ function SeminarEditorContent({ draftId }: { draftId: string }) {
   if (!draft) return <PageContainer><StateMessage headingLevel="h1" role="status" icon="draft" title="Draft not found" action={<Link to="/org/my-seminars" className={actionPrimary}>Back to My Seminars</Link>}>This draft may have been published or removed.</StateMessage></PageContainer>;
 
   const details = draft.details;
+  const selectedCertificateRecord = certificatePreviews.status === 'ready'
+    ? certificatePreviews.records.find((record) => record.id === selectedCertificateRecordId) ?? certificatePreviews.records[0] ?? null
+    : null;
+  const selectedCertificateStudent = selectedCertificateRecord && certificatePreviews.status === 'ready'
+    ? certificatePreviews.roster.find((row) => row.studentId === selectedCertificateRecord.studentId)
+    : null;
+  const selectedCertificateName = selectedCertificateStudent
+    ? [selectedCertificateStudent.firstName, selectedCertificateStudent.middleInitial && `${selectedCertificateStudent.middleInitial}.`, selectedCertificateStudent.lastName].filter(Boolean).join(' ')
+    : selectedCertificateRecord?.studentId;
   const datesOutOfOrder = Boolean(details.startsAt && details.endsAt && Date.parse(details.endsAt) <= Date.parse(details.startsAt));
   const titleError = touchedFields.title && !details.title?.trim() ? 'Enter a seminar title.' : undefined;
   const descriptionError = touchedFields.description && !details.description?.trim() ? 'Enter a seminar description.' : undefined;
@@ -674,7 +713,40 @@ function SeminarEditorContent({ draftId }: { draftId: string }) {
           </div>
         )}
 
-        {step === 1 && <CertificateDesigner certificate={draft.certificate} qrValue={`Seminex certificate template: ${draft.id}`} onChangeBackground={(event) => void onImage(event, 'certificate')} onUpdateCanvasSize={updateCanvasSize} onUpdateField={updateNameBox} onUpdateGeometry={updateNameBoxGeometry} onUpdateQrCodeGeometry={updateQrCodeGeometry} onReset={resetNameBox} />}
+        {step === 1 && (
+          <div className="flex flex-col gap-space-md">
+            <CertificateDesigner
+              certificate={draft.certificate}
+              qrValue={selectedCertificateRecord?.serial ? `Seminex certificate: ${selectedCertificateRecord.serial}` : selectedCertificateRecord ? `Seminex certificate: ${selectedCertificateRecord.studentId}` : `Seminex certificate template: ${draft.id}`}
+              previewName={selectedCertificateName}
+              onChangeBackground={(event) => void onImage(event, 'certificate')}
+              onUpdateCanvasSize={updateCanvasSize}
+              onUpdateField={updateNameBox}
+              onUpdateGeometry={updateNameBoxGeometry}
+              onUpdateQrCodeGeometry={updateQrCodeGeometry}
+              onReset={resetNameBox}
+            />
+            {certificatePreviews.status === 'loading' && draft.editingSeminarId && (
+              <div role="status" className="rounded-xl border border-border-subtle bg-surface-card px-space-md py-space-sm font-caption text-caption text-text-secondary">
+                Loading this seminar’s certificate records…
+              </div>
+            )}
+            {certificatePreviews.status === 'error' && draft.editingSeminarId && (
+              <div role="status" className="rounded-xl border border-border-subtle bg-surface-card px-space-md py-space-sm font-caption text-caption text-text-secondary">
+                Attendee previews are unavailable right now. Your certificate template can still be edited.
+              </div>
+            )}
+            {certificatePreviews.status === 'ready' && certificatePreviews.records.length > 0 && (
+              <CertificateAttendeeFilmstrip
+                records={certificatePreviews.records}
+                roster={certificatePreviews.roster}
+                template={draft.certificate}
+                selectedRecordId={selectedCertificateRecord?.id ?? null}
+                onSelect={(record) => setSelectedCertificateRecordId(record.id)}
+              />
+            )}
+          </div>
+        )}
 
         {step === 2 && draft.survey && (
           <EvaluationBuilder survey={draft.survey} onChange={updateSurvey} />

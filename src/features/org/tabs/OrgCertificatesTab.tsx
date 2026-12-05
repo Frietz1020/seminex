@@ -19,15 +19,18 @@ interface OrgCertificatesTabProps {
   seminar: OrgSeminar;
   now: number;
   canWrite?: boolean;
+  canEditTemplate?: boolean;
+  onOpenEditor?: () => void;
 }
 
-export function OrgCertificatesTab({ seminar, now, canWrite = true }: OrgCertificatesTabProps) {
+export function OrgCertificatesTab({ seminar, now, canWrite = true, canEditTemplate = false, onOpenEditor }: OrgCertificatesTabProps) {
   const id = seminar.id;
   const [downloadingCertificateId, setDownloadingCertificateId] = useState<string | null>(null);
   const [certificateDownloadError, setCertificateDownloadError] = useState(false);
   const [regenerationTarget, setRegenerationTarget] = useState<CertificateRecord | null>(null);
   const [regeneratingCertificateId, setRegeneratingCertificateId] = useState<string | null>(null);
   const [regenerationResult, setRegenerationResult] = useState<'success' | 'error' | null>(null);
+  const [inspection, setInspection] = useState<{ record: CertificateRecord; pdfUrl?: string; loading: boolean; error: boolean } | null>(null);
   const regenerationTriggerRef = useRef<HTMLButtonElement | null>(null);
   const replaceButtonRef = useRef<HTMLButtonElement>(null);
   const resultCloseButtonRef = useRef<HTMLButtonElement>(null);
@@ -46,6 +49,10 @@ export function OrgCertificatesTab({ seminar, now, canWrite = true }: OrgCertifi
   useEffect(() => {
     if (!regenerationTarget && !regenerationResult) regenerationTriggerRef.current?.focus();
   }, [regenerationTarget, regenerationResult]);
+
+  useEffect(() => () => {
+    if (inspection?.pdfUrl) URL.revokeObjectURL(inspection.pdfUrl);
+  }, [inspection?.pdfUrl]);
 
   const attendees = roster.state.status === 'success' ? roster.state.data : [];
   const ledgerEntries = ledger.state.status === 'success' ? ledger.state.data : [];
@@ -68,6 +75,50 @@ export function OrgCertificatesTab({ seminar, now, canWrite = true }: OrgCertifi
       setDownloadingCertificateId(null);
     }
   }
+
+  async function inspectCertificate(record: CertificateRecord) {
+    setInspection({ record, loading: record.state === 'issued', error: false });
+    if (record.state !== 'issued') return;
+    try {
+      const result = await api.getOrgCertificate(id, record.id);
+      if (result.ok) {
+        const pdfUrl = URL.createObjectURL(result.data);
+        setInspection((current) => {
+          if (current?.record.id !== record.id) {
+            URL.revokeObjectURL(pdfUrl);
+            return current;
+          }
+          return { ...current, pdfUrl, loading: false, error: false };
+        });
+      } else {
+        setInspection((current) => current?.record.id === record.id ? { ...current, loading: false, error: true } : current);
+      }
+    } catch {
+      setInspection((current) => current?.record.id === record.id ? { ...current, loading: false, error: true } : current);
+    }
+  }
+
+  function moveInspection(direction: -1 | 1) {
+    const records = certificateData.state.status === 'success' ? certificateData.state.data.records : [];
+    if (!inspection || records.length < 2) return;
+    const currentIndex = records.findIndex((record) => record.id === inspection.record.id);
+    if (currentIndex < 0) return;
+    const nextIndex = (currentIndex + direction + records.length) % records.length;
+    void inspectCertificate(records[nextIndex]);
+  }
+
+  useEffect(() => {
+    if (!inspection) return;
+    function handleInspectionKeys(event: KeyboardEvent) {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
+      event.preventDefault();
+      moveInspection(event.key === 'ArrowLeft' ? -1 : 1);
+    }
+    document.addEventListener('keydown', handleInspectionKeys);
+    return () => document.removeEventListener('keydown', handleInspectionKeys);
+  }, [inspection?.record.id]);
 
   async function regenerateCertificate() {
     const target = regenerationTarget;
@@ -92,6 +143,15 @@ export function OrgCertificatesTab({ seminar, now, canWrite = true }: OrgCertifi
   }
 
   const tpl = certificateData.state.status === 'success' ? certificateData.state.data.template : null;
+  const inspectionStudent = inspection ? attendees.find((row) => row.studentId === inspection.record.studentId) : null;
+  const inspectionName = inspectionStudent ? `${inspectionStudent.firstName} ${inspectionStudent.lastName}` : inspection?.record.studentId ?? '';
+  const templatePreviewName = tpl?.nameBox.textTransform === 'uppercase'
+    ? inspectionName.toLocaleUpperCase()
+    : tpl?.nameBox.textTransform === 'lowercase'
+      ? inspectionName.toLocaleLowerCase()
+      : tpl?.nameBox.textTransform === 'capitalize'
+        ? inspectionName.replace(/\b\p{L}/gu, (letter) => letter.toLocaleUpperCase())
+        : inspectionName;
 
   return (
     <>
@@ -242,102 +302,79 @@ export function OrgCertificatesTab({ seminar, now, canWrite = true }: OrgCertifi
                   Certificate download failed. Reconnect and try again.
                 </p>
               )}
-              <div className="overflow-x-auto rounded-xl border border-border-subtle">
-                <table className="w-full border-collapse text-left">
-                  <thead className="bg-surface-container-low font-caption text-caption text-text-secondary">
-                    <tr>
-                      <th className="px-space-md py-space-md">Student</th>
-                      <th className="px-space-md py-space-md">Attendance</th>
-                      <th className="px-space-md py-space-md">Certificate status</th>
-                      <th className="px-space-md py-space-md">Record details</th>
-                      <th className="px-space-md py-space-md">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border-subtle">
-                    {certificateData.state.data.records.map((record) => {
-                      const student = attendees.find((row) => row.studentId === record.studentId);
-                      const name = student ? `${student.firstName} ${student.lastName}` : 'Participant';
-                      const minutes = attendance.rows.find((row) => row.student.studentId === record.studentId)?.minutes ?? 0;
-                      const duration = Math.max(1, (Date.parse(seminar.endsAt) - Date.parse(seminar.startsAt)) / 60000);
-                      const percent = Math.min(100, Math.round((minutes / duration) * 100));
-                      return (
-                        <tr key={record.id}>
-                          <td className="px-space-md py-space-md">
-                            <p className="font-body-sm-medium text-body-sm-medium text-on-surface">{name}</p>
-                            <p className="font-caption text-caption tabular-nums text-text-secondary">{record.studentId}</p>
-                          </td>
-                          <td className="px-space-md py-space-md">
-                            <div className="w-36">
-                              <p className="mb-1 font-caption text-caption tabular-nums text-text-secondary">
-                                {percent}% / {seminar.requiredAttendancePercent}%
-                              </p>
-                              <ProgressBar value={percent} max={100} label={`${percent}% attendance for ${name}`} />
+              <div className="grid grid-cols-1 gap-space-md sm:grid-cols-2 xl:grid-cols-3">
+                {certificateData.state.data.records.map((record) => {
+                  const student = attendees.find((row) => row.studentId === record.studentId);
+                  const name = student ? `${student.firstName} ${student.lastName}` : 'Participant';
+                  const minutes = attendance.rows.find((row) => row.student.studentId === record.studentId)?.minutes ?? 0;
+                  const duration = Math.max(1, (Date.parse(seminar.endsAt) - Date.parse(seminar.startsAt)) / 60000);
+                  const percent = Math.min(100, Math.round((minutes / duration) * 100));
+                  const cardName = tpl?.nameBox.textTransform === 'uppercase'
+                    ? name.toLocaleUpperCase()
+                    : tpl?.nameBox.textTransform === 'lowercase'
+                      ? name.toLocaleLowerCase()
+                      : tpl?.nameBox.textTransform === 'capitalize'
+                        ? name.replace(/\b\p{L}/gu, (letter) => letter.toLocaleUpperCase())
+                        : name;
+                  const cw = tpl?.canvasWidth ?? CERTIFICATE_CANVAS_WIDTH;
+                  const ch = tpl?.canvasHeight ?? CERTIFICATE_CANVAS_HEIGHT;
+                  const nb = tpl?.nameBox;
+                  const statusClass = record.state === 'issued'
+                    ? 'bg-status-available-container text-status-available'
+                    : record.state === 'blocked'
+                      ? 'bg-danger-surface text-danger'
+                      : 'bg-surface-container-high text-text-secondary';
+                  return (
+                    <article key={record.id} className="group flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-card shadow-sm transition-[border-color,box-shadow] hover:border-primary/30 hover:shadow-card">
+                      <button
+                        type="button"
+                        onClick={() => void inspectCertificate(record)}
+                        aria-label={`Inspect certificate for ${name}, ${record.studentId}`}
+                        className="block w-full p-space-md text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+                      >
+                        <div className="relative mx-auto w-full overflow-hidden rounded-lg border-[3px] border-double border-[#C4A47C] bg-surface-container-low shadow-inner [container-type:inline-size]" style={{ aspectRatio: `${cw} / ${ch}`, backgroundImage: tpl ? `url("${tpl.backgroundUrl}")` : undefined, backgroundPosition: 'center', backgroundSize: '100% 100%' }}>
+                          {tpl && nb ? (
+                            <div className="pointer-events-none absolute flex items-center justify-center overflow-hidden" style={{ left: `${(nb.x / cw) * 100}%`, top: `${(nb.y / ch) * 100}%`, width: `${(nb.width / cw) * 100}%`, height: `${(nb.height / ch) * 100}%`, color: nb.color, fontFamily: `"${nb.fontFamily}", sans-serif`, fontSize: `max(5px, ${(nb.fontSize / cw) * 100}cqw)`, lineHeight: `${((nb.lineHeight ?? Math.round(nb.fontSize * 1.25)) / cw) * 100}cqw`, fontWeight: nb.fontWeight, fontStyle: nb.italic ? 'italic' : 'normal', textDecoration: nb.underline ? 'underline' : 'none', textAlign: nb.align, opacity: (nb.opacity ?? 100) / 100 }}>
+                              <span className="w-full break-words px-1 tracking-tight">{cardName}</span>
                             </div>
-                          </td>
-                          <td className="px-space-md py-space-md">
-                            <span
-                              className={`rounded-md px-2.5 py-1 font-label-sm text-label-sm ${
-                                record.state === 'issued'
-                                  ? 'bg-status-available-container text-status-available'
-                                  : record.state === 'blocked'
-                                    ? 'bg-danger-surface text-danger'
-                                    : 'bg-surface-container-high text-text-secondary'
-                              }`}
-                            >
-                              {record.state === 'issued' ? 'Issued' : record.state === 'blocked' ? 'Blocked' : 'Waiting'}
-                            </span>
-                          </td>
-                          <td className="max-w-sm px-space-md py-space-md">
-                            <p className="font-caption text-caption text-text-secondary">{record.reason}</p>
-                            {record.serial && (
-                              <p className="mt-1 font-mono text-caption tabular-nums text-text-secondary">{record.serial}</p>
-                            )}
-                            {record.issuedAt && (
-                              <p className="mt-1 font-caption text-caption tabular-nums text-text-secondary">
-                                {dateTime(record.issuedAt)}
-                              </p>
-                            )}
-                          </td>
-                          <td className="px-space-md py-space-md">
-                            <div className="flex flex-wrap gap-2">
-                              <button
-                                type="button"
-                                disabled={
-                                  record.state !== 'issued' ||
-                                  downloadingCertificateId !== null ||
-                                  regeneratingCertificateId !== null
-                                }
-                                onClick={() => void downloadCertificate(record)}
-                                title={
-                                  record.state === 'issued' ? 'Download this issued certificate' : 'Certificate is not issued yet.'
-                                }
-                                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-outline-variant/50 px-3 font-label-sm text-label-sm text-on-surface disabled:cursor-not-allowed disabled:opacity-50"
-                              >
-                                <Icon name="download" size={16} />
-                                {downloadingCertificateId === record.id ? 'Downloading…' : 'Download certificate'}
-                              </button>
-                              {canWrite && record.state === 'issued' && (
-                                <button
-                                  type="button"
-                                  disabled={regeneratingCertificateId !== null || downloadingCertificateId !== null}
-                                  onClick={(event) => {
-                                    regenerationTriggerRef.current = event.currentTarget;
-                                    setRegenerationResult(null);
-                                    setRegenerationTarget(record);
-                                  }}
-                                  className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-outline-variant/50 px-3 font-label-sm text-label-sm text-on-surface disabled:cursor-not-allowed disabled:opacity-50"
-                                >
-                                  <Icon name="refresh" size={16} />
-                                  Regenerate certificate
-                                </button>
-                              )}
+                          ) : (
+                            <div className="flex h-full flex-col items-center justify-center gap-1 text-center text-text-secondary">
+                              <Icon name="workspace_premium" size={28} className="text-primary" />
+                              <span className="font-caption text-caption">Certificate preview unavailable</span>
                             </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                          )}
+                          {tpl?.qrCodeBox && (
+                            <div className="pointer-events-none absolute bg-white p-0.5" style={{ left: `${(tpl.qrCodeBox.x / cw) * 100}%`, top: `${(tpl.qrCodeBox.y / ch) * 100}%`, width: `${(tpl.qrCodeBox.width / cw) * 100}%`, height: `${(tpl.qrCodeBox.height / ch) * 100}%` }}>
+                              <QRCodeSVG value={`Seminex certificate: ${seminar.reference}`} size={Math.max(24, Math.round(Math.min(tpl.qrCodeBox.width, tpl.qrCodeBox.height)))} level="M" marginSize={2} className="h-full w-full" />
+                            </div>
+                          )}
+                          <span className="absolute bottom-2 right-2 rounded bg-white/90 px-2 py-1 font-caption text-caption text-text-secondary">Layout preview</span>
+                        </div>
+                        <div className="mt-space-md flex items-start justify-between gap-space-sm">
+                          <div className="min-w-0">
+                            <p className="truncate font-body-sm-medium text-body-sm-medium text-on-surface group-hover:text-primary">{name}</p>
+                            <p className="mt-0.5 truncate font-caption text-caption tabular-nums text-text-secondary">{record.studentId}</p>
+                          </div>
+                          <span className={`shrink-0 rounded-full px-2.5 py-1 font-caption text-caption ${statusClass}`}>{record.state === 'issued' ? 'Issued' : record.state === 'blocked' ? 'Blocked' : 'Waiting'}</span>
+                        </div>
+                      </button>
+                      <div className="mt-auto border-t border-border-subtle px-space-md pb-space-md pt-space-sm">
+                        <div className="mb-space-sm flex items-center justify-between gap-2">
+                          <span className="font-caption text-caption text-text-secondary">Attendance</span>
+                          <span className="font-caption text-caption tabular-nums text-text-secondary">{percent}% / {seminar.requiredAttendancePercent}%</span>
+                        </div>
+                        <ProgressBar value={percent} max={100} label={`${percent}% attendance for ${name}`} />
+                        <p className="mt-space-sm min-h-10 line-clamp-2 font-caption text-caption text-text-secondary">{record.reason}</p>
+                        {record.serial && <p className="mt-1 truncate font-mono text-caption tabular-nums text-text-subtle">{record.serial}{record.issuedAt ? ` · ${dateTime(record.issuedAt)}` : ''}</p>}
+                        <div className="mt-space-sm flex flex-wrap gap-2">
+                          <button type="button" onClick={() => void inspectCertificate(record)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-outline-variant/50 px-2.5 font-caption text-caption text-on-surface hover:bg-surface-container-low"><Icon name="visibility" size={14} />Inspect</button>
+                          <button type="button" disabled={record.state !== 'issued' || downloadingCertificateId !== null || regeneratingCertificateId !== null} onClick={() => void downloadCertificate(record)} title={record.state === 'issued' ? 'Download this issued certificate' : 'Certificate is not issued yet.'} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-outline-variant/50 px-2.5 font-caption text-caption text-on-surface disabled:cursor-not-allowed disabled:opacity-50"><Icon name="download" size={14} />{downloadingCertificateId === record.id ? 'Downloading…' : 'Download'}</button>
+                          {canWrite && record.state === 'issued' && <button type="button" disabled={regeneratingCertificateId !== null || downloadingCertificateId !== null} onClick={(event) => { regenerationTriggerRef.current = event.currentTarget; setRegenerationResult(null); setRegenerationTarget(record); }} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-outline-variant/50 px-2.5 font-caption text-caption text-on-surface disabled:cursor-not-allowed disabled:opacity-50"><Icon name="refresh" size={14} />Regenerate</button>}
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
               {certificateData.state.data.records.length === 0 && (
                 <StateMessage icon="workspace_premium" title="No certificate records yet">
@@ -348,6 +385,97 @@ export function OrgCertificatesTab({ seminar, now, canWrite = true }: OrgCertifi
           )}
         </section>
       </div>
+
+      <Dialog
+        open={inspection !== null}
+        onClose={() => setInspection(null)}
+        title="Certificate inspection"
+        className="w-full max-w-5xl"
+      >
+        {inspection && (
+          <div className="flex flex-col gap-space-md">
+            <div className="flex flex-wrap items-start justify-between gap-space-sm">
+              <div>
+                <p className="font-body-sm-medium text-body-sm-medium text-on-surface">{inspectionName}</p>
+                <p className="font-caption text-caption text-text-secondary">Student ID: {inspection.record.studentId}</p>
+                {inspection.record.serial && <p className="font-mono text-caption tabular-nums text-text-secondary">Serial: {inspection.record.serial}</p>}
+              </div>
+              <span className={`rounded-md px-2.5 py-1 font-label-sm text-label-sm ${inspection.record.state === 'issued' ? 'bg-status-available-container text-status-available' : inspection.record.state === 'blocked' ? 'bg-danger-surface text-danger' : 'bg-surface-container-high text-text-secondary'}`}>
+                {inspection.record.state === 'issued' ? 'Issued certificate' : inspection.record.state === 'blocked' ? 'Eligibility blocked' : 'Awaiting issuance'}
+              </span>
+            </div>
+
+            {certificateData.state.status === 'success' && certificateData.state.data.records.length > 1 && (
+              <div className="flex items-center justify-between rounded-lg bg-surface-container-low px-space-sm py-2">
+                <button type="button" onClick={() => moveInspection(-1)} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-outline-variant/50 bg-surface-card px-3 font-label-sm text-label-sm text-on-surface hover:bg-surface-container-high" aria-label="Previous certificate">
+                  <Icon name="chevron_left" size={18} />Previous
+                </button>
+                <span className="font-caption text-caption tabular-nums text-text-secondary">
+                  {certificateData.state.data.records.findIndex((record) => record.id === inspection.record.id) + 1} of {certificateData.state.data.records.length} attendees · use ← / → keys
+                </span>
+                <button type="button" onClick={() => moveInspection(1)} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-outline-variant/50 bg-surface-card px-3 font-label-sm text-label-sm text-on-surface hover:bg-surface-container-high" aria-label="Next certificate">
+                  Next<Icon name="chevron_right" size={18} />
+                </button>
+              </div>
+            )}
+
+            {inspection.loading ? (
+              <LoadingRegion label="Loading generated certificate"><Skeleton className="min-h-[55vh] rounded-xl" /></LoadingRegion>
+            ) : inspection.pdfUrl ? (
+              <iframe title={`Generated certificate for ${inspectionName}`} src={inspection.pdfUrl} className="min-h-[60vh] w-full rounded-xl border border-border-subtle bg-surface-container-low" />
+            ) : inspection.error ? (
+              <StateMessage role="alert" icon="sync_problem" title="Generated certificate could not be opened">
+                The certificate record is still available. Try again from the collection table.
+              </StateMessage>
+            ) : tpl ? (
+              <div className="flex flex-col gap-space-sm">
+                <div
+                  className="relative mx-auto w-full max-w-4xl overflow-hidden rounded-lg border-[3px] border-double border-[#C4A47C] bg-surface-container-low shadow-inner [container-type:inline-size]"
+                  style={{ aspectRatio: `${tpl.canvasWidth ?? CERTIFICATE_CANVAS_WIDTH} / ${tpl.canvasHeight ?? CERTIFICATE_CANVAS_HEIGHT}`, backgroundImage: `url("${tpl.backgroundUrl}")`, backgroundPosition: 'center', backgroundSize: '100% 100%' }}
+                >
+                  <div
+                    className="pointer-events-none absolute flex items-center justify-center overflow-hidden"
+                    style={{
+                      left: `${(tpl.nameBox.x / (tpl.canvasWidth ?? CERTIFICATE_CANVAS_WIDTH)) * 100}%`,
+                      top: `${(tpl.nameBox.y / (tpl.canvasHeight ?? CERTIFICATE_CANVAS_HEIGHT)) * 100}%`,
+                      width: `${(tpl.nameBox.width / (tpl.canvasWidth ?? CERTIFICATE_CANVAS_WIDTH)) * 100}%`,
+                      height: `${(tpl.nameBox.height / (tpl.canvasHeight ?? CERTIFICATE_CANVAS_HEIGHT)) * 100}%`,
+                      color: tpl.nameBox.color,
+                      fontFamily: `"${tpl.nameBox.fontFamily}", sans-serif`,
+                      fontSize: `max(6px, ${(tpl.nameBox.fontSize / (tpl.canvasWidth ?? CERTIFICATE_CANVAS_WIDTH)) * 100}cqw)`,
+                      fontWeight: tpl.nameBox.fontWeight,
+                      fontStyle: tpl.nameBox.italic ? 'italic' : 'normal',
+                      textDecoration: tpl.nameBox.underline ? 'underline' : 'none',
+                      textAlign: tpl.nameBox.align,
+                      opacity: (tpl.nameBox.opacity ?? 100) / 100,
+                    }}
+                  >
+                    <span className="w-full break-words px-1">{templatePreviewName}</span>
+                  </div>
+                </div>
+                <p className="font-caption text-caption text-text-secondary">Template preview with this participant’s name. No certificate PDF has been issued yet.</p>
+              </div>
+            ) : (
+              <StateMessage icon="workspace_premium" title="Certificate template unavailable">
+                Add a certificate background and name placement in the seminar editor before reviewing a preview.
+              </StateMessage>
+            )}
+
+            <div className="rounded-lg bg-surface-container-low p-space-md">
+              <p className="font-label-sm text-label-sm text-text-secondary">Eligibility note</p>
+              <p className="mt-1 font-body-sm text-body-sm text-on-surface">{inspection.record.reason}</p>
+            </div>
+            <div className="flex flex-wrap justify-end gap-space-sm">
+              {canEditTemplate && onOpenEditor && (
+                <button type="button" onClick={onOpenEditor} className={actionTonal}>
+                  <Icon name="edit" size={18} />Edit certificate template
+                </button>
+              )}
+              <button type="button" onClick={() => setInspection(null)} className={actionPrimary}>Close inspection</button>
+            </div>
+          </div>
+        )}
+      </Dialog>
 
       <Dialog
         open={regenerationTarget !== null}

@@ -183,7 +183,15 @@ export default function OrgSeminarDetailsPage() {
       {activeTab === 'evaluation' && (
         <OrgEvaluationTab seminar={seminar} status={status} canWrite={canWrite} editing={editing} onOpenEditor={openEditor} />
       )}
-      {activeTab === 'certificates' && <OrgCertificatesTab seminar={seminar} now={now} canWrite={canWrite} />}
+      {activeTab === 'certificates' && (
+        <OrgCertificatesTab
+          seminar={seminar}
+          now={now}
+          canWrite={canWrite}
+          canEditTemplate={canWrite && status !== 'finished' && status !== 'cancelled' && seminar.publicationStatus !== 'archived'}
+          onOpenEditor={() => void openEditor()}
+        />
+      )}
     </PageContainer>
   );
 }

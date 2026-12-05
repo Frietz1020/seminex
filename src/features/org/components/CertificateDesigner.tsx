@@ -67,6 +67,7 @@ const inputClass =
 interface Props {
   certificate: CertificateTemplate | null;
   qrValue: string;
+  previewName?: string;
   onUpdateCanvasSize: (width: number, height: number) => void;
   onChangeBackground: (event: ChangeEvent<HTMLInputElement>) => void;
   onUpdateField: (field: NameBoxField, value: string | number | boolean) => void;
@@ -106,6 +107,7 @@ function sentenceCase(value: string): string {
 export function CertificateDesigner({
   certificate,
   qrValue,
+  previewName: selectedPreviewName,
   onChangeBackground,
   onUpdateField,
   onUpdateGeometry,
@@ -116,7 +118,7 @@ export function CertificateDesigner({
   const canvasRef = useRef<HTMLDivElement>(null);
   const nameGesture = useRef<Gesture | null>(null);
   const qrGesture = useRef<Gesture | null>(null);
-  const [previewName, setPreviewName] = useState('Ana Cruz');
+  const [samplePreviewName, setSamplePreviewName] = useState('Ana Cruz');
 
   useEffect(() => {
     loadCertificateFonts();
@@ -260,6 +262,7 @@ export function CertificateDesigner({
     onUpdateQrCodeGeometry(clampSquareBox(next, width, height));
   }
 
+  const previewName = selectedPreviewName ?? samplePreviewName;
   const transform = nameBox?.textTransform ?? 'sentence';
   const shownName =
     transform === 'uppercase'
@@ -311,7 +314,7 @@ export function CertificateDesigner({
       </div>
 
       {/* Preview attendee name switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-space-sm rounded-xl bg-surface-container p-space-sm">
+      {selectedPreviewName === undefined && <div className="flex flex-wrap items-center justify-between gap-space-sm rounded-xl bg-surface-container p-space-sm">
         <p className="font-body-sm text-body-sm text-on-surface">Preview the attendee name on your certificate.</p>
         <div className="flex flex-wrap gap-1 rounded-lg bg-surface-container-highest p-1">
           {[
@@ -322,16 +325,16 @@ export function CertificateDesigner({
             <button
               key={value}
               type="button"
-              onClick={() => setPreviewName(value!)}
+              onClick={() => setSamplePreviewName(value!)}
               className={`min-h-8 rounded px-2.5 font-caption text-caption transition-colors ${
-                previewName === value ? 'bg-surface-card text-on-surface shadow-card' : 'text-text-secondary hover:text-on-surface'
+                samplePreviewName === value ? 'bg-surface-card text-on-surface shadow-card' : 'text-text-secondary hover:text-on-surface'
               }`}
             >
               {label}
             </button>
           ))}
         </div>
-      </div>
+      </div>}
 
       {/* Canvas + Compact 20rem Name Typography Inspector */}
       <div className="grid min-w-0 items-start gap-space-lg xl:grid-cols-[minmax(0,1fr)_20rem]">
@@ -356,7 +359,7 @@ export function CertificateDesigner({
 
           <div
             ref={canvasRef}
-            className="relative w-full touch-none select-none overflow-hidden rounded-xl border border-border-subtle bg-surface-card shadow-card [container-type:inline-size]"
+            className="relative isolate z-0 w-full touch-none select-none overflow-hidden rounded-xl border border-border-subtle bg-surface-card shadow-card [container-type:inline-size]"
             style={{
               aspectRatio: `${width} / ${height}`,
               ...(certificate?.backgroundUrl

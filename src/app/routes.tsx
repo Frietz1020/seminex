@@ -36,6 +36,7 @@ const OrgSeminarsPage = lazy(() => import('../features/org/pages/OrgSeminarsPage
 const OrgHistoryPage = lazy(() => import('../features/org/pages/OrgHistoryPage'));
 const OrgProfilePage = lazy(() => import('../features/org/pages/OrgProfilePage'));
 const OrgSeminarDetailsPage = lazy(() => import('../features/org/pages/OrgSeminarDetailsPage'));
+const OrgCertificatesPage = lazy(() => import('../features/org/pages/OrgCertificatesPage'));
 const OrgScannerPage = lazy(() => import('../features/org/pages/OrgScannerPage'));
 const SeminarEditorPage = lazy(() => import('../features/org/pages/SeminarEditorPage'));
 const OrgHomePage = lazy(() => import('../features/org/pages/OrgHomePage'));
@@ -114,6 +115,7 @@ export function AppRoutes() {
             <Route element={<RequireRole allow={['org_member']} redirectTo="/org/adviser" />}>
               <Route index element={<OrgPage><OrgHomePage /></OrgPage>} />
               <Route path="my-seminars" element={<OrgPage><OrgSeminarsPage /></OrgPage>} />
+              <Route path="certificates" element={<OrgPage><OrgCertificatesPage /></OrgPage>} />
               <Route path="my-seminars/:id/scanner" element={<OrgPage><OrgScannerPage /></OrgPage>} />
               <Route path="my-seminars/:id" element={<OrgPage><OrgSeminarDetailsPage /></OrgPage>} />
               <Route path="seminars/:draftId/edit" element={<OrgPage><SeminarEditorPage /></OrgPage>} />

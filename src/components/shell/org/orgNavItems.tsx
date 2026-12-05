@@ -3,6 +3,7 @@ import type { NavItem } from '../navItems';
 export const ORG_NAV_ITEMS: readonly NavItem[] = [
   { to: '/org', label: 'Home', icon: 'home', end: true },
   { to: '/org/my-seminars', label: 'My Seminars', shortLabel: 'Seminars', icon: 'event_note', alsoActiveFor: ['/org/seminars'] },
+  { to: '/org/certificates', label: 'Certificates', icon: 'workspace_premium' },
   { to: '/org/history', label: 'History', icon: 'history' },
   { to: '/org/profile', label: 'Profile', icon: 'person' },
 ];
